@@ -4,8 +4,6 @@ import { element } from './statusbar';
 interface Item {
   readonly id: CommandId;
   readonly icon: string;
-  /** Shown next to the icon for commands an icon alone does not explain. */
-  readonly text?: string;
 }
 
 const LEFT: ReadonlyArray<Item | '-'> = [
@@ -17,17 +15,17 @@ const LEFT: ReadonlyArray<Item | '-'> = [
   { id: 'redo', icon: 'redo' },
   { id: 'find', icon: 'search' },
   '-',
-  { id: 'format', icon: 'list-tree', text: 'Formatieren' },
-  { id: 'minify', icon: 'fold', text: 'Minifizieren' },
+  { id: 'format', icon: 'list-tree' },
+  { id: 'minify', icon: 'fold' },
   { id: 'sortKeys', icon: 'sort-precedence' },
   '-',
   { id: 'filter', icon: 'filter' },
   { id: 'follow', icon: 'pulse' },
   '-',
-  { id: 'compareTabs', icon: 'diff', text: 'Tabs vergleichen' },
-  { id: 'compareClipboard', icon: 'clippy', text: 'Mit Zwischenablage' },
+  { id: 'compareTabs', icon: 'diff' },
+  { id: 'compareClipboard', icon: 'clippy' },
   '-',
-  { id: 'hex', icon: 'file-binary', text: 'Hex' },
+  { id: 'hex', icon: 'file-binary' },
 ];
 const RIGHT: ReadonlyArray<Item> = [{ id: 'settings', icon: 'settings-gear' }];
 
@@ -42,9 +40,9 @@ export class Toolbar {
       const { label, keys } = COMMANDS[item.id];
       const button = element('button');
       button.append(element('span', `codicon codicon-${item.icon}`));
-      if (item.text) button.append(element('span', 'toolbar-text', item.text));
       const name = label.replace(' …', '');
-      button.title = keys ? `${name} (${displayKeys(keys)})` : name;
+      // Drawn by the stylesheet: quicker than a system tooltip, and it also works for disabled buttons.
+      button.dataset.tip = keys ? `${name} (${displayKeys(keys)})` : name;
       button.setAttribute('aria-label', name);
       // Keeps the focus, so undo and search act on the side the user is working in.
       button.addEventListener('mousedown', (event) => event.preventDefault());
