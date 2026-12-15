@@ -1,0 +1,144 @@
+import {
+  createScanner,
+  format as formatJsonEdits,
+  applyEdits,
+  parse,
+  printParseErrorCode,
+  type ParseError,
+} from 'jsonc-parser';
+import type { LanguageId } from './detect';
+
+export class FormatError extends Error {
+  constructor(
+    message: string,
+    readonly line?: number,
+    readonly column?: number,
+  ) {
+    super(message);
+  }
+}
+
+const FORMATTABLE: ReadonlySet<LanguageId> = new Set(['json', 'yaml', 'xml']);
+
+export function canFormat(language: LanguageId): boolean {
+  return FORMATTABLE.has(language);
+}
+
+/** Returns the formatted text or throws a FormatError. Never returns a partial result. */
+export async function formatText(language: LanguageId, text: string, tabSize: number): Promise<string> {
+  if (text.trim() === '') return text;
+  switch (language) {
+    case 'json':
+      return formatJson(text, tabSize);
+    case 'yaml':
+      return formatYaml(text, tabSize);
+    case 'xml':
+      return formatXml(text, tabSize);
+    default:
+      throw new FormatError('Formatieren ist für diese Sprache nicht verfügbar');
+  }
+}
+
+const JSON_ERRORS: Record<string, string> = {
+  InvalidSymbol: 'Ungültiges Symbol',
+  InvalidNumberFormat: 'Ungültige Zahl',
+  PropertyNameExpected: 'Schlüssel erwartet',
+  ValueExpected: 'Wert erwartet',
+  ColonExpected: 'Doppelpunkt erwartet',
+  CommaExpected: 'Komma erwartet',
+  CloseBraceExpected: 'Schließende Klammer } erwartet',
+  CloseBracketExpected: 'Schließende Klammer ] erwartet',
+  EndOfFileExpected: 'Ende des Dokuments erwartet',
+  InvalidCommentToken: 'Kommentare sind in JSON nicht erlaubt',
+  UnexpectedEndOfComment: 'Kommentar nicht abgeschlossen',
+  UnexpectedEndOfString: 'Zeichenkette nicht abgeschlossen',
+  UnexpectedEndOfNumber: 'Zahl nicht abgeschlossen',
+  InvalidUnicode: 'Ungültige Unicode-Sequenz',
+  InvalidEscapeCharacter: 'Ungültige Escape-Sequenz',
+  InvalidCharacter: 'Ungültiges Zeichen',
+};
+
+function assertJson(text: string): void {
+  const errors: ParseError[] = [];
+  parse(text, errors, { disallowComments: true, allowTrailingComma: false });
+  const first = errors[0];
+  if (first) {
+    const code = printParseErrorCode(first.error);
+    throw errorAt(text, first.offset, JSON_ERRORS[code] ?? code);
+  }
+}
+
+function formatJson(text: string, tabSize: number): string {
+  assertJson(text);
+  return applyEdits(text, formatJsonEdits(text, undefined, { tabSize, insertSpaces: true, eol: '\n' }));
+}
+
+/** Works on tokens, so big numbers, escapes and duplicate keys survive unchanged. */
+export function minifyJson(text: string): string {
+  assertJson(text);
+  const scanner = createScanner(text, true);
+  let result = '';
+  // 17 is SyntaxKind.EOF. The const enum cannot be imported under isolated transpilation.
+  while ((scanner.scan() as number) !== 17) {
+    const start = scanner.getTokenOffset();
+    result += text.slice(start, start + scanner.getTokenLength());
+  }
+  return result;
+}
+
+async function formatYaml(text: string, tabSize: number): Promise<string> {
+  const [prettier, yaml] = await Promise.all([import('prettier/standalone'), import('prettier/plugins/yaml')]);
+  return runPrettier(() => prettier.format(text, { parser: 'yaml', plugins: [yaml], tabWidth: tabSize }));
+}
+
+async function formatXml(text: string, tabSize: number): Promise<string> {
+  assertBalancedXml(text);
+  const [prettier, xml] = await Promise.all([import('prettier/standalone'), import('@prettier/plugin-xml')]);
+  return runPrettier(() =>
+    prettier.format(text, {
+      parser: 'xml',
+      plugins: [xml.default],
+      tabWidth: tabSize,
+      printWidth: 120,
+      xmlWhitespaceSensitivity: 'preserve',
+    }),
+  );
+}
+
+async function runPrettier(run: () => Promise<string>): Promise<string> {
+  try {
+    return await run();
+  } catch (error) {
+    const { message, loc } = error as Error & { loc?: { start?: { line?: number; column?: number } } };
+    const firstLine = message.split('\n')[0]!.replace(/ \((?:\d+|NaN):(?:\d+|NaN)\)$/, '');
+    throw new FormatError(firstLine, loc?.start?.line || undefined, loc?.start?.column || undefined);
+  }
+}
+
+const XML_TOKEN =
+  /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>|<!DOCTYPE(?:[^[>"']|"[^"]*"|'[^']*'|\[[\s\S]*?\]\s*(?=>))*>|<(\/?)([^\s/>"'=<]+)(?:[^>"']|"[^"]*"|'[^']*')*?(\/?)>/g;
+
+/** The Prettier plugin silently rewrites `<a></b>` to `<a />`, so tag nesting is checked up front. */
+export function assertBalancedXml(text: string): void {
+  const open: Array<{ name: string; offset: number }> = [];
+  for (const match of text.matchAll(XML_TOKEN)) {
+    const [, closing, name, selfClosing] = match;
+    if (name === undefined) continue;
+    if (closing) {
+      const last = open.pop();
+      if (!last) throw errorAt(text, match.index, `Schließendes Tag </${name}> ohne öffnendes Tag`);
+      if (last.name !== name) {
+        throw errorAt(text, match.index, `</${last.name}> erwartet, aber </${name}> gefunden`);
+      }
+    } else if (!selfClosing) {
+      open.push({ name, offset: match.index });
+    }
+  }
+  const unclosed = open.pop();
+  if (unclosed) throw errorAt(text, unclosed.offset, `Tag <${unclosed.name}> wird nicht geschlossen`);
+}
+
+function errorAt(text: string, offset: number, message: string): FormatError {
+  const before = text.slice(0, offset).split(/\r\n?|\n/);
+  return new FormatError(message, before.length, before[before.length - 1]!.length + 1);
+}
