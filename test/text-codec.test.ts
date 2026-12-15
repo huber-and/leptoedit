@@ -6,7 +6,11 @@ const bytes = (text: string) => new TextEncoder().encode(text);
 it.each(['a\r\nb\r\n', 'a\nb', '\ufeffä\r\n€', ''])('round-trips %j', (text) => {
   const decoded = decodeUtf8(bytes(text));
   expect(decoded.mixedEol).toBe(false);
-  expect(encodeUtf8(decoded.text, decoded.bom)).toEqual(bytes(text));
+  expect(encodeUtf8([decoded.text], decoded.bom)).toEqual(bytes(text));
+});
+
+it('joins characters split across pieces', () => {
+  expect(encodeUtf8(['a\ud83d', '\ude00b', ''], false)).toEqual(bytes('a😀b'));
 });
 
 it('flags mixed line endings', () => expect(decodeUtf8(bytes('a\r\nb\nc')).mixedEol).toBe(true));

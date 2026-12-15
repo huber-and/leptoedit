@@ -37,6 +37,8 @@ in the app's config folder.
 
 - Only UTF-8 files open; anything else is refused instead of being damaged. A byte order mark and
   LF/CRLF are kept. Files with mixed line endings are unified on save, with a notice.
+- Log files of several hundred megabytes open in seconds; 600 MB needs about 3 GB of memory.
+  Comparing stops at 50 MB per side.
 - Invalid documents are never changed by formatting. The status bar shows line and column.
 - The XML formatter does not support a DTD inside the document (`<!DOCTYPE a [...]>`).
 - The app stores its settings and the window position. The system WebView keeps its own technical

@@ -10,7 +10,7 @@ import { detectLanguage, type LanguageId } from './detect';
 import { loadFile, pickFiles, pickSavePath, readSettingsText, saveFile, writeSettings } from './files';
 import { canFormat, minifyJson, type FormatError } from './format';
 import { installMenu } from './menu';
-import { modelText, monaco, replaceText, setupMonaco } from './monaco-setup';
+import { modelText, monaco, replaceText, setupMonaco, textChunks } from './monaco-setup';
 import { DEFAULT_SETTINGS, parseSettings, type Settings } from './settings';
 import { editSettings } from './settings-dialog';
 import { StatusBar } from './statusbar';
@@ -155,7 +155,7 @@ async function saveTab(tab: DocumentTab, askForPath: boolean): Promise<boolean> 
   if (!path) return false;
   const version = tab.model.getAlternativeVersionId();
   try {
-    tab.title = await saveFile(path, tab.model.getValue(), tab.bom);
+    tab.title = await saveFile(path, textChunks(tab.model), tab.bom);
   } catch (error) {
     statusBar.error(`Sichern fehlgeschlagen: ${errorText(error)}`);
     return false;
@@ -272,7 +272,14 @@ async function compareClipboard(): Promise<void> {
   openComparison(tabSource(tab), clipboard);
 }
 
+/** Monaco computes no differences beyond this size. */
+const MAX_COMPARE_LENGTH = 50 * 1024 * 1024;
+
 function openComparison(left: CompareSource, right: CompareSource): void {
+  if ([left, right].some(({ model }) => model.getValueLength() > MAX_COMPARE_LENGTH)) {
+    for (const source of [left, right]) if (source.ownedByComparison) source.model.dispose();
+    return statusBar.info('Vergleichen ist nur bis 50 MB je Seite möglich.');
+  }
   tabs.activate(tabs.addComparison(new Comparison(left, right)));
 }
 

@@ -56,6 +56,12 @@ export function modelText(model: monaco.editor.ITextModel): string {
   return model.getValue(monaco.editor.EndOfLinePreference.LF);
 }
 
+/** The exact text, line endings included, in pieces of any size. */
+export function* textChunks(model: monaco.editor.ITextModel): Iterable<string> {
+  const snapshot = model.createSnapshot();
+  for (let chunk = snapshot.read(); chunk !== null; chunk = snapshot.read()) yield chunk;
+}
+
 /** Replaces the whole text as one undoable edit. */
 export function replaceText(model: monaco.editor.ITextModel, text: string): void {
   if (text === modelText(model)) return;

@@ -33,7 +33,7 @@ export async function loadFile(path: string): Promise<LoadedFile> {
   return { path, name: await basename(path), ...decodeUtf8(await readFile(path)) };
 }
 
-export async function saveFile(path: string, text: string, bom: boolean): Promise<string> {
+export async function saveFile(path: string, text: Iterable<string>, bom: boolean): Promise<string> {
   await writeFile(path, encodeUtf8(text, bom));
   return basename(path);
 }
@@ -50,5 +50,5 @@ export async function readSettingsText(): Promise<string | undefined> {
 
 export async function writeSettings(settings: Settings): Promise<void> {
   await mkdir(await appConfigDir(), { recursive: true });
-  await writeFile(await settingsPath(), encodeUtf8(serializeSettings(settings), false));
+  await writeFile(await settingsPath(), encodeUtf8([serializeSettings(settings)], false));
 }
