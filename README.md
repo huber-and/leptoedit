@@ -19,6 +19,8 @@ Built with [Tauri 2](https://tauri.app) and the [Monaco Editor](https://github.c
 The user interface is in German or English. It follows the system unless the settings say otherwise; a change
 takes effect at the next start.
 
+![A log with its stack traces folded](docs/screenshot.png)
+
 ## Shortcuts
 
 | Action | macOS | Windows |
@@ -65,6 +67,7 @@ logs when they open, and the hex view. The values are stored in `settings.json` 
   Comparing stops at 50 MB per side.
 - When another program changes an open file, the tab reloads if it has no unsaved text. Otherwise saving
   asks first.
+- Logs open at their end. New lines only move the view when it already shows the end.
 - Following a file makes its tab read-only until you stop. A filter only hides lines, saving always
   writes the complete text.
 - YAML to JSON drops comments, so the result opens in a new tab. YAML with anchors cannot be sorted.
@@ -78,6 +81,8 @@ logs when they open, and the hex view. The values are stored in `settings.json` 
   files next to them; they hold no document text.
 
 ## Installing
+
+Download the installer from the [releases](https://github.com/huber-and/leptoedit/releases).
 
 The builds are not notarised or signed with a certificate, so the system warns on first start:
 
@@ -103,6 +108,13 @@ npm run tauri build -- --target universal-apple-darwin   # macOS, Intel and Appl
 `npm run dev` alone serves the page for a normal browser, with a stand-in for the Tauri backend
 (`dev/mock-tauri.ts`). That is handy for UI work and never part of a build.
 
+After changing dependencies, run `npm run licenses` to renew `THIRD-PARTY-NOTICES.txt`. It ships with the app.
+
 To release, push a tag such as `v0.1.0`. GitHub Actions attaches the installers to a draft release.
 For a snapshot of any branch, start the *Build* workflow by hand (`gh workflow run build.yml`). Its
 installers are attached to the run and no release is created.
+
+## License
+
+[Apache License 2.0](LICENSE). The third-party software in the app is listed in
+[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
