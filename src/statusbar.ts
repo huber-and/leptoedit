@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { LANGUAGES, type LanguageId } from './detect';
 import { ENCODINGS, type Encoding } from './text-codec';
 
@@ -32,16 +33,16 @@ export class StatusBar {
     },
   ) {
     this.message.setAttribute('role', 'status');
-    this.eol.title = 'Zeilenende umschalten';
-    this.encoding.title = 'Kodierung';
-    this.encoding.setAttribute('aria-label', 'Kodierung');
-    const none = new Option('Als Text lesen …', NO_ENCODING);
+    this.eol.title = t('Zeilenende umschalten', 'Toggle line ending');
+    this.encoding.title = t('Kodierung', 'Encoding');
+    this.encoding.setAttribute('aria-label', t('Kodierung', 'Encoding'));
+    const none = new Option(t('Als Text lesen …', 'Read as text …'), NO_ENCODING);
     none.hidden = true;
     this.encoding.add(none);
     for (const [id, { label }] of Object.entries(ENCODINGS)) this.encoding.add(new Option(label, id));
     this.encoding.addEventListener('change', () => handlers.onEncoding(this.encoding.value as Encoding));
-    this.language.title = 'Sprache';
-    this.language.setAttribute('aria-label', 'Sprache');
+    this.language.title = t('Sprache', 'Language');
+    this.language.setAttribute('aria-label', t('Sprache', 'Language'));
     for (const { id, label } of LANGUAGES) this.language.add(new Option(label, id));
     this.language.addEventListener('change', () => handlers.onLanguage(this.language.value as LanguageId));
     this.eol.addEventListener('click', handlers.onToggleEol);
@@ -50,7 +51,7 @@ export class StatusBar {
 
   showDocument(status: DocumentStatus): void {
     this.setMode('document');
-    this.position.textContent = `Zeile ${status.line}, Spalte ${status.column}`;
+    this.position.textContent = t(`Zeile ${status.line}, Spalte ${status.column}`, `Line ${status.line}, Column ${status.column}`);
     this.encoding.value = status.encoding;
     this.eol.textContent = status.eol;
     this.language.value = status.language;
@@ -61,12 +62,12 @@ export class StatusBar {
     this.setMode('comparison');
     this.differences.textContent =
       count === undefined
-        ? 'Vergleiche …'
+        ? t('Vergleiche …', 'Comparing …')
         : count === 0
-          ? 'Keine Unterschiede'
+          ? t('Keine Unterschiede', 'No differences')
           : count === 1
-            ? '1 Unterschied'
-            : `${count} Unterschiede`;
+            ? t('1 Unterschied', '1 difference')
+            : t(`${count} Unterschiede`, `${count} differences`);
   }
 
   showHex(description: string): void {

@@ -1,4 +1,5 @@
-import { invoke, isTauri } from '@tauri-apps/api/core';
+import { chooseLocale, locale, t } from './i18n';
+import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { COMMANDS, Dispatcher, type CommandId } from './commands';
@@ -25,8 +26,6 @@ import { decodeBase64, decodeJwt, decodeUrl, encodeBase64, jsonToYaml, sortKeys,
 import { Toolbar } from './toolbar';
 import { currentVersion, hasUnsavedText, Tabs, type DocumentTab, type FileTab, type HexTab, type Tab } from './tabs';
 import { decodeText, encodeText, ENCODINGS, type DecodedText, type Encoding } from './text-codec';
-
-if (import.meta.env.DEV && !isTauri()) await import('../dev/mock-tauri');
 
 const byId = (id: string) => document.getElementById(id)!;
 const editorPane = byId('editor');
@@ -163,7 +162,7 @@ function showDocument(tab: DocumentTab): void {
   editor.setModel(view?.model ?? tab.model);
   editor.updateOptions({
     readOnly: view !== undefined || tab.follower !== undefined,
-    readOnlyMessage: { value: view ? 'Der gefilterte Text ist schreibgeschützt.' : 'Die Datei wird gerade live mitgelesen.' },
+    readOnlyMessage: { value: view ? t('Der gefilterte Text ist schreibgeschützt.', 'The filtered text is read-only.') : t('Die Datei wird gerade live mitgelesen.', 'The file is being followed.') },
     lineNumbers: !settings.lineNumbers ? 'off' : view ? (line) => String(view.sourceLine(line)) : 'on',
   });
 }
@@ -234,11 +233,11 @@ async function openPath(path: string): Promise<void> {
   rememberFile(path);
   const isBlank = replaced.kind !== 'comparison' && replaced.path === undefined && !hasUnsavedText(replaced);
   if (isBlank) tabs.remove(replaced);
-  if (notText) statusBar.info(`${notText} Sie wird als Hex angezeigt.`);
+  if (notText) statusBar.info(t(`${notText} Sie wird als Hex angezeigt.`, `${notText} It is shown as hex.`));
   if (decoded?.encoding === 'windows-1252') {
-    statusBar.info('Die Datei ist nicht UTF-8 und wird als Windows-1252 gelesen. Die Kodierung lässt sich hier unten ändern.');
+    statusBar.info(t('Die Datei ist nicht UTF-8 und wird als Windows-1252 gelesen. Die Kodierung lässt sich hier unten ändern.', 'The file is not UTF-8 and is read as Windows-1252. You can change the encoding down here.'));
   }
-  if (decoded?.mixedEol) statusBar.info('Gemischte Zeilenenden werden beim Sichern vereinheitlicht.');
+  if (decoded?.mixedEol) statusBar.info(t('Gemischte Zeilenenden werden beim Sichern vereinheitlicht.', 'Mixed line endings will be unified on save.'));
 }
 
 /** Runs on the side: a problem with the list must not get in the way of the file itself. */
@@ -249,7 +248,7 @@ function rememberFile(path: string): void {
 async function openRecent(path: string): Promise<void> {
   if (document.querySelector('dialog[open]')) return;
   if (await recentFiles.allow(path)) return openPath(path);
-  statusBar.error(`Die Datei gibt es nicht mehr: ${path}`);
+  statusBar.error(t(`Die Datei gibt es nicht mehr: ${path}`, `The file no longer exists: ${path}`));
 }
 
 async function openPaths(paths: string[]): Promise<void> {
@@ -261,7 +260,7 @@ async function openPaths(paths: string[]): Promise<void> {
       problems.push(`${path}: ${errorText(error)}`);
     }
   }
-  if (problems.length) statusBar.error(`Öffnen fehlgeschlagen. ${problems.join(' ')}`);
+  if (problems.length) statusBar.error(`${t('Öffnen fehlgeschlagen.', 'Opening failed.')} ${problems.join(' ')}`);
 }
 
 /** Returns false when the user cancelled or writing failed. */
@@ -293,7 +292,7 @@ async function saveTab(tab: FileTab, askForPath: boolean): Promise<boolean> {
   const path = (!askForPath && tab.path) || (await pickSavePath(tab.title, language, tab.path));
   if (!path) return false;
   if (tab.kind === 'document' && tab.follower) {
-    statusBar.info('Während des Mitlesens wird nicht gesichert.');
+    statusBar.info(t('Während des Mitlesens wird nicht gesichert.', 'Saving is off while the file is being followed.'));
     return false;
   }
   if (path === tab.path && (await changedOnDisk(tab))) {
@@ -306,7 +305,7 @@ async function saveTab(tab: FileTab, askForPath: boolean): Promise<boolean> {
   try {
     tab.title = await saveFile(path, contentBytes(tab));
   } catch (error) {
-    statusBar.error(`Sichern fehlgeschlagen: ${errorText(error)}`);
+    statusBar.error(t(`Sichern fehlgeschlagen: ${errorText(error)}`, `Saving failed: ${errorText(error)}`));
     return false;
   }
   if (path !== tab.path) rememberFile(path);
@@ -314,7 +313,7 @@ async function saveTab(tab: FileTab, askForPath: boolean): Promise<boolean> {
   tab.stamp = await readStamp(path).catch(() => undefined);
   tab.untitledNumber = undefined;
   tabs.markSaved(tab, version);
-  statusBar.info('Gesichert');
+  statusBar.info(t('Gesichert', 'Saved'));
   return true;
 }
 
@@ -356,14 +355,14 @@ async function checkFiles(): Promise<void> {
     for (const tab of tabs.files) {
       if ((tab.kind === 'document' && tab.follower) || !(await changedOnDisk(tab)) || !tabs.all.includes(tab)) continue;
       if (hasUnsavedText(tab)) {
-        statusBar.error(`„${tab.title}“ wurde von einem anderen Programm geändert. Beim Sichern wird nachgefragt.`);
+        statusBar.error(t(`„${tab.title}“ wurde von einem anderen Programm geändert. Beim Sichern wird nachgefragt.`, `“${tab.title}” was changed by another program. Saving will ask first.`));
       } else {
         await reloadTab(tab);
-        statusBar.info(`„${tab.title}“ wurde neu geladen, weil sich die Datei geändert hat.`);
+        statusBar.info(t(`„${tab.title}“ wurde neu geladen, weil sich die Datei geändert hat.`, `“${tab.title}” was reloaded because the file changed.`));
       }
     }
   } catch (error) {
-    statusBar.error(`Neu laden fehlgeschlagen: ${errorText(error)}`);
+    statusBar.error(t(`Neu laden fehlgeschlagen: ${errorText(error)}`, `Reloading failed: ${errorText(error)}`));
   } finally {
     checkingFiles = false;
   }
@@ -371,12 +370,12 @@ async function checkFiles(): Promise<void> {
 
 async function reloadActive(): Promise<void> {
   const tab = tabs.active;
-  if (tab.kind === 'comparison' || !tab.path) return statusBar.info('Dieser Tab gehört zu keiner Datei.');
+  if (tab.kind === 'comparison' || !tab.path) return statusBar.info(t('Dieser Tab gehört zu keiner Datei.', 'This tab does not belong to a file.'));
   if (tab.kind === 'document' && tab.follower) return;
-  const text = `Die Änderungen in „${tab.title}“ gehen verloren.`;
-  if (hasUnsavedText(tab) && !(await confirmDiscard('Neu laden', text))) return;
+  const text = t(`Die Änderungen in „${tab.title}“ gehen verloren.`, `The changes in “${tab.title}” will be lost.`);
+  if (hasUnsavedText(tab) && !(await confirmDiscard(t('Neu laden', 'Reload'), text))) return;
   await reloadTab(tab);
-  statusBar.info('Neu geladen');
+  statusBar.info(t('Neu geladen', 'Reloaded'));
 }
 
 /** Files handed over by the Finder, the Dock or the terminal command. */
@@ -394,7 +393,7 @@ function applyFilter(tab: DocumentTab, input: FilterInput): void {
     const filter = toLogFilter(input);
     if (filter) view = new FilteredView(tab.model, filter, tab.follower !== undefined);
   } catch (error) {
-    statusBar.error(error instanceof SyntaxError ? 'Ungültiger regulärer Ausdruck' : errorText(error));
+    statusBar.error(error instanceof SyntaxError ? t('Ungültiger regulärer Ausdruck', 'Invalid regular expression') : errorText(error));
   }
   tab.filter = { input, view };
   if (tab === tabs.active) {
@@ -445,7 +444,7 @@ function foldTraces(fold: boolean): Promise<void> {
 function toggleTraces(): void {
   const tab = tabs.active;
   if (tab.kind !== 'document' || tab.model.getLanguageId() !== 'log') {
-    return statusBar.info('Stacktraces lassen sich nur in Logs einklappen.');
+    return statusBar.info(t('Stacktraces lassen sich nur in Logs einklappen.', 'Stack traces can only be folded in logs.'));
   }
   tab.tracesFolded = !tab.tracesFolded;
   void foldTraces(tab.tracesFolded);
@@ -456,12 +455,12 @@ function toggleFollow(): void {
   const tab = tabs.active;
   if (tab.kind !== 'document') return;
   if (tab.follower) return stopFollowing(tab);
-  if (!tab.path || !tab.stamp) return statusBar.info('Mitlesen geht nur bei Dateien.');
-  if (hasUnsavedText(tab)) return statusBar.info('Bitte zuerst sichern oder neu laden.');
+  if (!tab.path || !tab.stamp) return statusBar.info(t('Mitlesen geht nur bei Dateien.', 'Only files can be followed.'));
+  if (hasUnsavedText(tab)) return statusBar.info(t('Bitte zuerst sichern oder neu laden.', 'Please save or reload first.'));
   startFollowing(tab);
   followChanged(tab);
   editor.revealLine(editor.getModel()!.getLineCount());
-  statusBar.info('Neue Zeilen erscheinen automatisch.');
+  statusBar.info(t('Neue Zeilen erscheinen automatisch.', 'New lines appear automatically.'));
 }
 
 function startFollowing(tab: DocumentTab): void {
@@ -485,7 +484,7 @@ function startFollowing(tab: DocumentTab): void {
         () => {
           if (!tab.follower || !tabs.all.includes(tab)) return;
           startFollowing(tab);
-          statusBar.info(`„${tab.title}“ wurde neu begonnen.`);
+          statusBar.info(t(`„${tab.title}“ wurde neu begonnen.`, `“${tab.title}” was started afresh.`));
         },
         (error: unknown) => failed(error),
       );
@@ -495,7 +494,7 @@ function startFollowing(tab: DocumentTab): void {
   const failed = (error: unknown) => {
     if (!tabs.all.includes(tab)) return;
     stopFollowing(tab);
-    statusBar.error(`Mitlesen beendet: ${errorText(error)}`);
+    statusBar.error(t(`Mitlesen beendet: ${errorText(error)}`, `Following ended: ${errorText(error)}`));
   };
 }
 
@@ -522,9 +521,9 @@ function followChanged(tab: DocumentTab): void {
 /** The tab whose whole text a command may change, or a hint why not. */
 function editableDocument(): DocumentTab | undefined {
   const tab = tabs.active;
-  if (tab.kind !== 'document') statusBar.info('Das geht nur in einem Text-Tab.');
-  else if (tab.filter?.view) statusBar.info('Bitte zuerst den Filter ausschalten.');
-  else if (tab.follower) statusBar.info('Bitte zuerst das Mitlesen beenden.');
+  if (tab.kind !== 'document') statusBar.info(t('Das geht nur in einem Text-Tab.', 'This only works in a text tab.'));
+  else if (tab.filter?.view) statusBar.info(t('Bitte zuerst den Filter ausschalten.', 'Please turn the filter off first.'));
+  else if (tab.follower) statusBar.info(t('Bitte zuerst das Mitlesen beenden.', 'Please stop following first.'));
   else return tab;
   return undefined;
 }
@@ -550,7 +549,7 @@ async function convertActive(): Promise<void> {
   const tab = editableDocument();
   if (!tab) return;
   const language = tab.model.getLanguageId();
-  if (language !== 'json' && language !== 'yaml') return statusBar.info('Umwandeln ist nur für JSON und YAML verfügbar.');
+  if (language !== 'json' && language !== 'yaml') return statusBar.info(t('Umwandeln ist nur für JSON und YAML verfügbar.', 'Converting is only available for JSON and YAML.'));
   try {
     const text = modelText(tab.model);
     if (language === 'json') openResult(await jsonToYaml(text, formatOptions()), 'yaml');
@@ -581,7 +580,7 @@ function replaceSelection(convert: (text: string) => string | Uint8Array): void 
         text = decodeText(result, 'utf-8').text;
       } catch {
         tabs.activate(tabs.addUntitledHex(new HexDocument(result)));
-        return statusBar.info('Das Ergebnis ist kein Text und wird deshalb als Hex angezeigt.');
+        return statusBar.info(t('Das Ergebnis ist kein Text und wird deshalb als Hex angezeigt.', 'The result is not text, so it is shown as hex.'));
       }
     }
     editor.pushUndoStop();
@@ -594,12 +593,12 @@ function replaceSelection(convert: (text: string) => string | Uint8Array): void 
 
 async function showJwt(): Promise<void> {
   const tab = tabs.active;
-  if (tab.kind !== 'document') return statusBar.info('Das geht nur in einem Text-Tab.');
+  if (tab.kind !== 'document') return statusBar.info(t('Das geht nur in einem Text-Tab.', 'This only works in a text tab.'));
   const selection = editor.getSelection();
   const text = selection && !selection.isEmpty() ? editor.getModel()!.getValueInRange(selection) : modelText(tab.model);
   try {
     openResult(await decodeJwt(text, formatOptions()), 'json');
-    statusBar.info('Die Signatur wurde nicht geprüft.');
+    statusBar.info(t('Die Signatur wurde nicht geprüft.', 'The signature was not checked.'));
   } catch (error) {
     reportFormatError(error);
   }
@@ -617,7 +616,7 @@ function toggleHex(): void {
   const tab = tabs.active;
   if (tab.kind === 'comparison') return;
   if (tabs.comparisonsOf(tab).length) {
-    return statusBar.info('Der Tab wird gerade verglichen. Bitte zuerst den Vergleich schließen.');
+    return statusBar.info(t('Der Tab wird gerade verglichen. Bitte zuerst den Vergleich schließen.', 'The tab is being compared. Please close the comparison first.'));
   }
   if (tab.kind === 'document' && !editableDocument()) return;
   if (tab.kind === 'document') return tabs.convertToHex(tab, new HexDocument(contentBytes(tab)));
@@ -628,9 +627,9 @@ function showAsText(tab: HexTab, wanted: Encoding | undefined): void {
   try {
     const { text, encoding, mixedEol } = decodeText(tab.document.bytes, wanted);
     tabs.convertToText(tab, text, encoding);
-    if (mixedEol) statusBar.info('Gemischte Zeilenenden werden beim Sichern vereinheitlicht.');
+    if (mixedEol) statusBar.info(t('Gemischte Zeilenenden werden beim Sichern vereinheitlicht.', 'Mixed line endings will be unified on save.'));
   } catch (error) {
-    statusBar.error(`Keine Textansicht möglich. ${errorText(error)}`);
+    statusBar.error(t(`Keine Textansicht möglich. ${errorText(error)}`, `No text view possible. ${errorText(error)}`));
   }
 }
 
@@ -641,7 +640,7 @@ async function changeEncoding(encoding: Encoding): Promise<void> {
     tab.chosenEncoding = encoding;
     return showAsText(tab, encoding);
   }
-  if (tab.follower) return statusBar.info('Bitte zuerst das Mitlesen beenden.');
+  if (tab.follower) return statusBar.info(t('Bitte zuerst das Mitlesen beenden.', 'Please stop following first.'));
   const use = tab.path ? await askEncodingUse(tab.title, ENCODINGS[encoding].label, hasUnsavedText(tab)) : 'convert';
   if (use === 'cancel' || !tabs.all.includes(tab)) return;
   if (use === 'reread') await reloadTab(tab, encoding);
@@ -656,13 +655,13 @@ async function changeEncoding(encoding: Encoding): Promise<void> {
 
 async function closeTab(tab: Tab): Promise<void> {
   if (tabs.comparisonsOf(tab).some(mustConfirm)) {
-    const text = 'Ein Vergleich mit diesem Tab enthält geänderten Text aus der Zwischenablage. Er geht verloren.';
-    if (!(await confirmDiscard('Tab schließen', text))) return;
+    const text = t('Ein Vergleich mit diesem Tab enthält geänderten Text aus der Zwischenablage. Er geht verloren.', 'A comparison with this tab contains changed text from the clipboard. It will be lost.');
+    if (!(await confirmDiscard(t('Tab schließen', 'Close Tab'), text))) return;
   }
   if (mustConfirm(tab)) {
     if (tab.kind === 'comparison') {
-      const text = 'Der geänderte Text aus der Zwischenablage geht verloren.';
-      if (!(await confirmDiscard('Vergleich schließen', text))) return;
+      const text = t('Der geänderte Text aus der Zwischenablage geht verloren.', 'The changed text from the clipboard will be lost.');
+      if (!(await confirmDiscard(t('Vergleich schließen', 'Close Comparison'), text))) return;
     } else {
       const choice = await confirmCloseTab(tab.title);
       if (choice === 'cancel') return;
@@ -680,19 +679,24 @@ async function loadSettings(): Promise<void> {
     if (text === undefined) return applySettings({ ...DEFAULT_SETTINGS });
     const result = parseSettings(text);
     applySettings(result.settings);
-    if (result.problems.length) statusBar.error(`Einstellungen ungültig: ${result.problems.join(', ')}`);
+    if (result.problems.length) statusBar.error(`${t('Einstellungen ungültig', 'Invalid settings')}: ${result.problems.join(', ')}`);
   } catch (error) {
-    statusBar.error(`Einstellungen nicht lesbar: ${errorText(error)}`);
+    statusBar.error(t(`Einstellungen nicht lesbar: ${errorText(error)}`, `Settings cannot be read: ${errorText(error)}`));
   }
 }
 
 async function changeSettings(): Promise<void> {
   const next = await editSettings(settings, await monospaceFonts());
   if (next) {
+    const newLanguage = chooseLocale(next.language, navigator.languages) !== locale();
     applySettings(next);
     await writeSettings(next);
     if (!next.recentFiles) await recentFiles.clear();
-    statusBar.info('Einstellungen gesichert');
+    statusBar.info(
+      newLanguage
+        ? t('Die Sprache wechselt beim nächsten Start.', 'The language changes at the next start.')
+        : t('Einstellungen gesichert', 'Settings saved'),
+    );
   }
   if (tabs.active.kind === 'hex') hexView.focus();
   else focusedEditor().focus();
@@ -762,7 +766,7 @@ async function formatActive(): Promise<void> {
   statusBar.clear();
   if (tab.kind === 'document' && !editableDocument()) return;
   if (tab.kind === 'hex' || !canFormat(tab.model.getLanguageId() as LanguageId)) {
-    return statusBar.info('Formatieren ist für diese Sprache nicht verfügbar.');
+    return statusBar.info(t('Formatieren ist für diese Sprache nicht verfügbar.', 'Formatting is not available for this language.'));
   }
   await editor.getAction('editor.action.formatDocument')?.run();
 }
@@ -770,7 +774,7 @@ async function formatActive(): Promise<void> {
 function minifyActive(): void {
   const tab = tabs.active;
   if (tab.kind !== 'document' || tab.model.getLanguageId() !== 'json') {
-    return statusBar.info('Minifizieren ist nur für JSON verfügbar.');
+    return statusBar.info(t('Minifizieren ist nur für JSON verfügbar.', 'Minifying is only available for JSON.'));
   }
   if (!editableDocument()) return;
   try {
@@ -789,7 +793,7 @@ async function formatComparison(): Promise<void> {
 
 async function compareTabs(): Promise<void> {
   const { files, active } = tabs;
-  if (files.length < 2) return statusBar.info('Zum Vergleichen werden zwei offene Tabs benötigt.');
+  if (files.length < 2) return statusBar.info(t('Zum Vergleichen werden zwei offene Tabs benötigt.', 'Comparing needs two open tabs.'));
   const picked = await pickTabs(files, active.kind === 'comparison' ? undefined : active);
   if (!picked) return;
   const [left, right] = picked;
@@ -797,16 +801,16 @@ async function compareTabs(): Promise<void> {
   // As soon as one side is binary, both are compared byte by byte.
   const [leftBytes, rightBytes] = [contentBytes(left), contentBytes(right)];
   if (Math.max(leftBytes.length, rightBytes.length) > MAX_HEX_COMPARE_BYTES) {
-    return statusBar.info('Binärdateien lassen sich nur bis 10 MB vergleichen.');
+    return statusBar.info(t('Binärdateien lassen sich nur bis 10 MB vergleichen.', 'Binary files can only be compared up to 10 MB.'));
   }
   openComparison(hexSource(left.title, leftBytes), hexSource(right.title, rightBytes));
 }
 
 async function compareClipboard(): Promise<void> {
   const tab = tabs.active;
-  if (tab.kind !== 'document') return statusBar.info('Bitte zuerst einen Text-Tab auswählen.');
+  if (tab.kind !== 'document') return statusBar.info(t('Bitte zuerst einen Text-Tab auswählen.', 'Please select a text tab first.'));
   const clipboard = await clipboardSource();
-  if (!clipboard) return statusBar.info('Die Zwischenablage enthält keinen Text.');
+  if (!clipboard) return statusBar.info(t('Die Zwischenablage enthält keinen Text.', 'The clipboard contains no text.'));
   openComparison(tabSource(tab), clipboard);
 }
 
@@ -816,7 +820,7 @@ const MAX_COMPARE_LENGTH = 50 * 1024 * 1024;
 function openComparison(left: CompareSource, right: CompareSource): void {
   if ([left, right].some(({ model }) => model.getValueLength() > MAX_COMPARE_LENGTH)) {
     for (const source of [left, right]) if (source.ownedByComparison) source.model.dispose();
-    return statusBar.info('Vergleichen ist nur bis 50 MB je Seite möglich.');
+    return statusBar.info(t('Vergleichen ist nur bis 50 MB je Seite möglich.', 'Comparing is only possible up to 50 MB per side.'));
   }
   tabs.activate(tabs.addComparison(new Comparison(left, right)));
 }
@@ -917,9 +921,9 @@ await appWindow.onCloseRequested(async (event) => {
   try {
     const text =
       unsaved.length === 1
-        ? `„${unsaved[0]!.title}“ enthält nicht gesicherten Text. Verwerfen?`
-        : `${unsaved.length} Tabs enthalten nicht gesicherten Text. Alle verwerfen?`;
-    if (await confirmDiscard('Leptoedit beenden', text)) await appWindow.destroy();
+        ? t(`„${unsaved[0]!.title}“ enthält nicht gesicherten Text. Verwerfen?`, `“${unsaved[0]!.title}” contains unsaved text. Discard it?`)
+        : t(`${unsaved.length} Tabs enthalten nicht gesicherten Text. Alle verwerfen?`, `${unsaved.length} tabs contain unsaved text. Discard all?`);
+    if (await confirmDiscard(t('Leptoedit beenden', 'Quit Leptoedit'), text)) await appWindow.destroy();
   } finally {
     askingToQuit = false;
   }

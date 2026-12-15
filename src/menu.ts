@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { Menu, PredefinedMenuItem, Submenu } from '@tauri-apps/api/menu';
 import { COMMANDS, isMac, type CommandId } from './commands';
 
@@ -24,35 +25,35 @@ export async function installMenu(
   type Predefined = NonNullable<Parameters<typeof PredefinedMenuItem.new>[0]>['item'];
   const predefined = (item: Predefined, text: string) => PredefinedMenuItem.new({ item, text });
 
-  const about = await predefined({ About: { name: 'Leptoedit' } }, 'Über Leptoedit');
+  const about = await predefined({ About: { name: 'Leptoedit' } }, t('Über Leptoedit', 'About Leptoedit'));
   const clipboard: Entry[] = isMac
     ? // The WebView only receives these shortcuts on macOS when the menu carries them.
       [
         '-',
-        await predefined('Cut', 'Ausschneiden'),
-        await predefined('Copy', 'Kopieren'),
-        await predefined('Paste', 'Einsetzen'),
-        await predefined('SelectAll', 'Alles auswählen'),
+        await predefined('Cut', t('Ausschneiden', 'Cut')),
+        await predefined('Copy', t('Kopieren', 'Copy')),
+        await predefined('Paste', t('Einsetzen', 'Paste')),
+        await predefined('SelectAll', t('Alles auswählen', 'Select All')),
       ]
     : [];
 
-  const recent = await Submenu.new({ text: 'Zuletzt geöffnet', enabled: false });
+  const recent = await Submenu.new({ text: t('Zuletzt geöffnet', 'Open Recent'), enabled: false });
   const menus = [
-    await submenu('Ablage', [
+    await submenu(t('Ablage', 'File'), [
       'new', 'open', recent, '-', 'close', 'save', 'saveAs', 'reload',
       ...(isMac ? [] : (['-', 'settings', '-', 'quit'] as const)),
     ]),
-    await submenu('Bearbeiten', ['undo', 'redo', ...clipboard, '-', 'find', 'replace', '-', 'format', 'minify']),
-    await submenu('Umwandeln', [
+    await submenu(t('Bearbeiten', 'Edit'), ['undo', 'redo', ...clipboard, '-', 'find', 'replace', '-', 'format', 'minify']),
+    await submenu(t('Umwandeln', 'Convert'), [
       'sortKeys', 'convert', '-', 'base64Encode', 'base64Decode', 'urlEncode', 'urlDecode', '-', 'jwtDecode',
     ]),
     await submenu('Log', ['filter', 'foldTraces', 'follow']),
-    await submenu('Vergleichen', [
+    await submenu(t('Vergleichen', 'Compare'), [
       'compareTabs', 'compareClipboard', '-', 'nextDiff', 'previousDiff', '-', 'toggleLayout', 'formatBoth',
     ]),
-    await submenu('Darstellung', ['hex', '-', 'toggleWrap', 'zoomIn', 'zoomOut', 'zoomReset', '-', 'palette']),
-    await submenu('Fenster', [
-      ...(isMac ? [await predefined('Minimize', 'Im Dock ablegen'), '-' as const] : []),
+    await submenu(t('Darstellung', 'View'), ['hex', '-', 'toggleWrap', 'zoomIn', 'zoomOut', 'zoomReset', '-', 'palette']),
+    await submenu(t('Fenster', 'Window'), [
+      ...(isMac ? [await predefined('Minimize', t('Im Dock ablegen', 'Minimize')), '-' as const] : []),
       'nextTab', 'previousTab',
     ]),
   ];
@@ -61,14 +62,14 @@ export async function installMenu(
     menus.unshift(
       await submenu('Leptoedit', [
         about, '-', 'settings', '-',
-        await predefined('Hide', 'Leptoedit ausblenden'),
-        await predefined('HideOthers', 'Andere ausblenden'),
-        await predefined('ShowAll', 'Alle einblenden'),
+        await predefined('Hide', t('Leptoedit ausblenden', 'Hide Leptoedit')),
+        await predefined('HideOthers', t('Andere ausblenden', 'Hide Others')),
+        await predefined('ShowAll', t('Alle einblenden', 'Show All')),
         '-', 'quit',
       ]),
     );
   } else {
-    menus.push(await submenu('Hilfe', [about]));
+    menus.push(await submenu(t('Hilfe', 'Help'), [about]));
   }
   await (await Menu.new({ items: menus })).setAsAppMenu();
 
@@ -84,7 +85,7 @@ export async function installMenu(
         action: () => recentHandlers.onOpen(path),
       })),
       { item: 'Separator' as const },
-      { text: 'Liste leeren', action: recentHandlers.onClear },
+      { text: t('Liste leeren', 'Clear List'), action: recentHandlers.onClear },
     ]);
   };
   return {

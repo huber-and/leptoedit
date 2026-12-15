@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { element, labelled } from './statusbar';
 import type { FileTab } from './tabs';
 
@@ -16,9 +17,9 @@ export function pickTabs(
   left.selectedIndex = start;
   right.selectedIndex = (start + 1) % documents.length;
 
-  const submit = element('button', 'primary', 'Vergleichen');
+  const submit = element('button', 'primary', t('Vergleichen', 'Compare'));
   submit.value = 'ok';
-  const cancel = element('button', '', 'Abbrechen');
+  const cancel = element('button', '', t('Abbrechen', 'Cancel'));
   cancel.type = 'button';
   cancel.addEventListener('click', () => dialog.close());
   const validate = () => (submit.disabled = left.value === right.value);
@@ -27,7 +28,7 @@ export function pickTabs(
 
   const actions = element('div', 'actions');
   actions.append(cancel, submit);
-  form.append(element('h2', '', 'Tabs vergleichen'), labelled('Links', left), labelled('Rechts', right), actions);
+  form.append(element('h2', '', t('Tabs vergleichen', 'Compare Tabs')), labelled(t('Links', 'Left'), left), labelled(t('Rechts', 'Right'), right), actions);
   dialog.append(form);
   document.body.append(dialog);
 

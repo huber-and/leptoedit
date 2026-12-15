@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { parseTree, type Node } from 'jsonc-parser';
 import type { Document, ParsedNode } from 'yaml';
 import type { LanguageId } from './detect';
@@ -18,7 +19,7 @@ export async function sortKeys(language: LanguageId, text: string, options: Form
       visit(document, {
         Alias: () => {
           // Sorting could move an alias in front of its anchor, which breaks the document.
-          throw new FormatError('Sortieren geht nicht bei YAML mit Ankern und Verweisen (& und *)');
+          throw new FormatError(t('Sortieren geht nicht bei YAML mit Ankern und Verweisen (& und *)', 'YAML with anchors and aliases (& and *) cannot be sorted'));
         },
         Map: (_key, map) => {
           map.items.sort((a, b) => compareKeys(keyText(a.key), keyText(b.key)));
@@ -27,7 +28,7 @@ export async function sortKeys(language: LanguageId, text: string, options: Form
     }
     return formatText('yaml', documents.map(String).join(''), options);
   }
-  throw new FormatError('Sortieren ist nur für JSON und YAML verfügbar');
+  throw new FormatError(t('Sortieren ist nur für JSON und YAML verfügbar', 'Sorting is only available for JSON and YAML'));
 }
 
 /** Works on the source text of the values, so numbers and escapes keep their exact spelling. */
@@ -90,7 +91,7 @@ function toJson(value: unknown): string {
   if (value === null || value === undefined) return 'null';
   if (typeof value === 'bigint') return value.toString();
   if (typeof value === 'number' && !Number.isFinite(value)) {
-    throw new FormatError(`JSON kennt den Wert ${value} nicht`);
+    throw new FormatError(t(`JSON kennt den Wert ${value} nicht`, `JSON has no value ${value}`));
   }
   if (value instanceof Date || typeof value !== 'object') return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map(toJson).join(',')}]`;
@@ -108,7 +109,7 @@ export function encodeBase64(text: string): string {
 export function decodeBase64(text: string): Uint8Array {
   const compact = text.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, '');
   if (compact === '' || !/^[A-Za-z0-9+/]+$/.test(compact) || compact.length % 4 === 1) {
-    throw new FormatError('Das ist kein gültiges Base64');
+    throw new FormatError(t('Das ist kein gültiges Base64', 'This is not valid Base64'));
   }
   return Uint8Array.from(atob(compact), (char) => char.charCodeAt(0));
 }
@@ -117,14 +118,14 @@ export function decodeUrl(text: string): string {
   try {
     return decodeURIComponent(text);
   } catch {
-    throw new FormatError('Ungültige URL-Kodierung');
+    throw new FormatError(t('Ungültige URL-Kodierung', 'Invalid URL encoding'));
   }
 }
 
 /** Header and payload as JSON, with readable times. The signature is not checked. */
 export async function decodeJwt(text: string, options: FormatOptions): Promise<string> {
   const parts = text.trim().replace(/^Bearer\s+/i, '').split('.');
-  if (parts.length !== 3) throw new FormatError('Das ist kein JWT: Es müssen drei durch Punkte getrennte Teile sein');
+  if (parts.length !== 3) throw new FormatError(t('Das ist kein JWT: Es müssen drei durch Punkte getrennte Teile sein', 'This is not a JWT: it needs three parts separated by dots'));
   let header: string;
   let payload: string;
   try {
@@ -133,7 +134,7 @@ export async function decodeJwt(text: string, options: FormatOptions): Promise<s
     assertJson(header);
     assertJson(payload);
   } catch {
-    throw new FormatError('Das ist kein JWT: Kopf oder Inhalt lässt sich nicht lesen');
+    throw new FormatError(t('Das ist kein JWT: Kopf oder Inhalt lässt sich nicht lesen', 'This is not a JWT: its header or payload cannot be read'));
   }
   const claims = JSON.parse(payload) as Record<string, unknown>;
   const times = Object.fromEntries(

@@ -1,3 +1,5 @@
+import { t } from './i18n';
+
 export type Eol = '\n' | '\r\n';
 
 const UTF8_BOM = [0xef, 0xbb, 0xbf];
@@ -7,17 +9,17 @@ const UTF16BE_BOM = [0xfe, 0xff];
 /** `decoder` is the name TextDecoder knows. Everything but UTF-8 and UTF-16 has one byte per character. */
 const ENCODING_TABLE = {
   'utf-8': { label: 'UTF-8', decoder: 'utf-8' },
-  'utf-8-bom': { label: 'UTF-8 mit BOM', decoder: 'utf-8', bom: UTF8_BOM },
+  'utf-8-bom': { label: t('UTF-8 mit BOM', 'UTF-8 with BOM'), decoder: 'utf-8', bom: UTF8_BOM },
   'utf-16le': { label: 'UTF-16 LE', decoder: 'utf-16le' },
-  'utf-16le-bom': { label: 'UTF-16 LE mit BOM', decoder: 'utf-16le', bom: UTF16LE_BOM },
+  'utf-16le-bom': { label: t('UTF-16 LE mit BOM', 'UTF-16 LE with BOM'), decoder: 'utf-16le', bom: UTF16LE_BOM },
   'utf-16be': { label: 'UTF-16 BE', decoder: 'utf-16be' },
-  'utf-16be-bom': { label: 'UTF-16 BE mit BOM', decoder: 'utf-16be', bom: UTF16BE_BOM },
+  'utf-16be-bom': { label: t('UTF-16 BE mit BOM', 'UTF-16 BE with BOM'), decoder: 'utf-16be', bom: UTF16BE_BOM },
   // Contains all printable characters of ISO-8859-1, so that one needs no entry.
   'windows-1252': { label: 'Windows-1252 (Latin-1)', decoder: 'windows-1252' },
   'iso-8859-15': { label: 'ISO-8859-15 (Latin-9)', decoder: 'iso-8859-15' },
-  'windows-1250': { label: 'Windows-1250 (Osteuropa)', decoder: 'windows-1250' },
-  'iso-8859-2': { label: 'ISO-8859-2 (Osteuropa)', decoder: 'iso-8859-2' },
-  'windows-1251': { label: 'Windows-1251 (Kyrillisch)', decoder: 'windows-1251' },
+  'windows-1250': { label: t('Windows-1250 (Osteuropa)', 'Windows-1250 (Eastern Europe)'), decoder: 'windows-1250' },
+  'iso-8859-2': { label: t('ISO-8859-2 (Osteuropa)', 'ISO-8859-2 (Eastern Europe)'), decoder: 'iso-8859-2' },
+  'windows-1251': { label: t('Windows-1251 (Kyrillisch)', 'Windows-1251 (Cyrillic)'), decoder: 'windows-1251' },
   macintosh: { label: 'Mac Roman', decoder: 'macintosh' },
 } satisfies Record<string, EncodingInfo>;
 
@@ -61,9 +63,9 @@ function decodeAs(bytes: Uint8Array, wanted: Encoding): DecodedText {
   try {
     text = new TextDecoder(decoder, { fatal: true, ignoreBOM: true }).decode(content);
   } catch {
-    throw new Error(`Die Datei ist nicht ${label}-kodiert.`);
+    throw new Error(t(`Die Datei ist nicht ${label}-kodiert.`, `The file is not encoded as ${label}.`));
   }
-  if (text.includes('\0')) throw new Error('Die Datei enthält Binärdaten.');
+  if (text.includes('\0')) throw new Error(t('Die Datei enthält Binärdaten.', 'The file contains binary data.'));
   return { text, encoding, mixedEol: new Set(text.match(/\r\n|\r|\n/g)).size > 1 };
 }
 
@@ -134,7 +136,13 @@ function encodeSingleBytes(chunks: Iterable<string>, parts: Uint8Array[], { deco
       const code = chunk.charCodeAt(i);
       const byte = bytes.get(code);
       if (byte === undefined) {
-        throw new Error(`Das Zeichen „${String.fromCodePoint(chunk.codePointAt(i)!)}“ in Zeile ${line} gibt es in ${label} nicht.`);
+        const character = String.fromCodePoint(chunk.codePointAt(i)!);
+        throw new Error(
+          t(
+            `Das Zeichen „${character}“ in Zeile ${line} gibt es in ${label} nicht.`,
+            `The character “${character}” in line ${line} does not exist in ${label}.`,
+          ),
+        );
       }
       if (code === 10) line++;
       part[i] = byte;

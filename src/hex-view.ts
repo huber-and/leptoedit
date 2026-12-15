@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import type { CommandId } from './commands';
 import { isMac } from './commands';
 import { hexByte, inspect, parseHex, parseOffset, toHex, type HexDocument } from './hex-document';
@@ -50,17 +51,17 @@ export class HexView {
     },
   ) {
     this.scroller.append(this.spacer);
-    this.input.setAttribute('aria-label', 'Hex-Editor');
+    this.input.setAttribute('aria-label', t('Hex-Editor', 'Hex editor'));
     this.input.autocapitalize = 'off';
     this.input.spellcheck = false;
     const body = element('div', 'hex-body');
     body.append(this.input, this.grid, this.scroller);
     container.append(body, this.inspector);
 
-    this.search.placeholder = 'Hex (48 65) oder "Text" suchen';
-    this.search.setAttribute('aria-label', 'Suchen');
+    this.search.placeholder = t('Hex (48 65) oder "Text" suchen', 'Find hex (48 65) or "text"');
+    this.search.setAttribute('aria-label', t('Suchen', 'Find'));
     this.goto.placeholder = 'Offset (0x…)';
-    this.goto.setAttribute('aria-label', 'Zu Offset springen');
+    this.goto.setAttribute('aria-label', t('Zu Offset springen', 'Go to offset'));
     this.modeButton.addEventListener('click', () => this.toggleInsert());
     this.endianButton.addEventListener('click', () => {
       this.littleEndian = !this.littleEndian;
@@ -131,8 +132,8 @@ export class HexView {
   describe(): string {
     const [start, end] = this.selection();
     const offset = this.state.anchor === null ? this.state.cursor : start;
-    const position = `Offset ${offset} (0x${offset.toString(16).toUpperCase()}) von ${this.document.length}`;
-    return this.state.anchor === null ? position : `${end - start} Bytes ausgewählt · ${position}`;
+    const position = t(`Offset ${offset} (0x${offset.toString(16).toUpperCase()}) von ${this.document.length}`, `Offset ${offset} (0x${offset.toString(16).toUpperCase()}) of ${this.document.length}`);
+    return this.state.anchor === null ? position : t(`${end - start} Bytes ausgewählt · ${position}`, `${end - start} bytes selected · ${position}`);
   }
 
   // --- Editing ---------------------------------------------------------------------------------
@@ -319,7 +320,7 @@ export class HexView {
     if (needle.length === 0) return;
     const from = this.state.anchor === null ? this.state.cursor : this.selection()[0] + 1;
     const found = this.document.find(needle, from);
-    if (found < 0) return this.handlers.onMessage('Nicht gefunden');
+    if (found < 0) return this.handlers.onMessage(t('Nicht gefunden', 'Not found'));
     this.state.cursor = found;
     this.state.anchor = null;
     this.moveTo(found + needle.length - 1, true);
@@ -327,7 +328,7 @@ export class HexView {
 
   private gotoOffset(): void {
     const offset = parseOffset(this.goto.value);
-    if (offset === undefined) return this.handlers.onMessage('Offset dezimal oder als 0x… angeben');
+    if (offset === undefined) return this.handlers.onMessage(t('Offset dezimal oder als 0x… angeben', 'Enter the offset as a decimal number or as 0x…'));
     this.moveTo(offset);
     this.focus();
   }
@@ -401,10 +402,10 @@ export class HexView {
 
     if (syncScrollbar) this.syncScrollbar();
     this.renderInspector();
-    this.modeButton.textContent = this.insert ? 'Einfügen' : 'Überschreiben';
-    this.modeButton.title = 'Zwischen Überschreiben und Einfügen wechseln';
+    this.modeButton.textContent = this.insert ? t('Einfügen', 'Insert') : t('Überschreiben', 'Overwrite');
+    this.modeButton.title = t('Zwischen Überschreiben und Einfügen wechseln', 'Switch between overwriting and inserting');
     this.endianButton.textContent = this.littleEndian ? 'Little Endian' : 'Big Endian';
-    this.endianButton.title = 'Bytereihenfolge der Zahlen unten';
+    this.endianButton.title = t('Bytereihenfolge der Zahlen unten', 'Byte order of the numbers below');
     this.handlers.onStatus();
   }
 

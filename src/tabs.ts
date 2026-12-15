@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { detectLanguage, languageFromFileName, type LanguageId } from './detect';
 import type { Comparison } from './diff';
 import type { FileStamp } from './files';
@@ -251,7 +252,7 @@ export class Tabs {
       item.setAttribute('aria-selected', String(isActive));
       item.title = (tab.kind !== 'comparison' && tab.path) || tab.title;
       const close = element('button', 'tab-close');
-      close.setAttribute('aria-label', `${tab.title} schließen`);
+      close.setAttribute('aria-label', t(`${tab.title} schließen`, `Close ${tab.title}`));
       close.addEventListener('click', (event) => {
         event.stopPropagation();
         this.handlers.onClose(tab);

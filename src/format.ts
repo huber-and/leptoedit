@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import {
   createScanner,
   format as formatJsonEdits,
@@ -45,27 +46,27 @@ export async function formatText(language: LanguageId, text: string, options: Fo
     case 'log':
       return formatLog(text, options);
     default:
-      throw new FormatError('Formatieren ist für diese Sprache nicht verfügbar');
+      throw new FormatError(t('Formatieren ist für diese Sprache nicht verfügbar', 'Formatting is not available for this language'));
   }
 }
 
 const JSON_ERRORS: Record<string, string> = {
-  InvalidSymbol: 'Ungültiges Symbol',
-  InvalidNumberFormat: 'Ungültige Zahl',
-  PropertyNameExpected: 'Schlüssel erwartet',
-  ValueExpected: 'Wert erwartet',
-  ColonExpected: 'Doppelpunkt erwartet',
-  CommaExpected: 'Komma erwartet',
-  CloseBraceExpected: 'Schließende Klammer } erwartet',
-  CloseBracketExpected: 'Schließende Klammer ] erwartet',
-  EndOfFileExpected: 'Ende des Dokuments erwartet',
-  InvalidCommentToken: 'Kommentare sind in JSON nicht erlaubt',
-  UnexpectedEndOfComment: 'Kommentar nicht abgeschlossen',
-  UnexpectedEndOfString: 'Zeichenkette nicht abgeschlossen',
-  UnexpectedEndOfNumber: 'Zahl nicht abgeschlossen',
-  InvalidUnicode: 'Ungültige Unicode-Sequenz',
-  InvalidEscapeCharacter: 'Ungültige Escape-Sequenz',
-  InvalidCharacter: 'Ungültiges Zeichen',
+  InvalidSymbol: t('Ungültiges Symbol', 'Invalid symbol'),
+  InvalidNumberFormat: t('Ungültige Zahl', 'Invalid number'),
+  PropertyNameExpected: t('Schlüssel erwartet', 'Key expected'),
+  ValueExpected: t('Wert erwartet', 'Value expected'),
+  ColonExpected: t('Doppelpunkt erwartet', 'Colon expected'),
+  CommaExpected: t('Komma erwartet', 'Comma expected'),
+  CloseBraceExpected: t('Schließende Klammer } erwartet', 'Closing brace } expected'),
+  CloseBracketExpected: t('Schließende Klammer ] erwartet', 'Closing bracket ] expected'),
+  EndOfFileExpected: t('Ende des Dokuments erwartet', 'End of document expected'),
+  InvalidCommentToken: t('Kommentare sind in JSON nicht erlaubt', 'JSON does not allow comments'),
+  UnexpectedEndOfComment: t('Kommentar nicht abgeschlossen', 'Unterminated comment'),
+  UnexpectedEndOfString: t('Zeichenkette nicht abgeschlossen', 'Unterminated string'),
+  UnexpectedEndOfNumber: t('Zahl nicht abgeschlossen', 'Unterminated number'),
+  InvalidUnicode: t('Ungültige Unicode-Sequenz', 'Invalid Unicode sequence'),
+  InvalidEscapeCharacter: t('Ungültige Escape-Sequenz', 'Invalid escape sequence'),
+  InvalidCharacter: t('Ungültiges Zeichen', 'Invalid character'),
 };
 
 export function assertJson(text: string): void {
@@ -109,7 +110,7 @@ function formatLog(text: string, options: FormatOptions): string {
       return line;
     }
   });
-  if (!found) throw new FormatError('Das Log enthält keine JSON-Zeilen zum Aufklappen');
+  if (!found) throw new FormatError(t('Das Log enthält keine JSON-Zeilen zum Aufklappen', 'The log has no JSON lines to expand'));
   return lines.join('\n');
 }
 
@@ -154,7 +155,7 @@ export function assertBalancedXml(text: string): void {
     if (name === undefined) continue;
     if (closing) {
       const last = open.pop();
-      if (!last) throw errorAt(text, match.index, `Schließendes Tag </${name}> ohne öffnendes Tag`);
+      if (!last) throw errorAt(text, match.index, t(`Schließendes Tag </${name}> ohne öffnendes Tag`, `Closing tag </${name}> without an opening tag`));
       if (last.name !== name) {
         throw errorAt(text, match.index, `</${last.name}> erwartet, aber </${name}> gefunden`);
       }
@@ -163,7 +164,7 @@ export function assertBalancedXml(text: string): void {
     }
   }
   const unclosed = open.pop();
-  if (unclosed) throw errorAt(text, unclosed.offset, `Tag <${unclosed.name}> wird nicht geschlossen`);
+  if (unclosed) throw errorAt(text, unclosed.offset, t(`Tag <${unclosed.name}> wird nicht geschlossen`, `Tag <${unclosed.name}> is never closed`));
 }
 
 function errorAt(text: string, offset: number, message: string): FormatError {

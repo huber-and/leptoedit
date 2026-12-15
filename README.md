@@ -16,7 +16,8 @@ A slim text editor for macOS and Windows (Greek *leptós*: thin, slender). It do
 AsciiDoc, Markdown, log, shell, SQL, INI, TOML and properties files get syntax colours. Formatting a log expands its JSON lines. Drop files onto the window to open them.
 
 Built with [Tauri 2](https://tauri.app) and the [Monaco Editor](https://github.com/microsoft/monaco-editor).
-The user interface is German.
+The user interface is in German or English. It follows the system unless the settings say otherwise; a change
+takes effect at the next start.
 
 ## Shortcuts
 
@@ -50,7 +51,7 @@ exec /Applications/Leptoedit.app/Contents/MacOS/leptoedit --cli "$@"
 
 ## Settings
 
-The dialog covers appearance, line wrapping (at the window edge or at a column of your choice),
+The dialog covers the language, appearance, line wrapping (at the window edge or at a column of your choice),
 indentation, the line width for formatting, clean-ups on save, comparing, folding the stack traces of
 logs when they open, and the hex view. The values are stored in `settings.json` in the app's config folder.
 

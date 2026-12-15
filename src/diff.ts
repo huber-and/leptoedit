@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { readText } from '@tauri-apps/plugin-clipboard-manager';
 import { detectLanguage, type LanguageId } from './detect';
 import { hexDump } from './hex-document';
@@ -34,7 +35,7 @@ export async function clipboardSource(): Promise<CompareSource | undefined> {
   const text = await readText().catch(() => '');
   if (!text) return undefined;
   const model = monaco.editor.createModel(text, detectLanguage(text));
-  return { title: 'Zwischenablage', model, ownedByComparison: true };
+  return { title: t('Zwischenablage', 'Clipboard'), model, ownedByComparison: true };
 }
 
 export class Comparison {
@@ -97,18 +98,18 @@ export class DiffView {
 
     this.trim.type = 'checkbox';
     this.trim.addEventListener('change', () => this.setIgnoreTrim(this.trim.checked));
-    const trimLabel = element('label', '', 'Leerraum am Zeilenrand ignorieren');
+    const trimLabel = element('label', '', t('Leerraum am Zeilenrand ignorieren', 'Ignore leading and trailing whitespace'));
     trimLabel.prepend(this.trim);
 
-    this.formatButton = button('Beide Seiten formatieren', handlers.onFormat);
+    this.formatButton = button(t('Beide Seiten formatieren', 'Format both sides'), handlers.onFormat);
     this.layoutButton.addEventListener('click', () => this.toggleLayout());
     toolbar.append(
       this.titles,
       trimLabel,
       this.layoutButton,
       this.formatButton,
-      button('↑', () => this.go('previous'), 'Vorheriger Unterschied'),
-      button('↓', () => this.go('next'), 'Nächster Unterschied'),
+      button('↑', () => this.go('previous'), t('Vorheriger Unterschied', 'Previous difference')),
+      button('↓', () => this.go('next'), t('Nächster Unterschied', 'Next difference')),
     );
   }
 
@@ -148,7 +149,7 @@ export class DiffView {
   }
 
   private updateLayoutButton(): void {
-    this.layoutButton.textContent = this.sideBySide ? 'Inline anzeigen' : 'Nebeneinander anzeigen';
+    this.layoutButton.textContent = this.sideBySide ? t('Inline anzeigen', 'Show inline') : t('Nebeneinander anzeigen', 'Show side by side');
   }
 }
 
@@ -158,7 +159,7 @@ export async function formatBothSides(comparison: Comparison, options: FormatOpt
   for (const { title, model } of comparison.sources) {
     const language = model.getLanguageId() as LanguageId;
     if (!canFormat(language)) {
-      problems.push(`${title}: Formatieren für diese Sprache nicht verfügbar`);
+      problems.push(t(`${title}: Formatieren für diese Sprache nicht verfügbar`, `${title}: formatting is not available for this language`));
       continue;
     }
     const version = model.getVersionId();
@@ -175,7 +176,7 @@ export async function formatBothSides(comparison: Comparison, options: FormatOpt
 export function describeFormatError(error: FormatError): string {
   return error.line === undefined
     ? error.message
-    : `Zeile ${error.line}, Spalte ${error.column}: ${error.message}`;
+    : t(`Zeile ${error.line}, Spalte ${error.column}: ${error.message}`, `Line ${error.line}, column ${error.column}: ${error.message}`);
 }
 
 function button(label: string, onClick: () => void, title = ''): HTMLButtonElement {

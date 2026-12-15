@@ -16,6 +16,9 @@ const mock = {
   log: [] as string[],
 };
 (window as unknown as { __mock: typeof mock }).__mock = mock;
+// Survives a reload, so that settings read at the start can be tried as well.
+const storedSettings = sessionStorage.getItem('mock-settings');
+if (storedSettings) mock.files.set('/config/settings.json', new TextEncoder().encode(storedSettings));
 
 const handles: Array<{ path: string; offset: number }> = [];
 

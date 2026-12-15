@@ -1,3 +1,5 @@
+import { t } from './i18n';
+
 interface Base<T> {
   readonly label: string;
   readonly default: T;
@@ -31,50 +33,63 @@ const choice = <T extends string>(label: string, value: NoInfer<T>, choices: Rec
 
 /** Single source for defaults, validation and the settings dialog. */
 export const SETTING_GROUPS = {
-  Darstellung: {
-    theme: choice('Design', 'system', { system: 'Wie das System', light: 'Hell', dark: 'Dunkel' }),
-    fontFamily: font('Schriftart'),
-    fontSize: number('Schriftgröße (px)', 13, 8, 40),
-    lineNumbers: boolean('Zeilennummern', true),
-    whitespace: choice('Leerzeichen und Tabs anzeigen', 'selection', {
-      none: 'Nie', selection: 'In der Auswahl', boundary: 'Am Rand und mehrfache', all: 'Immer',
+  view: {
+    language: choice(t('Sprache (Language)', 'Language (Sprache)'), 'system', {
+      system: t('Wie das System', 'Same as system'), de: 'Deutsch', en: 'English',
     }),
-    minimap: boolean('Übersichtsleiste (Minimap)', false),
-    stickyScroll: boolean('Übergeordnete Zeilen oben anheften', true),
-  },
-  Zeilenumbruch: {
-    wordWrap: choice('Lange Zeilen umbrechen', 'off', {
-      off: 'Nie', window: 'Am Fensterrand', column: 'Bei fester Spalte', bounded: 'Am Fensterrand, höchstens bei Spalte',
+    theme: choice(t('Design', 'Theme'), 'system', { system: t('Wie das System', 'Same as system'), light: t('Hell', 'Light'), dark: t('Dunkel', 'Dark') }),
+    fontFamily: font(t('Schriftart', 'Font')),
+    fontSize: number(t('Schriftgröße (px)', 'Font size (px)'), 13, 8, 40),
+    lineNumbers: boolean(t('Zeilennummern', 'Line numbers'), true),
+    whitespace: choice(t('Leerzeichen und Tabs anzeigen', 'Show spaces and tabs'), 'selection', {
+      none: t('Nie', 'Never'), selection: t('In der Auswahl', 'In the selection'), boundary: t('Am Rand und mehrfache', 'At the edges and repeated ones'), all: t('Immer', 'Always'),
     }),
-    wrapColumn: number('Umbruch bei Spalte', 80, 20, 500),
-    ruler: boolean('Linie bei dieser Spalte', false),
+    minimap: boolean(t('Übersichtsleiste (Minimap)', 'Minimap'), false),
+    stickyScroll: boolean(t('Übergeordnete Zeilen oben anheften', 'Pin parent lines at the top'), true),
   },
-  Bearbeiten: {
-    tabSize: number('Einrückung (Zeichen)', 2, 1, 8),
-    useTabs: boolean('Mit Tabs statt Leerzeichen einrücken (nicht bei YAML)', false),
-    newFileEol: choice('Zeilenende neuer Texte', 'lf', { lf: 'LF (macOS, Linux)', crlf: 'CRLF (Windows)' }),
-    formatWidth: number('Formatieren: Zeilen umbrechen ab Spalte (YAML, XML)', 120, 40, 500),
+  wrapping: {
+    wordWrap: choice(t('Lange Zeilen umbrechen', 'Wrap long lines'), 'off', {
+      off: t('Nie', 'Never'), window: t('Am Fensterrand', 'At the window edge'), column: t('Bei fester Spalte', 'At a fixed column'), bounded: t('Am Fensterrand, höchstens bei Spalte', 'At the window edge, column at most'),
+    }),
+    wrapColumn: number(t('Umbruch bei Spalte', 'Wrap at column'), 80, 20, 500),
+    ruler: boolean(t('Linie bei dieser Spalte', 'Line at this column'), false),
   },
-  Dateien: {
-    trimOnSave: boolean('Leerraum am Zeilenende beim Sichern entfernen', false),
-    finalNewline: boolean('Beim Sichern mit Zeilenumbruch enden', false),
-    recentFiles: boolean('Zuletzt geöffnete Dateien merken (nur die Pfade)', true),
-    confirmClose: choice('Vor dem Verwerfen fragen', 'always', {
-      always: 'Bei jedem ungesicherten Text', files: 'Nur bei geänderten Dateien',
+  editing: {
+    tabSize: number(t('Einrückung (Zeichen)', 'Indentation (characters)'), 2, 1, 8),
+    useTabs: boolean(t('Mit Tabs statt Leerzeichen einrücken (nicht bei YAML)', 'Indent with tabs instead of spaces (not in YAML)'), false),
+    newFileEol: choice(t('Zeilenende neuer Texte', 'Line ending of new texts'), 'lf', { lf: 'LF (macOS, Linux)', crlf: 'CRLF (Windows)' }),
+    formatWidth: number(t('Formatieren: Zeilen umbrechen ab Spalte (YAML, XML)', 'Formatting: break lines from column (YAML, XML)'), 120, 40, 500),
+  },
+  files: {
+    trimOnSave: boolean(t('Leerraum am Zeilenende beim Sichern entfernen', 'Remove trailing whitespace on save'), false),
+    finalNewline: boolean(t('Beim Sichern mit Zeilenumbruch enden', 'End with a line break on save'), false),
+    recentFiles: boolean(t('Zuletzt geöffnete Dateien merken (nur die Pfade)', 'Remember recently opened files (paths only)'), true),
+    confirmClose: choice(t('Vor dem Verwerfen fragen', 'Ask before discarding'), 'always', {
+      always: t('Bei jedem ungesicherten Text', 'For any unsaved text'), files: t('Nur bei geänderten Dateien', 'Only for changed files'),
     }),
   },
-  Vergleichen: {
-    diffLayout: choice('Anordnung', 'side', { side: 'Nebeneinander', inline: 'Inline' }),
-    diffIgnoreTrim: boolean('Leerraum am Zeilenrand ignorieren', false),
-    diffCollapse: boolean('Gleiche Abschnitte einklappen', false),
+  compare: {
+    diffLayout: choice(t('Anordnung', 'Layout'), 'side', { side: t('Nebeneinander', 'Side by side'), inline: 'Inline' }),
+    diffIgnoreTrim: boolean(t('Leerraum am Zeilenrand ignorieren', 'Ignore leading and trailing whitespace'), false),
+    diffCollapse: boolean(t('Gleiche Abschnitte einklappen', 'Fold equal sections'), false),
   },
-  Log: {
-    foldTraces: boolean('Stacktraces beim Öffnen einklappen', false),
+  log: {
+    foldTraces: boolean(t('Stacktraces beim Öffnen einklappen', 'Fold stack traces on open'), false),
   },
-  Hex: {
-    hexColumns: choice('Bytes pro Zeile', '16', { '8': '8', '16': '16', '24': '24', '32': '32' }),
+  hex: {
+    hexColumns: choice(t('Bytes pro Zeile', 'Bytes per line'), '16', { '8': '8', '16': '16', '24': '24', '32': '32' }),
   },
 } as const satisfies Record<string, Record<string, Field>>;
+
+export const GROUP_LABELS: Readonly<Record<keyof typeof SETTING_GROUPS, string>> = {
+  view: t('Darstellung', 'View'),
+  wrapping: t('Zeilenumbruch', 'Wrapping'),
+  editing: t('Bearbeiten', 'Editing'),
+  files: t('Dateien', 'Files'),
+  compare: t('Vergleichen', 'Compare'),
+  log: 'Log',
+  hex: 'Hex',
+};
 
 type Groups = typeof SETTING_GROUPS;
 type Fields = { [G in keyof Groups]: (fields: Groups[G]) => void }[keyof Groups] extends (fields: infer I) => void ? I : never;
@@ -98,10 +113,10 @@ export function parseSettings(source: string): { settings: Settings; problems: s
   try {
     raw = JSON.parse(source);
   } catch {
-    return { settings, problems: ['kein gültiges JSON'] };
+    return { settings, problems: [t('kein gültiges JSON', 'not valid JSON')] };
   }
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    return { settings, problems: ['kein JSON-Objekt'] };
+    return { settings, problems: [t('kein JSON-Objekt', 'not a JSON object')] };
   }
   const values = { ...raw } as Record<string, unknown>;
   // Version 0.1 stored a plain switch.
@@ -112,7 +127,7 @@ export function parseSettings(source: string): { settings: Settings; problems: s
     const value = values[key];
     if (value === undefined) continue;
     if (isValid(field, value)) Object.assign(settings, { [key]: value });
-    else problems.push(field.type === 'number' ? `${key} (${field.min} bis ${field.max})` : key);
+    else problems.push(field.type === 'number' ? t(`${key} (${field.min} bis ${field.max})`, `${key} (${field.min} to ${field.max})`) : key);
   }
   return { settings, problems };
 }

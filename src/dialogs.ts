@@ -1,17 +1,21 @@
 import { message } from '@tauri-apps/plugin-dialog';
+import { t } from './i18n';
 
 export type CloseChoice = 'save' | 'discard' | 'cancel';
 
-const SAVE = 'Sichern';
-const DISCARD = 'Verwerfen';
-const CANCEL = 'Abbrechen';
+const SAVE = t('Sichern', 'Save');
+const DISCARD = t('Verwerfen', 'Discard');
+const CANCEL = t('Abbrechen', 'Cancel');
 
 export async function confirmCloseTab(title: string): Promise<CloseChoice> {
-  const result = await message(`„${title}“ enthält nicht gesicherten Text. Verwerfen?`, {
-    title: 'Tab schließen',
-    kind: 'warning',
-    buttons: { yes: SAVE, no: DISCARD, cancel: CANCEL },
-  });
+  const result = await message(
+    t(`„${title}“ enthält nicht gesicherten Text. Verwerfen?`, `“${title}” contains unsaved text. Discard it?`),
+    {
+      title: t('Tab schließen', 'Close Tab'),
+      kind: 'warning',
+      buttons: { yes: SAVE, no: DISCARD, cancel: CANCEL },
+    },
+  );
   // Custom labels come back verbatim on some platforms and as Yes/No/Cancel on others.
   if (result === SAVE || result === 'Yes') return 'save';
   if (result === DISCARD || result === 'No') return 'discard';
@@ -20,11 +24,18 @@ export async function confirmCloseTab(title: string): Promise<CloseChoice> {
 
 /** Another program changed the file since it was opened or saved here. */
 export async function confirmOverwrite(title: string): Promise<'overwrite' | 'reload' | 'cancel'> {
-  const overwrite = 'Überschreiben';
-  const reload = 'Neu laden';
+  const overwrite = t('Überschreiben', 'Overwrite');
+  const reload = t('Neu laden', 'Reload');
   const result = await message(
-    `„${title}“ wurde von einem anderen Programm geändert. Überschreiben verwirft dessen Änderungen, Neu laden verwirft deine.`,
-    { title: 'Datei geändert', kind: 'warning', buttons: { yes: overwrite, no: reload, cancel: CANCEL } },
+    t(
+      `„${title}“ wurde von einem anderen Programm geändert. Überschreiben verwirft dessen Änderungen, Neu laden verwirft deine.`,
+      `“${title}” was changed by another program. Overwrite discards its changes, Reload discards yours.`,
+    ),
+    {
+      title: t('Datei geändert', 'File Changed'),
+      kind: 'warning',
+      buttons: { yes: overwrite, no: reload, cancel: CANCEL },
+    },
   );
   if (result === overwrite || result === 'Yes') return 'overwrite';
   if (result === reload || result === 'No') return 'reload';
@@ -37,13 +48,19 @@ export async function askEncodingUse(
   encoding: string,
   unsaved: boolean,
 ): Promise<'reread' | 'convert' | 'cancel'> {
-  const reread = 'Neu einlesen';
-  const convert = 'Umwandeln';
+  const reread = t('Neu einlesen', 'Read Again');
+  const convert = t('Umwandeln', 'Convert');
+  const loss = unsaved ? t(' Deine Änderungen gehen dabei verloren.', ' Your changes will be lost.') : '';
   const result = await message(
-    `Neu einlesen liest „${title}“ als ${encoding}. Das hilft bei falsch angezeigten Zeichen.${
-      unsaved ? ' Deine Änderungen gehen dabei verloren.' : ''
-    }\n\nUmwandeln behält den Text und schreibt ihn beim nächsten Sichern als ${encoding}.`,
-    { title: 'Kodierung ändern', kind: 'info', buttons: { yes: reread, no: convert, cancel: CANCEL } },
+    t(
+      `Neu einlesen liest „${title}“ als ${encoding}. Das hilft bei falsch angezeigten Zeichen.${loss}\n\nUmwandeln behält den Text und schreibt ihn beim nächsten Sichern als ${encoding}.`,
+      `Read Again reads “${title}” as ${encoding}. This helps when characters look wrong.${loss}\n\nConvert keeps the text and writes it as ${encoding} the next time you save.`,
+    ),
+    {
+      title: t('Kodierung ändern', 'Change Encoding'),
+      kind: 'info',
+      buttons: { yes: reread, no: convert, cancel: CANCEL },
+    },
   );
   if (result === reread || result === 'Yes') return 'reread';
   if (result === convert || result === 'No') return 'convert';

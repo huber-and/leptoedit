@@ -1,4 +1,5 @@
-import { DEFAULT_SETTINGS, SETTING_GROUPS, type Field, type Settings } from './settings';
+import { t } from './i18n';
+import { DEFAULT_SETTINGS, GROUP_LABELS, SETTING_GROUPS, type Field, type Settings } from './settings';
 import { element, labelled } from './statusbar';
 
 interface Control {
@@ -19,7 +20,7 @@ export function editSettings(current: Settings, fonts: readonly string[]): Promi
 
   const tabs = element('div', 'settings-tabs');
   tabs.setAttribute('role', 'tablist');
-  tabs.setAttribute('aria-label', 'Bereiche');
+  tabs.setAttribute('aria-label', t('Bereiche', 'Sections'));
   const groups = element('div', 'settings-groups');
   const select = (index: number) => {
     lastTab = index;
@@ -29,9 +30,9 @@ export function editSettings(current: Settings, fonts: readonly string[]): Promi
       groups.children[at]!.classList.toggle('inactive', at !== index);
     });
   };
-  for (const [name, fields] of Object.entries(SETTING_GROUPS)) {
+  for (const [id, fields] of Object.entries(SETTING_GROUPS)) {
     const index = groups.childElementCount;
-    const tab = element('button', '', name);
+    const tab = element('button', '', GROUP_LABELS[id as keyof typeof SETTING_GROUPS]);
     tab.type = 'button';
     tab.id = `settings-tab-${index}`;
     tab.setAttribute('role', 'tab');
@@ -77,22 +78,22 @@ export function editSettings(current: Settings, fonts: readonly string[]): Promi
   form.addEventListener('change', updateWrapColumn);
   updateWrapColumn();
 
-  const reset = element('button', '', 'Standard');
+  const reset = element('button', '', t('Standard', 'Default'));
   reset.type = 'button';
-  reset.title = 'Alle Einstellungen auf den Standard setzen';
+  reset.title = t('Alle Einstellungen auf den Standard setzen', 'Set all settings to their defaults');
   reset.addEventListener('click', () => {
     for (const [key, control] of controls) control.write(DEFAULT_SETTINGS[key]);
     updateWrapColumn();
   });
-  const cancel = element('button', '', 'Abbrechen');
+  const cancel = element('button', '', t('Abbrechen', 'Cancel'));
   cancel.type = 'button';
   cancel.addEventListener('click', () => dialog.close());
-  const submit = element('button', 'primary', 'Sichern');
+  const submit = element('button', 'primary', t('Sichern', 'Save'));
   submit.value = 'ok';
   const actions = element('div', 'actions');
   actions.append(reset, element('span', 'toolbar-space'), cancel, submit);
 
-  form.append(element('h2', '', 'Einstellungen'), tabs, groups, actions);
+  form.append(element('h2', '', t('Einstellungen', 'Settings')), tabs, groups, actions);
   dialog.append(form);
   document.body.append(dialog);
 
@@ -117,7 +118,7 @@ function createControl(field: Field, fonts: readonly string[]): Control {
   }
   if (field.type === 'font') {
     const node = element('select');
-    node.add(new Option('Standard', ''));
+    node.add(new Option(t('Standard', 'Default'), ''));
     for (const name of fonts) node.add(new Option(name));
     const write = (value: unknown) => {
       const name = String(value);

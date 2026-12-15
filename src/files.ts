@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { appConfigDir, basename, join } from '@tauri-apps/api/path';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { exists, mkdir, readFile, stat, writeFile } from '@tauri-apps/plugin-fs';
@@ -28,19 +29,19 @@ export function sameStamp(a: FileStamp, b: FileStamp): boolean {
 }
 
 export async function pickFiles(): Promise<string[]> {
-  return (await open({ multiple: true, title: 'Öffnen' })) ?? [];
+  return (await open({ multiple: true, title: t('Öffnen', 'Open') })) ?? [];
 }
 
 export async function pickSavePath(title: string, language: LanguageId | undefined, path?: string): Promise<string | undefined> {
-  const { label, extension } = LANGUAGES.find(({ id }) => id === language) ?? { label: 'Binärdatei', extension: 'bin' };
+  const { label, extension } = LANGUAGES.find(({ id }) => id === language) ?? { label: t('Binärdatei', 'Binary file'), extension: 'bin' };
   const defaultPath = path ?? `${title}.${extension}`;
   return (
     (await save({
-      title: 'Sichern unter',
+      title: t('Sichern unter', 'Save As'),
       defaultPath,
       filters: [
         { name: label, extensions: [extension] },
-        { name: 'Alle Dateien', extensions: ['*'] },
+        { name: t('Alle Dateien', 'All files'), extensions: ['*'] },
       ],
     })) ?? undefined
   );

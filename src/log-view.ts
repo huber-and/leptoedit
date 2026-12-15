@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { LEVELS, LogFilterRun, parseQuery, type Level, type LogFilter } from './log-filter';
 import { monaco } from './monaco-setup';
 import { element } from './statusbar';
@@ -68,11 +69,11 @@ export class FilterBar {
     private readonly handlers: { onChange: (input: FilterInput) => void; onClose: () => void },
   ) {
     this.level.setAttribute('aria-label', 'Level');
-    this.level.add(new Option('Alle Level', ''));
-    for (const level of LEVELS.slice(1)) this.level.add(new Option(level === 'ERROR' ? 'Nur ERROR' : `Ab ${level}`, level));
-    this.query.placeholder = 'Text oder /regulärer Ausdruck/';
+    this.level.add(new Option(t('Alle Level', 'All levels'), ''));
+    for (const level of LEVELS.slice(1)) this.level.add(new Option(level === 'ERROR' ? t('Nur ERROR', 'Only ERROR') : t(`Ab ${level}`, `${level} and above`), level));
+    this.query.placeholder = t('Text oder /regulärer Ausdruck/', 'Text or /regular expression/');
     this.query.setAttribute('aria-label', 'Filter');
-    const close = element('button', '', 'Filter ausschalten');
+    const close = element('button', '', t('Filter ausschalten', 'Turn filter off'));
     close.addEventListener('click', () => handlers.onClose());
     this.level.addEventListener('change', () => this.apply());
     this.query.addEventListener('input', () => {
@@ -106,9 +107,9 @@ export class FilterBar {
   }
 
   showCount({ filter, model }: DocumentTab): void {
-    const format = (value: number) => value.toLocaleString('de-DE');
+    const format = (value: number) => value.toLocaleString(t('de-DE', 'en-US'));
     this.count.textContent = filter?.view
-      ? `${format(filter.view.count)} von ${format(model.getLineCount())} Zeilen`
+      ? t(`${format(filter.view.count)} von ${format(model.getLineCount())} Zeilen`, `${format(filter.view.count)} of ${format(model.getLineCount())} lines`)
       : '';
   }
 

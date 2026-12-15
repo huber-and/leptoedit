@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { COMMANDS, isMac, type CommandId } from './commands';
 import { element } from './statusbar';
 
@@ -35,7 +36,7 @@ export class Toolbar {
 
   constructor(root: HTMLElement, run: (id: CommandId) => void) {
     root.setAttribute('role', 'toolbar');
-    root.setAttribute('aria-label', 'Symbolleiste');
+    root.setAttribute('aria-label', t('Symbolleiste', 'Toolbar'));
     const build = (item: Item | '-') => {
       if (item === '-') return element('span', 'toolbar-separator');
       const { label, keys } = COMMANDS[item.id];
@@ -64,7 +65,7 @@ export class Toolbar {
 }
 
 function displayKeys(keys: string): string {
-  if (!isMac) return keys.replace('CmdOrCtrl', 'Strg').replace('Ctrl', 'Strg').replace('Shift', 'Umschalt');
+  if (!isMac) return keys.replace('CmdOrCtrl', t('Strg', 'Ctrl')).replace('Ctrl', t('Strg', 'Ctrl')).replace('Shift', t('Umschalt', 'Shift'));
   const symbols: Record<string, string> = { Ctrl: '⌃', Alt: '⌥', Shift: '⇧', CmdOrCtrl: '⌘' };
   const parts = keys.split('+');
   const key = parts.pop()!;
