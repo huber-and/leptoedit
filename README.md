@@ -55,8 +55,10 @@ are stored in `settings.json` in the app's config folder.
 
 ## Good to know
 
-- Text has to be UTF-8. Any other file opens in the hex view, so nothing gets damaged. A byte order mark and
-  LF/CRLF are kept. Files with mixed line endings are unified on save, with a notice.
+- The encoding is detected and can be changed per file in the status bar, either to read the file again or to
+  convert it. Available are UTF-8, UTF-16 and common single-byte encodings. Text that is not Unicode opens as
+  Windows-1252, binary files open in the hex view. The choice lasts until the tab is closed.
+- A byte order mark and LF/CRLF are kept. Files with mixed line endings are unified on save, with a notice.
 - Log files of several hundred megabytes open in seconds; 600 MB needs about 3 GB of memory.
   Comparing stops at 50 MB per side.
 - When another program changes an open file, the tab reloads if it has no unsaved text. Otherwise saving

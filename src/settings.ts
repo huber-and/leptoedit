@@ -10,23 +10,21 @@ interface NumberField extends Base<number> {
 interface BooleanField extends Base<boolean> {
   readonly type: 'boolean';
 }
-interface TextField extends Base<string> {
-  readonly type: 'text';
-  readonly placeholder: string;
+interface FontField extends Base<string> {
+  readonly type: 'font';
 }
 interface ChoiceField<T extends string = string> extends Base<T> {
   readonly type: 'choice';
   readonly choices: Readonly<Record<T, string>>;
 }
-export type Field = NumberField | BooleanField | TextField | ChoiceField;
+export type Field = NumberField | BooleanField | FontField | ChoiceField;
 
 const number = (label: string, value: number, min: number, max: number): NumberField => ({
   type: 'number', label, default: value, min, max,
 });
 const boolean = (label: string, value: boolean): BooleanField => ({ type: 'boolean', label, default: value });
-const text = (label: string, value: string, placeholder: string): TextField => ({
-  type: 'text', label, default: value, placeholder,
-});
+/** Empty stands for the built-in choice. */
+const font = (label: string): FontField => ({ type: 'font', label, default: '' });
 const choice = <T extends string>(label: string, value: NoInfer<T>, choices: Record<T, string>): ChoiceField<T> => ({
   type: 'choice', label, default: value, choices,
 });
@@ -35,7 +33,7 @@ const choice = <T extends string>(label: string, value: NoInfer<T>, choices: Rec
 export const SETTING_GROUPS = {
   Darstellung: {
     theme: choice('Design', 'system', { system: 'Wie das System', light: 'Hell', dark: 'Dunkel' }),
-    fontFamily: text('Schriftart', '', 'Standard'),
+    fontFamily: font('Schriftart'),
     fontSize: number('Schriftgröße (px)', 13, 8, 40),
     lineNumbers: boolean('Zeilennummern', true),
     whitespace: choice('Leerzeichen und Tabs anzeigen', 'selection', {
@@ -121,7 +119,7 @@ function isValid(field: Field, value: unknown): boolean {
       return Number.isInteger(value) && (value as number) >= field.min && (value as number) <= field.max;
     case 'boolean':
       return typeof value === 'boolean';
-    case 'text':
+    case 'font':
       return typeof value === 'string';
     case 'choice':
       return typeof value === 'string' && Object.hasOwn(field.choices, value);

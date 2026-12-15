@@ -1,4 +1,5 @@
 import { open, SeekMode, stat } from '@tauri-apps/plugin-fs';
+import { ENCODINGS, type Encoding } from './text-codec';
 
 const INTERVAL_MS = 1000;
 const CHUNK_SIZE = 1024 * 1024;
@@ -7,11 +8,12 @@ const CHUNK_SIZE = 1024 * 1024;
 export class Follower {
   private timer = 0;
   private stopped = false;
-  private decoder = new TextDecoder('utf-8');
+  private readonly decoder: TextDecoder;
 
   constructor(
     private readonly path: string,
     private offset: number,
+    encoding: Encoding,
     private readonly handlers: {
       onText: (text: string, size: number) => void;
       /** The file got shorter, so it was rotated or rewritten. */
@@ -19,6 +21,7 @@ export class Follower {
       onError: (error: unknown) => void;
     },
   ) {
+    this.decoder = new TextDecoder(ENCODINGS[encoding].decoder, { ignoreBOM: true });
     this.schedule();
   }
 

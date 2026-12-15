@@ -3,7 +3,7 @@ import { open, save } from '@tauri-apps/plugin-dialog';
 import { exists, mkdir, readFile, stat, writeFile } from '@tauri-apps/plugin-fs';
 import { LANGUAGES, type LanguageId } from './detect';
 import { serializeSettings, type Settings } from './settings';
-import { decodeUtf8, encodeUtf8 } from './text-codec';
+import { decodeText, encodeText } from './text-codec';
 
 export interface LoadedFile {
   path: string;
@@ -65,10 +65,10 @@ async function settingsPath(): Promise<string> {
 /** Undefined when the user has never changed a setting. */
 export async function readSettingsText(): Promise<string | undefined> {
   const path = await settingsPath();
-  return (await exists(path)) ? decodeUtf8(await readFile(path)).text : undefined;
+  return (await exists(path)) ? decodeText(await readFile(path)).text : undefined;
 }
 
 export async function writeSettings(settings: Settings): Promise<void> {
   await mkdir(await appConfigDir(), { recursive: true });
-  await writeFile(await settingsPath(), encodeUtf8([serializeSettings(settings)], false));
+  await writeFile(await settingsPath(), encodeText([serializeSettings(settings)], 'utf-8'));
 }

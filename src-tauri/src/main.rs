@@ -4,6 +4,7 @@ mod cli;
 #[cfg(target_os = "macos")]
 mod macos_quit;
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -36,6 +37,20 @@ fn take_open_requests(app: AppHandle, requests: State<OpenRequests>) -> Vec<Path
 #[tauri::command]
 fn release_waiters(path: PathBuf) {
     cli::release_waiters(&path);
+}
+
+/// Names of all installed font families.
+#[tauri::command(async)]
+fn font_families() -> BTreeSet<String> {
+    let mut fonts = fontdb::Database::new();
+    fonts.load_system_fonts();
+    fonts
+        .faces()
+        .filter_map(|face| face.families.first())
+        .map(|(name, _)| name.clone())
+        // macOS hides its internal fonts behind a leading dot.
+        .filter(|name| !name.starts_with('.'))
+        .collect()
 }
 
 fn request_open(app: &AppHandle, paths: Vec<PathBuf>) {
@@ -78,7 +93,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             set_unsaved,
             take_open_requests,
-            release_waiters
+            release_waiters,
+            font_families
         ])
         .setup(|app| {
             cli::announce_app();

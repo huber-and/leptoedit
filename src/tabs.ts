@@ -7,6 +7,7 @@ import { initialHexState, type HexViewState } from './hex-view';
 import type { FilteredView, FilterInput } from './log-view';
 import { monaco } from './monaco-setup';
 import { element } from './statusbar';
+import type { Encoding } from './text-codec';
 
 interface FileTabBase {
   title: string;
@@ -16,12 +17,16 @@ interface FileTabBase {
   savedVersion?: number;
   /** State of the file when it was last read or written here. */
   stamp?: FileStamp;
+  /** Picked by the user, so it is not detected again. */
+  chosenEncoding?: Encoding;
 }
 
 export interface DocumentTab extends FileTabBase {
   readonly kind: 'document';
   readonly model: monaco.editor.ITextModel;
-  bom: boolean;
+  encoding: Encoding;
+  /** Encoding of the file on disk. Another one counts as an unsaved change. */
+  savedEncoding: Encoding;
   languageIsManual: boolean;
   follower?: Follower;
   filter?: { input: FilterInput; view?: FilteredView };
@@ -59,6 +64,7 @@ export function hasUnsavedText(tab: Tab): boolean {
   if (tab.savedVersion === undefined) {
     return (tab.kind === 'hex' ? tab.document.length : tab.model.getValueLength()) > 0;
   }
+  if (tab.kind === 'document' && tab.encoding !== tab.savedEncoding) return true;
   return currentVersion(tab) !== tab.savedVersion;
 }
 
@@ -99,20 +105,21 @@ export class Tabs {
     return { title: `Untitled ${number}`, untitledNumber: number };
   }
 
-  addFile(path: string, title: string, text: string, bom: boolean, stamp: FileStamp): DocumentTab {
-    return this.addDocument(text, { title, path, bom, stamp });
+  addFile(path: string, title: string, text: string, encoding: Encoding, stamp: FileStamp): DocumentTab {
+    return this.addDocument(text, { title, path, encoding, stamp });
   }
 
   private addDocument(
     text: string,
-    init: Pick<DocumentTab, 'title' | 'untitledNumber' | 'path' | 'stamp'> & { bom?: boolean },
+    init: Pick<DocumentTab, 'title' | 'untitledNumber' | 'path' | 'stamp' | 'chosenEncoding'> & { encoding?: Encoding },
   ): DocumentTab {
     const language = (init.path && languageFromFileName(init.title)) || detectLanguage(text);
     const model = monaco.editor.createModel(text, language);
     const tab: DocumentTab = {
       kind: 'document',
       model,
-      bom: false,
+      encoding: 'utf-8',
+      savedEncoding: init.encoding ?? 'utf-8',
       languageIsManual: false,
       viewState: null,
       ...init,
@@ -149,17 +156,18 @@ export class Tabs {
     this.swap(tab, this.addHex(this.baseOf(tab, document.revision), document));
   }
 
-  convertToText(tab: HexTab, text: string, bom: boolean): DocumentTab {
-    const converted = this.addDocument(text, { title: tab.title, untitledNumber: tab.untitledNumber, path: tab.path, stamp: tab.stamp, bom });
+  convertToText(tab: HexTab, text: string, encoding: Encoding): DocumentTab {
+    const { title, untitledNumber, path, stamp, chosenEncoding } = tab;
+    const converted = this.addDocument(text, { title, untitledNumber, path, stamp, chosenEncoding, encoding });
     converted.savedVersion = this.baseOf(tab, currentVersion(converted)).savedVersion;
     this.swap(tab, converted);
     return converted;
   }
 
   private baseOf(tab: FileTab, version: number): FileTabBase {
-    const { title, untitledNumber, path, stamp, savedVersion } = tab;
+    const { title, untitledNumber, path, stamp, chosenEncoding, savedVersion } = tab;
     const saved = savedVersion === undefined ? undefined : hasUnsavedText(tab) ? NEVER_SAVED : version;
-    return { title, untitledNumber, path, stamp, savedVersion: saved };
+    return { title, untitledNumber, path, stamp, chosenEncoding, savedVersion: saved };
   }
 
   private swap(old: FileTab, replacement: FileTab): void {
@@ -227,6 +235,7 @@ export class Tabs {
 
   markSaved(tab: FileTab, version: number): void {
     tab.savedVersion = version;
+    if (tab.kind === 'document') tab.savedEncoding = tab.encoding;
     this.render();
   }
 

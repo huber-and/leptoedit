@@ -59,6 +59,8 @@ mockIPC(
         new DataView(result.buffer).setBigUint64(args.len, BigInt(chunk.length));
         return result.buffer;
       }
+      case 'font_families':
+        return ['Arial', 'Courier New', 'Menlo', 'Monaco', 'No Such Font', 'Zapfino'];
       case 'take_open_requests':
         return mock.openRequests.splice(0);
       case 'plugin:menu|new':

@@ -8,7 +8,7 @@ interface Control {
 }
 
 /** Resolves to the new settings, or to undefined when cancelled. */
-export function editSettings(current: Settings): Promise<Settings | undefined> {
+export function editSettings(current: Settings, fonts: readonly string[]): Promise<Settings | undefined> {
   const dialog = element('dialog', 'settings-dialog');
   const form = element('form');
   form.method = 'dialog';
@@ -19,7 +19,7 @@ export function editSettings(current: Settings): Promise<Settings | undefined> {
     const group = element('fieldset');
     group.append(element('legend', '', name));
     for (const [key, field] of Object.entries(fields) as [keyof Settings, Field][]) {
-      const control = createControl(field);
+      const control = createControl(field, fonts);
       control.write(current[key]);
       controls.set(key, control);
       group.append(labelled(field.label, control.node));
@@ -67,30 +67,37 @@ export function editSettings(current: Settings): Promise<Settings | undefined> {
   });
 }
 
-function createControl(field: Field): Control {
+function createControl(field: Field, fonts: readonly string[]): Control {
   if (field.type === 'choice') {
     const node = element('select');
     for (const [value, label] of Object.entries(field.choices)) node.add(new Option(label, value));
     return { node, read: () => node.value, write: (value) => (node.value = String(value)) };
+  }
+  if (field.type === 'font') {
+    const node = element('select');
+    node.add(new Option('Standard', ''));
+    for (const name of fonts) node.add(new Option(name));
+    const write = (value: unknown) => {
+      const name = String(value);
+      // Keeps a font that was set in the file or has been uninstalled since.
+      if (![...node.options].some((option) => option.value === name)) node.add(new Option(name));
+      node.value = name;
+    };
+    return { node, read: () => node.value, write };
   }
   const node = element('input');
   if (field.type === 'boolean') {
     node.type = 'checkbox';
     return { node, read: () => node.checked, write: (value) => (node.checked = Boolean(value)) };
   }
-  if (field.type === 'number') {
-    node.type = 'number';
-    node.required = true;
-    node.min = String(field.min);
-    node.max = String(field.max);
-    // A disabled field skips validation, so an emptied one must not turn into NaN.
-    return {
-      node,
-      read: () => (node.validity.valid && node.value ? node.valueAsNumber : field.default),
-      write: (value) => (node.value = String(value)),
-    };
-  }
-  node.type = 'text';
-  node.placeholder = field.placeholder;
-  return { node, read: () => node.value.trim(), write: (value) => (node.value = String(value)) };
+  node.type = 'number';
+  node.required = true;
+  node.min = String(field.min);
+  node.max = String(field.max);
+  // A disabled field skips validation, so an emptied one must not turn into NaN.
+  return {
+    node,
+    read: () => (node.validity.valid && node.value ? node.valueAsNumber : field.default),
+    write: (value) => (node.value = String(value)),
+  };
 }

@@ -31,6 +31,25 @@ export async function confirmOverwrite(title: string): Promise<'overwrite' | 're
   return 'cancel';
 }
 
+/** A file can be read again in another encoding, or its text can be written in it. */
+export async function askEncodingUse(
+  title: string,
+  encoding: string,
+  unsaved: boolean,
+): Promise<'reread' | 'convert' | 'cancel'> {
+  const reread = 'Neu einlesen';
+  const convert = 'Umwandeln';
+  const result = await message(
+    `Neu einlesen liest „${title}“ als ${encoding}. Das hilft bei falsch angezeigten Zeichen.${
+      unsaved ? ' Deine Änderungen gehen dabei verloren.' : ''
+    }\n\nUmwandeln behält den Text und schreibt ihn beim nächsten Sichern als ${encoding}.`,
+    { title: 'Kodierung ändern', kind: 'info', buttons: { yes: reread, no: convert, cancel: CANCEL } },
+  );
+  if (result === reread || result === 'Yes') return 'reread';
+  if (result === convert || result === 'No') return 'convert';
+  return 'cancel';
+}
+
 export async function confirmDiscard(title: string, text: string): Promise<boolean> {
   const result = await message(text, {
     title,

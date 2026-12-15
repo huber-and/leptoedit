@@ -3,7 +3,7 @@ import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { COMMANDS, Dispatcher, type CommandId } from './commands';
 import { pickTabs } from './compare-picker';
-import { confirmCloseTab, confirmDiscard, confirmOverwrite } from './dialogs';
+import { askEncodingUse, confirmCloseTab, confirmDiscard, confirmOverwrite } from './dialogs';
 import { listen } from '@tauri-apps/api/event';
 import { clipboardSource, Comparison, describeFormatError, DiffView, formatBothSides, hexSource, MAX_HEX_COMPARE_BYTES, tabSource } from './diff';
 import type { CompareSource } from './diff';
@@ -14,6 +14,7 @@ import { loadFile, pickFiles, pickSavePath, readSettingsText, readStamp, sameSta
 import { Follower } from './follow';
 import { canFormat, FormatError, minifyJson, type FormatOptions } from './format';
 import { FilterBar, FilteredView, toLogFilter, type FilterInput } from './log-view';
+import { monospaceFonts } from './fonts';
 import { installMenu } from './menu';
 import { modelText, monaco, replaceText, setTheme, setupMonaco, textChunks } from './monaco-setup';
 import { DEFAULT_SETTINGS, parseSettings, type Settings } from './settings';
@@ -21,8 +22,8 @@ import { editSettings } from './settings-dialog';
 import { StatusBar } from './statusbar';
 import { decodeBase64, decodeJwt, decodeUrl, encodeBase64, jsonToYaml, sortKeys, yamlToJson } from './transform';
 import { Toolbar } from './toolbar';
-import { currentVersion, hasUnsavedText, Tabs, type DocumentTab, type FileTab, type Tab } from './tabs';
-import { decodeUtf8, encodeUtf8, type DecodedText } from './text-codec';
+import { currentVersion, hasUnsavedText, Tabs, type DocumentTab, type FileTab, type HexTab, type Tab } from './tabs';
+import { decodeText, encodeText, ENCODINGS, type DecodedText, type Encoding } from './text-codec';
 
 if (import.meta.env.DEV && !isTauri()) await import('../dev/mock-tauri');
 
@@ -41,6 +42,16 @@ const statusBar = new StatusBar(byId('statusbar'), {
       if (tabs.active.filter?.view) monaco.editor.setModelLanguage(tabs.active.filter.view.model, language);
     }
     editor.focus();
+  },
+  onEncoding: (encoding) => {
+    changeEncoding(encoding)
+      .catch((error: unknown) => statusBar.error(errorText(error)))
+      .finally(() => {
+        // The list shows the picked entry even when nothing changed.
+        updateStatus();
+        if (tabs.active.kind === 'hex') hexView.focus();
+        else editor.focus();
+      });
   },
   onToggleEol: () => {
     if (tabs.active.kind !== 'document') return;
@@ -177,6 +188,7 @@ function updateStatus(): void {
     language: tab.model.getLanguageId() as LanguageId,
     line: tab.filter?.view?.sourceLine(position.lineNumber) ?? position.lineNumber,
     column: position.column,
+    encoding: tab.encoding,
     eol: tab.model.getEOL() === '\n' ? 'LF' : 'CRLF',
   });
 }
@@ -201,18 +213,21 @@ async function openPath(path: string): Promise<void> {
   let decoded: DecodedText | undefined;
   let notText = '';
   try {
-    decoded = decodeUtf8(file.bytes);
+    decoded = decodeText(file.bytes);
   } catch (error) {
     notText = errorText(error);
   }
   tabs.activate(
     decoded
-      ? tabs.addFile(path, file.name, decoded.text, decoded.bom, file.stamp)
+      ? tabs.addFile(path, file.name, decoded.text, decoded.encoding, file.stamp)
       : tabs.addHexFile(path, file.name, new HexDocument(file.bytes), file.stamp),
   );
   const isBlank = replaced.kind !== 'comparison' && replaced.path === undefined && !hasUnsavedText(replaced);
   if (isBlank) tabs.remove(replaced);
   if (notText) statusBar.info(`${notText} Sie wird als Hex angezeigt.`);
+  if (decoded?.encoding === 'windows-1252') {
+    statusBar.info('Die Datei ist nicht UTF-8 und wird als Windows-1252 gelesen. Die Kodierung lässt sich hier unten ändern.');
+  }
   if (decoded?.mixedEol) statusBar.info('Gemischte Zeilenenden werden beim Sichern vereinheitlicht.');
 }
 
@@ -230,7 +245,7 @@ async function openPaths(paths: string[]): Promise<void> {
 
 /** Returns false when the user cancelled or writing failed. */
 function contentBytes(tab: FileTab): Uint8Array {
-  return tab.kind === 'hex' ? tab.document.bytes : encodeUtf8(textChunks(tab.model), tab.bom);
+  return tab.kind === 'hex' ? tab.document.bytes : encodeText(textChunks(tab.model), tab.encoding);
 }
 
 /** The clean-ups the user may have switched on. Each is one undoable edit. */
@@ -291,16 +306,16 @@ async function changedOnDisk(tab: FileTab): Promise<boolean> {
 }
 
 /** Replaces the tab's content with the file's. Throws when the file does not fit the view any more. */
-async function reloadTab(tab: FileTab): Promise<void> {
+async function reloadTab(tab: FileTab, encoding = tab.chosenEncoding): Promise<void> {
   const file = await loadFile(tab.path!);
   if (tab.kind === 'hex') {
     tab.document.reset(file.bytes);
     hexView.render();
   } else {
-    const { text, bom } = decodeUtf8(file.bytes);
+    const decoded = decodeText(file.bytes, encoding);
     const viewState = tab === tabs.active ? editor.saveViewState() : null;
-    tab.model.setValue(text);
-    tab.bom = bom;
+    tab.model.setValue(decoded.text);
+    tab.encoding = decoded.encoding;
     if (tab.filter) applyFilter(tab, tab.filter.input);
     if (viewState) editor.restoreViewState(viewState);
   }
@@ -409,7 +424,7 @@ function toggleFollow(): void {
 }
 
 function startFollowing(tab: DocumentTab): void {
-  tab.follower = new Follower(tab.path!, tab.stamp!.size, {
+  tab.follower = new Follower(tab.path!, tab.stamp!.size, tab.encoding, {
     onText: (text, size) => {
       const isActive = tab === tabs.active;
       const atEnd = isActive && editor.getScrollTop() + editor.getLayoutInfo().height >= editor.getScrollHeight() - 30;
@@ -522,7 +537,7 @@ function replaceSelection(convert: (text: string) => string | Uint8Array): void 
     if (typeof result === 'string') text = result;
     else {
       try {
-        text = decodeUtf8(result).text;
+        text = decodeText(result, 'utf-8').text;
       } catch {
         tabs.activate(tabs.addUntitledHex(new HexDocument(result)));
         return statusBar.info('Das Ergebnis ist kein Text und wird deshalb als Hex angezeigt.');
@@ -565,13 +580,37 @@ function toggleHex(): void {
   }
   if (tab.kind === 'document' && !editableDocument()) return;
   if (tab.kind === 'document') return tabs.convertToHex(tab, new HexDocument(contentBytes(tab)));
+  showAsText(tab, tab.chosenEncoding);
+}
+
+function showAsText(tab: HexTab, wanted: Encoding | undefined): void {
   try {
-    const { text, bom, mixedEol } = decodeUtf8(tab.document.bytes);
-    tabs.convertToText(tab, text, bom);
+    const { text, encoding, mixedEol } = decodeText(tab.document.bytes, wanted);
+    tabs.convertToText(tab, text, encoding);
     if (mixedEol) statusBar.info('Gemischte Zeilenenden werden beim Sichern vereinheitlicht.');
   } catch (error) {
     statusBar.error(`Keine Textansicht möglich. ${errorText(error)}`);
   }
+}
+
+async function changeEncoding(encoding: Encoding): Promise<void> {
+  const tab = tabs.active;
+  if (tab.kind === 'comparison') return;
+  if (tab.kind === 'hex') {
+    tab.chosenEncoding = encoding;
+    return showAsText(tab, encoding);
+  }
+  if (tab.follower) return statusBar.info('Bitte zuerst das Mitlesen beenden.');
+  const use = tab.path ? await askEncodingUse(tab.title, ENCODINGS[encoding].label, hasUnsavedText(tab)) : 'convert';
+  if (use === 'cancel' || !tabs.all.includes(tab)) return;
+  if (use === 'reread') await reloadTab(tab, encoding);
+  else {
+    // Fails right here, and not only on saving, when the encoding lacks a character.
+    encodeText(textChunks(tab.model), encoding);
+    tab.encoding = encoding;
+    tabs.render();
+  }
+  tab.chosenEncoding = tab.encoding;
 }
 
 async function closeTab(tab: Tab): Promise<void> {
@@ -607,7 +646,7 @@ async function loadSettings(): Promise<void> {
 }
 
 async function changeSettings(): Promise<void> {
-  const next = await editSettings(settings);
+  const next = await editSettings(settings, await monospaceFonts());
   if (next) {
     applySettings(next);
     await writeSettings(next);

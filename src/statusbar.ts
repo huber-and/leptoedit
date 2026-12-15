@@ -1,4 +1,8 @@
 import { LANGUAGES, type LanguageId } from './detect';
+import { ENCODINGS, type Encoding } from './text-codec';
+
+/** Hex tabs hold bytes, so they have no encoding until one is picked to read them as text. */
+const NO_ENCODING = '';
 
 const INFO_TIMEOUT_MS = 6000;
 
@@ -6,6 +10,7 @@ export interface DocumentStatus {
   language: LanguageId;
   line: number;
   column: number;
+  encoding: Encoding;
   eol: 'LF' | 'CRLF';
 }
 
@@ -13,17 +18,28 @@ export class StatusBar {
   private readonly message = element('span', 'status-message');
   private readonly differences = element('span', 'status-differences');
   private readonly position = element('span', 'status-position');
-  private readonly encoding = element('span', 'status-encoding', 'UTF-8');
+  private readonly encoding = element('select', 'status-encoding');
   private readonly eol = element('button', 'status-eol');
   private readonly language = element('select', 'status-language');
   private timer = 0;
 
   constructor(
     root: HTMLElement,
-    handlers: { onLanguage: (language: LanguageId) => void; onToggleEol: () => void },
+    handlers: {
+      onLanguage: (language: LanguageId) => void;
+      onEncoding: (encoding: Encoding) => void;
+      onToggleEol: () => void;
+    },
   ) {
     this.message.setAttribute('role', 'status');
     this.eol.title = 'Zeilenende umschalten';
+    this.encoding.title = 'Kodierung';
+    this.encoding.setAttribute('aria-label', 'Kodierung');
+    const none = new Option('Als Text lesen …', NO_ENCODING);
+    none.hidden = true;
+    this.encoding.add(none);
+    for (const [id, { label }] of Object.entries(ENCODINGS)) this.encoding.add(new Option(label, id));
+    this.encoding.addEventListener('change', () => handlers.onEncoding(this.encoding.value as Encoding));
     this.language.title = 'Sprache';
     this.language.setAttribute('aria-label', 'Sprache');
     for (const { id, label } of LANGUAGES) this.language.add(new Option(label, id));
@@ -35,6 +51,7 @@ export class StatusBar {
   showDocument(status: DocumentStatus): void {
     this.setMode('document');
     this.position.textContent = `Zeile ${status.line}, Spalte ${status.column}`;
+    this.encoding.value = status.encoding;
     this.eol.textContent = status.eol;
     this.language.value = status.language;
   }
@@ -55,6 +72,7 @@ export class StatusBar {
   showHex(description: string): void {
     this.setMode('hex');
     this.position.textContent = description;
+    this.encoding.value = NO_ENCODING;
   }
 
   info(text: string): void {
@@ -80,7 +98,8 @@ export class StatusBar {
   private setMode(mode: 'document' | 'hex' | 'comparison'): void {
     this.differences.hidden = mode !== 'comparison';
     this.position.hidden = mode === 'comparison';
-    for (const item of [this.encoding, this.eol, this.language]) item.hidden = mode !== 'document';
+    this.encoding.hidden = mode === 'comparison';
+    for (const item of [this.eol, this.language]) item.hidden = mode !== 'document';
   }
 }
 
