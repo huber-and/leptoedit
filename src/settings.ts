@@ -58,6 +58,7 @@ export const SETTING_GROUPS = {
   'Sichern und Schließen': {
     trimOnSave: boolean('Leerraum am Zeilenende beim Sichern entfernen', false),
     finalNewline: boolean('Beim Sichern mit Zeilenumbruch enden', false),
+    recentFiles: boolean('Zuletzt geöffnete Dateien merken (nur die Pfade)', true),
     confirmClose: choice('Vor dem Verwerfen fragen', 'always', {
       always: 'Bei jedem ungesicherten Text', files: 'Nur bei geänderten Dateien',
     }),

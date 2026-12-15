@@ -14,6 +14,7 @@ import { loadFile, pickFiles, pickSavePath, readSettingsText, readStamp, sameSta
 import { Follower } from './follow';
 import { canFormat, FormatError, minifyJson, type FormatOptions } from './format';
 import { FilterBar, FilteredView, toLogFilter, type FilterInput } from './log-view';
+import { RecentFiles } from './recent';
 import { monospaceFonts } from './fonts';
 import { installMenu } from './menu';
 import { modelText, monaco, replaceText, setTheme, setupMonaco, textChunks } from './monaco-setup';
@@ -207,7 +208,10 @@ editor.onDidPaste(({ range }) => {
 
 async function openPath(path: string): Promise<void> {
   const existing = tabs.files.find((tab) => tab.path === path);
-  if (existing) return tabs.activate(existing);
+  if (existing) {
+    tabs.activate(existing);
+    return rememberFile(path);
+  }
   const file = await loadFile(path);
   const replaced = tabs.active;
   let decoded: DecodedText | undefined;
@@ -222,6 +226,7 @@ async function openPath(path: string): Promise<void> {
       ? tabs.addFile(path, file.name, decoded.text, decoded.encoding, file.stamp)
       : tabs.addHexFile(path, file.name, new HexDocument(file.bytes), file.stamp),
   );
+  rememberFile(path);
   const isBlank = replaced.kind !== 'comparison' && replaced.path === undefined && !hasUnsavedText(replaced);
   if (isBlank) tabs.remove(replaced);
   if (notText) statusBar.info(`${notText} Sie wird als Hex angezeigt.`);
@@ -229,6 +234,17 @@ async function openPath(path: string): Promise<void> {
     statusBar.info('Die Datei ist nicht UTF-8 und wird als Windows-1252 gelesen. Die Kodierung lässt sich hier unten ändern.');
   }
   if (decoded?.mixedEol) statusBar.info('Gemischte Zeilenenden werden beim Sichern vereinheitlicht.');
+}
+
+/** Runs on the side: a problem with the list must not get in the way of the file itself. */
+function rememberFile(path: string): void {
+  recentFiles.remember(path).catch((error: unknown) => console.warn('recent files', error));
+}
+
+async function openRecent(path: string): Promise<void> {
+  if (document.querySelector('dialog[open]')) return;
+  if (await recentFiles.allow(path)) return openPath(path);
+  statusBar.error(`Die Datei gibt es nicht mehr: ${path}`);
 }
 
 async function openPaths(paths: string[]): Promise<void> {
@@ -288,6 +304,7 @@ async function saveTab(tab: FileTab, askForPath: boolean): Promise<boolean> {
     statusBar.error(`Sichern fehlgeschlagen: ${errorText(error)}`);
     return false;
   }
+  if (path !== tab.path) rememberFile(path);
   tab.path = path;
   tab.stamp = await readStamp(path).catch(() => undefined);
   tab.untitledNumber = undefined;
@@ -650,6 +667,7 @@ async function changeSettings(): Promise<void> {
   if (next) {
     applySettings(next);
     await writeSettings(next);
+    if (!next.recentFiles) await recentFiles.clear();
     statusBar.info('Einstellungen gesichert');
   }
   if (tabs.active.kind === 'hex') hexView.focus();
@@ -889,7 +907,15 @@ await getCurrentWebview().onDragDropEvent(({ payload }) => {
   if (accepts && payload.type === 'drop') void openPaths(payload.paths);
 });
 await loadSettings();
-await installMenu((id) => dispatcher.fromMenu(id));
+const reportError = (error: unknown) => statusBar.error(errorText(error));
+const recentFiles = new RecentFiles(
+  await installMenu((id) => dispatcher.fromMenu(id), {
+    onOpen: (path) => void openRecent(path).catch(reportError),
+    onClear: () => void recentFiles.clear().catch(reportError),
+  }),
+  () => settings.recentFiles,
+);
+await recentFiles.load().catch(reportError);
 await appWindow.onFocusChanged(({ payload: focused }) => {
   if (focused) void checkFiles();
 });

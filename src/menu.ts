@@ -1,9 +1,16 @@
 import { Menu, PredefinedMenuItem, Submenu } from '@tauri-apps/api/menu';
 import { COMMANDS, isMac, type CommandId } from './commands';
 
-type Entry = CommandId | '-' | PredefinedMenuItem;
+type Entry = CommandId | '-' | PredefinedMenuItem | Submenu;
 
-export async function installMenu(run: (id: CommandId) => void): Promise<void> {
+export interface RecentMenu {
+  show(files: ReadonlyArray<{ path: string; label: string }>): Promise<void>;
+}
+
+export async function installMenu(
+  run: (id: CommandId) => void,
+  recentHandlers: { onOpen: (path: string) => void; onClear: () => void },
+): Promise<RecentMenu> {
   const submenu = (text: string, entries: Entry[]) =>
     Submenu.new({
       text,
@@ -29,9 +36,10 @@ export async function installMenu(run: (id: CommandId) => void): Promise<void> {
       ]
     : [];
 
+  const recent = await Submenu.new({ text: 'Zuletzt geöffnet', enabled: false });
   const menus = [
     await submenu('Ablage', [
-      'new', 'open', '-', 'close', 'save', 'saveAs', 'reload',
+      'new', 'open', recent, '-', 'close', 'save', 'saveAs', 'reload',
       ...(isMac ? [] : (['-', 'settings', '-', 'quit'] as const)),
     ]),
     await submenu('Bearbeiten', ['undo', 'redo', ...clipboard, '-', 'find', 'replace', '-', 'format', 'minify']),
@@ -63,4 +71,24 @@ export async function installMenu(run: (id: CommandId) => void): Promise<void> {
     menus.push(await submenu('Hilfe', [about]));
   }
   await (await Menu.new({ items: menus })).setAsAppMenu();
+
+  let update = Promise.resolve();
+  const fill: RecentMenu['show'] = async (files) => {
+    for (const item of await recent.items()) await recent.remove(item);
+    await recent.setEnabled(files.length > 0);
+    if (files.length === 0) return;
+    await recent.append([
+      // A single ampersand would mark a keyboard shortcut.
+      ...files.map(({ path, label }) => ({
+        text: label.replace(/&/g, '&&'),
+        action: () => recentHandlers.onOpen(path),
+      })),
+      { item: 'Separator' as const },
+      { text: 'Liste leeren', action: recentHandlers.onClear },
+    ]);
+  };
+  return {
+    // One after the other, so that two updates do not mix their entries.
+    show: (files) => (update = update.catch(() => undefined).then(() => fill(files))),
+  };
 }

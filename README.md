@@ -71,7 +71,8 @@ are stored in `settings.json` in the app's config folder.
   between text and hex keeps the content but starts a new undo history.
 - Invalid documents are never changed by formatting. The status bar shows line and column.
 - The XML formatter does not support a DTD inside the document (`<!DOCTYPE a [...]>`).
-- The app stores its settings and the window position. The system WebView keeps its own technical
+- The app stores its settings, the window position and the paths of the last ten opened files. The list can be
+  cleared in the menu or switched off in the settings, which deletes it. Temporary files never get onto it. The system WebView keeps its own technical
   files next to them; they hold no document text.
 
 ## Installing

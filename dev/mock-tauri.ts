@@ -7,6 +7,9 @@ const mock = {
   /** Set an entry to pretend another program wrote the file. */
   modified: new Map<string, number>(),
   openRequests: [] as string[],
+  recent: [] as string[],
+  /** Entries of the menu "Zuletzt geöffnet" with their actions. */
+  recentMenu: [] as Array<{ text?: string; handler?: { onmessage: (id: string) => void } }>,
   clipboard: '',
   /** Answers for the next dialogs, in order. */
   answers: [] as unknown[],
@@ -61,6 +64,25 @@ mockIPC(
       }
       case 'font_families':
         return ['Arial', 'Courier New', 'Menlo', 'Monaco', 'No Such Font', 'Zapfino'];
+      case 'recent_files':
+        return [...mock.recent];
+      case 'remember_file':
+        mock.recent = [args.path, ...mock.recent.filter((path) => path !== args.path)].slice(0, 10);
+        return [...mock.recent];
+      case 'clear_recent':
+        return (mock.recent = []);
+      case 'allow_recent':
+        if (mock.files.has(args.path)) return true;
+        mock.recent = mock.recent.filter((path) => path !== args.path);
+        return false;
+      case 'plugin:menu|items':
+        return mock.recentMenu.map((_, index) => [index, String(index), 'MenuItem']);
+      case 'plugin:menu|remove':
+        mock.recentMenu.pop();
+        return null;
+      case 'plugin:menu|append':
+        mock.recentMenu.push(...args.items);
+        return null;
       case 'take_open_requests':
         return mock.openRequests.splice(0);
       case 'plugin:menu|new':

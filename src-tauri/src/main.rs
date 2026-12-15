@@ -3,6 +3,7 @@
 mod cli;
 #[cfg(target_os = "macos")]
 mod macos_quit;
+mod recent;
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -90,11 +91,16 @@ fn main() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .manage(OpenRequests::default())
+        .manage(recent::RecentFiles::default())
         .invoke_handler(tauri::generate_handler![
             set_unsaved,
             take_open_requests,
             release_waiters,
-            font_families
+            font_families,
+            recent::recent_files,
+            recent::remember_file,
+            recent::clear_recent,
+            recent::allow_recent
         ])
         .setup(|app| {
             cli::announce_app();
