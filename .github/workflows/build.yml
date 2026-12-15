@@ -1,4 +1,5 @@
-# Tests, then installers for macOS (universal) and Windows, attached to a draft release.
+# Tests, then installers for macOS (universal) and Windows. A version tag attaches them to a draft
+# release. A manual run is a snapshot: the installers stay with the run and no release is touched.
 # Builds are not notarised: macOS carries an ad-hoc signature only, Windows none.
 
 name: Build
@@ -55,7 +56,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: v__VERSION__
+          # Without a tag name the action neither creates nor changes a release.
+          tagName: ${{ github.ref_type == 'tag' && 'v__VERSION__' || '' }}
+          uploadWorkflowArtifacts: ${{ github.ref_type != 'tag' }}
           releaseName: Leptoedit v__VERSION__
           releaseBody: Unsigned builds. See the README for the warning on first start.
           releaseDraft: true

@@ -99,3 +99,5 @@ npm run tauri build -- --target universal-apple-darwin   # macOS, Intel and Appl
 (`dev/mock-tauri.ts`). That is handy for UI work and never part of a build.
 
 To release, push a tag such as `v0.1.0`. GitHub Actions attaches the installers to a draft release.
+For a snapshot of any branch, start the *Build* workflow by hand (`gh workflow run build.yml`). Its
+installers are attached to the run and no release is created.
