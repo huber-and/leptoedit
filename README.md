@@ -1,0 +1,72 @@
+# Leptoedit
+
+A slim text editor for macOS and Windows (Greek *leptós*: thin, slender). It does three things:
+
+- **Format** JSON, YAML and XML, and minify JSON.
+- **Compare** two tabs, or a tab with the clipboard. Both sides stay editable.
+- **Forget.** Text lives in memory only. There is no autosave, no session restore, no telemetry
+  and no network access. Files are written only when you save.
+
+Built with [Tauri 2](https://tauri.app) and the [Monaco Editor](https://github.com/microsoft/monaco-editor).
+The user interface is German.
+
+## Shortcuts
+
+| Action | macOS | Windows |
+|---|---|---|
+| New tab / close tab | ⌘N / ⌘W | Ctrl+N / Ctrl+W |
+| Open / save / save as | ⌘O / ⌘S / ⇧⌘S | Ctrl+O / Ctrl+S / Ctrl+Shift+S |
+| Format document | ⇧⌥F | Shift+Alt+F |
+| Compare tabs | ⇧⌘D | Ctrl+Shift+D |
+| Compare with clipboard | ⌥⌘D | Ctrl+Alt+D |
+| Next / previous difference | F7 / ⇧F7 | F7 / Shift+F7 |
+| Next / previous tab | ⌃Tab / ⌃⇧Tab | Ctrl+Tab / Ctrl+Shift+Tab |
+| Settings | ⌘, | Ctrl+, |
+| Command palette | F1 | F1 |
+
+Tip: format both sides before comparing. The comparison has a button for it.
+
+## Settings
+
+The settings command opens `settings.json` from the app's config folder. Saving applies it at once.
+
+```json
+{ "tabSize": 2, "fontSize": 13, "wordWrap": false }
+```
+
+## Good to know
+
+- Only UTF-8 files open; anything else is refused instead of being damaged. A byte order mark and
+  LF/CRLF are kept. Files with mixed line endings are unified on save, with a notice.
+- Invalid documents are never changed by formatting. The status bar shows line and column.
+- The XML formatter does not support a DTD inside the document (`<!DOCTYPE a [...]>`).
+- The app stores its settings and the window position. The system WebView keeps its own technical
+  files next to them; they hold no document text.
+
+## Installing
+
+The builds are not notarised or signed with a certificate, so the system warns on first start:
+
+- **macOS:** try to open the app once, then allow it under *System Settings › Privacy & Security ›
+  Open Anyway*.
+- **Windows:** in the SmartScreen dialog choose *More info › Run anyway*.
+
+## Development
+
+Requirements: Node.js LTS and Rust (`rustup`), plus
+
+- **macOS:** Xcode Command Line Tools (`xcode-select --install`)
+- **Windows:** Visual Studio Build Tools with the C++ workload. WebView2 ships with Windows 10/11.
+
+```bash
+npm install
+npm run tauri dev      # run the app
+npm test               # unit tests
+npm run tauri build    # installers for this platform
+npm run tauri build -- --target universal-apple-darwin   # macOS, Intel and Apple Silicon
+```
+
+`npm run dev` alone serves the page for a normal browser, with a stand-in for the Tauri backend
+(`dev/mock-tauri.ts`). That is handy for UI work and never part of a build.
+
+To release, push a tag such as `v0.1.0`. GitHub Actions attaches the installers to a draft release.
