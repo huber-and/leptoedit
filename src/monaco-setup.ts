@@ -8,6 +8,8 @@ import { jsonDefaults } from 'monaco-editor/languages/features/json/register';
 import * as monaco from 'monaco-editor/editor';
 import EditorWorker from 'monaco-editor/editor/editor.worker?worker';
 import JsonWorker from 'monaco-editor/languages/features/json/json.worker?worker';
+import { registerAsciidoc } from './asciidoc';
+import { defineThemes, registerLog } from './log';
 import type { LanguageId } from './detect';
 import { FormatError, formatText } from './format';
 
@@ -18,6 +20,9 @@ self.MonacoEnvironment = {
 };
 
 export function setupMonaco(onFormatError: (error: FormatError) => void): void {
+  registerAsciidoc();
+  registerLog();
+  defineThemes();
   // Monaco's own JSON formatter also rewrites invalid documents, so ours replaces it.
   jsonDefaults.setModeConfiguration({
     ...jsonDefaults.modeConfiguration,
@@ -25,7 +30,7 @@ export function setupMonaco(onFormatError: (error: FormatError) => void): void {
     documentRangeFormattingEdits: false,
   });
 
-  for (const language of ['json', 'yaml', 'xml'] satisfies LanguageId[]) {
+  for (const language of ['json', 'yaml', 'xml', 'log'] satisfies LanguageId[]) {
     monaco.languages.registerDocumentFormattingEditProvider(language, {
       displayName: 'Leptoedit',
       async provideDocumentFormattingEdits(model, options) {
@@ -41,7 +46,7 @@ export function setupMonaco(onFormatError: (error: FormatError) => void): void {
   }
 
   const dark = window.matchMedia('(prefers-color-scheme: dark)');
-  const applyTheme = () => monaco.editor.setTheme(dark.matches ? 'vs-dark' : 'vs');
+  const applyTheme = () => monaco.editor.setTheme(dark.matches ? 'leptoedit-dark' : 'leptoedit-light');
   applyTheme();
   dark.addEventListener('change', applyTheme);
 }

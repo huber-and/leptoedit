@@ -2,7 +2,7 @@ import { appConfigDir, basename, join } from '@tauri-apps/api/path';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { exists, mkdir, readFile, writeFile } from '@tauri-apps/plugin-fs';
 import { LANGUAGES, type LanguageId } from './detect';
-import { DEFAULT_SETTINGS_TEXT } from './settings';
+import { serializeSettings, type Settings } from './settings';
 import { decodeUtf8, encodeUtf8, type DecodedText } from './text-codec';
 
 export interface LoadedFile extends DecodedText {
@@ -38,21 +38,17 @@ export async function saveFile(path: string, text: string, bom: boolean): Promis
   return basename(path);
 }
 
-export async function settingsPath(): Promise<string> {
+async function settingsPath(): Promise<string> {
   return join(await appConfigDir(), 'settings.json');
 }
 
-/** Undefined when the user has never created the file. */
+/** Undefined when the user has never changed a setting. */
 export async function readSettingsText(): Promise<string | undefined> {
   const path = await settingsPath();
   return (await exists(path)) ? decodeUtf8(await readFile(path)).text : undefined;
 }
 
-export async function ensureSettingsFile(): Promise<string> {
-  const path = await settingsPath();
-  if (!(await exists(path))) {
-    await mkdir(await appConfigDir(), { recursive: true });
-    await writeFile(path, encodeUtf8(DEFAULT_SETTINGS_TEXT, false));
-  }
-  return path;
+export async function writeSettings(settings: Settings): Promise<void> {
+  await mkdir(await appConfigDir(), { recursive: true });
+  await writeFile(await settingsPath(), encodeUtf8(serializeSettings(settings), false));
 }

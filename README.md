@@ -7,6 +7,8 @@ A slim text editor for macOS and Windows (Greek *leptós*: thin, slender). It do
 - **Forget.** Text lives in memory only. There is no autosave, no session restore, no telemetry
   and no network access. Files are written only when you save.
 
+AsciiDoc, Markdown and log files get syntax colours. Formatting a log expands its JSON lines. Drop files onto the window to open them.
+
 Built with [Tauri 2](https://tauri.app) and the [Monaco Editor](https://github.com/microsoft/monaco-editor).
 The user interface is German.
 
@@ -28,11 +30,8 @@ Tip: format both sides before comparing. The comparison has a button for it.
 
 ## Settings
 
-The settings command opens `settings.json` from the app's config folder. Saving applies it at once.
-
-```json
-{ "tabSize": 2, "fontSize": 13, "wordWrap": false }
-```
+Indentation, font size and line wrapping, in the settings dialog. They are stored in `settings.json`
+in the app's config folder.
 
 ## Good to know
 

@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, DEFAULT_SETTINGS_TEXT, parseSettings } from '../src/settings';
+import { DEFAULT_SETTINGS, parseSettings, serializeSettings } from '../src/settings';
 
-it('reads the default file', () => {
-  expect(parseSettings(DEFAULT_SETTINGS_TEXT)).toEqual({ settings: DEFAULT_SETTINGS, problems: [] });
+it('reads what it writes', () => {
+  const settings = { tabSize: 4, fontSize: 15, wordWrap: true };
+  expect(parseSettings(serializeSettings(settings))).toEqual({ settings, problems: [] });
 });
 
 it('keeps valid values and reports invalid ones', () => {

@@ -1,4 +1,4 @@
-import { element } from './statusbar';
+import { element, labelled } from './statusbar';
 import type { DocumentTab } from './tabs';
 
 /** Asks for the two tabs to compare. Resolves to undefined when cancelled. */
@@ -49,10 +49,4 @@ function select(documents: DocumentTab[]): HTMLSelectElement {
   const node = element('select');
   documents.forEach((tab, index) => node.add(new Option(tab.title, String(index))));
   return node;
-}
-
-function labelled(text: string, control: HTMLElement): HTMLLabelElement {
-  const label = element('label', '', text);
-  label.append(control);
-  return label;
 }

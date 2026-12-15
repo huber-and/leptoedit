@@ -79,6 +79,12 @@ export class StatusBar {
   }
 }
 
+export function labelled(text: string, control: HTMLElement): HTMLLabelElement {
+  const label = element('label', '', text);
+  label.append(control);
+  return label;
+}
+
 export function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className = '',

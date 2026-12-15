@@ -1,0 +1,50 @@
+import * as monaco from 'monaco-editor/editor';
+
+const TIMESTAMP =
+  /(?:\d{4}[-/.]\d\d[-/.]\d\d[T ]\d\d:\d\d(?::\d\d(?:[.,]\d+)?)?(?:Z| ?[+-]\d\d:?\d\d)?|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) +\d{1,2} \d\d:\d\d:\d\d|\d\d\/[A-Z][a-z]{2}\/\d{4}:\d\d:\d\d:\d\d(?: [+-]\d{4})?|\b\d\d:\d\d:\d\d(?:[.,]\d+)?)/;
+
+/** Syntax colours for log files. The `log.*` tokens get their colours in the Leptoedit themes. */
+export const logTokens: monaco.languages.IMonarchLanguage = {
+  defaultToken: '',
+  tokenizer: {
+    root: [
+      [/^\s+at .*$/, 'log.trace'],
+      [/^\s*(?:Caused by|Suppressed):.*$/, 'log.error'],
+      [/^\s*\.{3} \d+ (?:more|common frames omitted).*$/, 'log.trace'],
+      [TIMESTAMP, 'log.time'],
+      [/\b(?:FATAL|CRITICAL|SEVERE|ERROR|ERR|fatal|critical|error)\b/, 'log.error'],
+      [/\b(?:WARNING|WARN|warning|warn)\b/, 'log.warn'],
+      [/\b(?:INFO|NOTICE|info|notice)\b/, 'log.info'],
+      [/\b(?:DEBUG|TRACE|VERBOSE|FINE|debug|trace|verbose)\b/, 'log.trace'],
+      [/\b(?:[a-z_$][\w$]*\.)+[A-Z][\w$]*(?:Exception|Error)\b/, 'log.error'],
+      [/\bhttps?:\/\/[^\s"'<>\])]+/, 'string.link'],
+      [/"(?:[^"\\]|\\.)*"(?=\s*:)/, 'type'],
+      [/"(?:[^"\\]|\\.)*"/, 'string'],
+      [/\b[\w.-]+(?==)/, 'type'],
+      [/\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/i, 'number'],
+      [/\b\d+(?:\.\d+)*\b/, 'number'],
+      [/[A-Za-z_$][\w$]*/, ''],
+    ],
+  },
+};
+
+export function registerLog(): void {
+  monaco.languages.register({ id: 'log', aliases: ['Log'], extensions: ['.log'] });
+  monaco.languages.setMonarchTokensProvider('log', logTokens);
+}
+
+export function defineThemes(): void {
+  const define = (name: string, base: 'vs' | 'vs-dark', colors: Record<string, string>) =>
+    monaco.editor.defineTheme(name, {
+      base,
+      inherit: true,
+      colors: {},
+      rules: Object.entries(colors).map(([token, foreground]) => ({
+        token: `log.${token}`,
+        foreground,
+        fontStyle: token === 'error' || token === 'warn' ? 'bold' : '',
+      })),
+    });
+  define('leptoedit-light', 'vs', { error: 'C0271D', warn: '9A5B00', info: '1F6F82', trace: '7A7A7A', time: '5E6B78' });
+  define('leptoedit-dark', 'vs-dark', { error: 'FF8A80', warn: 'F2B84B', info: '5DB5C9', trace: '8A8A8A', time: '9AA7B4' });
+}

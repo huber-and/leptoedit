@@ -1,4 +1,5 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
+import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { COMMANDS, Dispatcher, type CommandId } from './commands';
 import { pickTabs } from './compare-picker';
@@ -6,12 +7,14 @@ import { confirmCloseTab, confirmDiscard } from './dialogs';
 import { clipboardSource, Comparison, describeFormatError, DiffView, formatBothSides, tabSource } from './diff';
 import type { CompareSource } from './diff';
 import { detectLanguage, type LanguageId } from './detect';
-import { ensureSettingsFile, loadFile, pickFiles, pickSavePath, readSettingsText, saveFile, settingsPath } from './files';
+import { loadFile, pickFiles, pickSavePath, readSettingsText, saveFile, writeSettings } from './files';
 import { canFormat, minifyJson, type FormatError } from './format';
 import { installMenu } from './menu';
 import { modelText, monaco, replaceText, setupMonaco } from './monaco-setup';
 import { DEFAULT_SETTINGS, parseSettings, type Settings } from './settings';
+import { editSettings } from './settings-dialog';
 import { StatusBar } from './statusbar';
+import { Toolbar } from './toolbar';
 import { hasUnsavedText, Tabs, type DocumentTab, type Tab } from './tabs';
 
 if (import.meta.env.DEV && !isTauri()) await import('../dev/mock-tauri');
@@ -35,6 +38,8 @@ const statusBar = new StatusBar(byId('statusbar'), {
     model.pushEOL(model.getEOL() === '\n' ? EndOfLineSequence.CRLF : EndOfLineSequence.LF);
   },
 });
+
+const toolbar = new Toolbar(byId('toolbar'), run);
 
 setupMonaco((error: FormatError) => statusBar.error(describeFormatError(error)));
 
@@ -89,6 +94,14 @@ function activateTab(tab: Tab, previous: Tab | undefined): void {
 
 function updateStatus(): void {
   const tab = tabs.active;
+  const language = tab.kind === 'document' ? (tab.model.getLanguageId() as LanguageId) : undefined;
+  toolbar.setEnabled({
+    save: language !== undefined,
+    format: language === undefined || canFormat(language),
+    minify: language === 'json',
+    compareTabs: tabs.documents.length > 1,
+    compareClipboard: language !== undefined,
+  });
   if (tab.kind !== 'document') return;
   const position = editor.getPosition() ?? { lineNumber: 1, column: 1 };
   statusBar.showDocument({
@@ -123,9 +136,9 @@ async function openPath(path: string): Promise<void> {
   if (file.mixedEol) statusBar.info('Gemischte Zeilenenden werden beim Sichern vereinheitlicht.');
 }
 
-async function openFiles(): Promise<void> {
+async function openPaths(paths: string[]): Promise<void> {
   const problems: string[] = [];
-  for (const path of await pickFiles()) {
+  for (const path of paths) {
     try {
       await openPath(path);
     } catch (error) {
@@ -151,7 +164,6 @@ async function saveTab(tab: DocumentTab, askForPath: boolean): Promise<boolean> 
   tab.untitledNumber = undefined;
   tabs.markSaved(tab, version);
   statusBar.info('Gesichert');
-  if (path === (await settingsPath())) await loadSettings();
   return true;
 }
 
@@ -181,6 +193,16 @@ async function loadSettings(): Promise<void> {
   } catch (error) {
     statusBar.error(`Einstellungen nicht lesbar: ${errorText(error)}`);
   }
+}
+
+async function changeSettings(): Promise<void> {
+  const next = await editSettings(settings);
+  if (next) {
+    applySettings(next);
+    await writeSettings(next);
+    statusBar.info('Einstellungen gesichert');
+  }
+  focusedEditor().focus();
 }
 
 function applySettings(next: Settings): void {
@@ -277,11 +299,11 @@ function editorAction(id: string): void {
 
 const ACTIONS: Record<CommandId, () => unknown> = {
   new: () => tabs.activate(tabs.addUntitled()),
-  open: openFiles,
+  open: async () => openPaths(await pickFiles()),
   close: () => closeTab(tabs.active),
   save: () => (tabs.active.kind === 'document' ? saveTab(tabs.active, false) : undefined),
   saveAs: () => (tabs.active.kind === 'document' ? saveTab(tabs.active, true) : undefined),
-  settings: async () => openPath(await ensureSettingsFile()),
+  settings: changeSettings,
   quit: () => getCurrentWindow().close(),
   undo: () => undoRedo('undo'),
   redo: () => undoRedo('redo'),
@@ -343,6 +365,13 @@ await appWindow.onCloseRequested(async (event) => {
   } finally {
     askingToQuit = false;
   }
+});
+await getCurrentWebview().onDragDropEvent(({ payload }) => {
+  if (payload.type === 'over') return;
+  const accepts = !document.querySelector('dialog[open]');
+  document.body.classList.toggle('drop-target', accepts && payload.type === 'enter' && payload.paths.length > 0);
+  // The backend adds dropped paths to the fs scope before this event arrives.
+  if (accepts && payload.type === 'drop') void openPaths(payload.paths);
 });
 await loadSettings();
 await installMenu((id) => dispatcher.fromMenu(id));

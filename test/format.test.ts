@@ -59,6 +59,13 @@ describe('XML', () => {
   });
 });
 
+it('expands JSON lines in logs and keeps the rest', async () => {
+  expect(await formatText('log', '12:00:00 start\n{"a":1,"n":12345678901234567890}\n{broken}\n', 2)).toBe(
+    '12:00:00 start\n{\n  "a": 1,\n  "n": 12345678901234567890\n}\n{broken}\n',
+  );
+  await expect(formatText('log', 'INFO x', 2)).rejects.toThrow('keine JSON-Zeilen');
+});
+
 it('leaves blank text alone and refuses unsupported languages', async () => {
   expect(await formatText('json', ' \n', 2)).toBe(' \n');
   await expect(formatText('markdown', '# x', 2)).rejects.toThrow('nicht verfügbar');

@@ -1,4 +1,4 @@
-export type LanguageId = 'plaintext' | 'json' | 'yaml' | 'xml' | 'markdown';
+export type LanguageId = 'plaintext' | 'json' | 'yaml' | 'xml' | 'markdown' | 'asciidoc' | 'log';
 
 export const LANGUAGES: ReadonlyArray<{ id: LanguageId; label: string; extension: string }> = [
   { id: 'plaintext', label: 'Plain Text', extension: 'txt' },
@@ -6,6 +6,8 @@ export const LANGUAGES: ReadonlyArray<{ id: LanguageId; label: string; extension
   { id: 'yaml', label: 'YAML', extension: 'yaml' },
   { id: 'xml', label: 'XML', extension: 'xml' },
   { id: 'markdown', label: 'Markdown', extension: 'md' },
+  { id: 'asciidoc', label: 'AsciiDoc', extension: 'adoc' },
+  { id: 'log', label: 'Log', extension: 'log' },
 ];
 
 const BY_EXTENSION: Record<string, LanguageId> = {
@@ -21,6 +23,10 @@ const BY_EXTENSION: Record<string, LanguageId> = {
   plist: 'xml',
   md: 'markdown',
   markdown: 'markdown',
+  adoc: 'asciidoc',
+  asciidoc: 'asciidoc',
+  asc: 'asciidoc',
+  log: 'log',
 };
 
 export function languageFromFileName(name: string): LanguageId | undefined {
@@ -28,10 +34,16 @@ export function languageFromFileName(name: string): LanguageId | undefined {
   return dot < 0 ? undefined : BY_EXTENSION[name.slice(dot + 1).toLowerCase()];
 }
 
+const SAMPLE_LENGTH = 100_000;
+
 export function detectLanguage(text: string): LanguageId {
-  const trimmed = text.trim();
+  // JSON Lines start like broken JSON, so logs go first. The start of a huge text has to do.
+  const sample = text.length > SAMPLE_LENGTH ? text.slice(0, text.lastIndexOf('\n', SAMPLE_LENGTH) + 1 || SAMPLE_LENGTH) : text;
+  if (looksLikeLog(sample)) return 'log';
+  const trimmed = sample.trim();
   if (isJsonContainer(trimmed)) return 'json';
   if (trimmed.startsWith('<')) return 'xml';
+  if (ASCIIDOC.test(trimmed)) return 'asciidoc';
   if (looksLikeYaml(trimmed)) return 'yaml';
   return 'plaintext';
 }
@@ -50,6 +62,21 @@ function isJsonContainer(text: string): boolean {
     return false;
   }
 }
+
+const LOG_LINE =
+  /^(?:\[?(?:\d{4}[-/.]\d\d[-/.]\d\d[T ]\d\d:\d\d|[A-Z][a-z]{2} +\d{1,2} \d\d:\d\d:\d\d|\d\d:\d\d:\d\d)|\[?(?:TRACE|DEBUG|INFO|WARN|WARNING|ERROR|FATAL)\b|\S+ \S+ \S+ \[\d\d\/[A-Z][a-z]{2}\/\d{4}:)/;
+
+/** Most unindented lines start with a time or level, or the text is a series of JSON objects. */
+function looksLikeLog(text: string): boolean {
+  const lines = text.split(/\r?\n/, 60).filter((line) => /^\S/.test(line));
+  const logLines = lines.filter((line) => LOG_LINE.test(line)).length;
+  if (logLines > 0 && logLines >= lines.length / 2) return true;
+  return lines.length > 1 && lines.every((line) => /^\{.*\}$/.test(line) && isJsonContainer(line));
+}
+
+/** A title or section, a block macro, a table or a typical block attribute line. */
+const ASCIIDOC =
+  /^(?:={1,6} \S.*|(?:include|image|toc|xref)::\S*\[.*\]|\|={3,}|\[(?:source|NOTE|TIP|IMPORTANT|WARNING|CAUTION|cols=|%header).*\])\s*$/m;
 
 const YAML_KEY = /^(?:- +)*(?:"[^"]+"|'[^']+'|[\w.$/-]+) *:(?:\s|$)/;
 const YAML_OTHER = /^(?:- |-$|#|---(?:\s|$)|\.\.\.$|[\]}])/;

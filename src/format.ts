@@ -18,7 +18,7 @@ export class FormatError extends Error {
   }
 }
 
-const FORMATTABLE: ReadonlySet<LanguageId> = new Set(['json', 'yaml', 'xml']);
+const FORMATTABLE: ReadonlySet<LanguageId> = new Set(['json', 'yaml', 'xml', 'log']);
 
 export function canFormat(language: LanguageId): boolean {
   return FORMATTABLE.has(language);
@@ -34,6 +34,8 @@ export async function formatText(language: LanguageId, text: string, tabSize: nu
       return formatYaml(text, tabSize);
     case 'xml':
       return formatXml(text, tabSize);
+    case 'log':
+      return formatLog(text, tabSize);
     default:
       throw new FormatError('Formatieren ist für diese Sprache nicht verfügbar');
   }
@@ -84,6 +86,23 @@ export function minifyJson(text: string): string {
     result += text.slice(start, start + scanner.getTokenLength());
   }
   return result;
+}
+
+/** Expands every line that is a JSON object. All other lines stay as they are. */
+function formatLog(text: string, tabSize: number): string {
+  let found = false;
+  const lines = text.split('\n').map((line) => {
+    if (!/^\s*\{.*\}\s*$/.test(line)) return line;
+    try {
+      const formatted = formatJson(line.trim(), tabSize);
+      found = true;
+      return formatted;
+    } catch {
+      return line;
+    }
+  });
+  if (!found) throw new FormatError('Das Log enthält keine JSON-Zeilen zum Aufklappen');
+  return lines.join('\n');
 }
 
 async function formatYaml(text: string, tabSize: number): Promise<string> {

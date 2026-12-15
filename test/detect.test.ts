@@ -20,7 +20,15 @@ describe('detectLanguage', () => {
     ['- one\n- two\n', 'plaintext'],
     ['key: value\nThis is a plain sentence.', 'plaintext'],
     ['https://example.com/path', 'plaintext'],
-    ['2026-01-01 12:00:00 INFO started', 'plaintext'],
+    ['2026-01-01 12:00:00 INFO started', 'log'],
+    ['2026-01-01T12:00:00Z ERROR x\njava.lang.Error: y\n\tat a.B(C.java:1)\n', 'log'],
+    ['{"level":"info","msg":"a"}\n{"level":"warn","msg":"b"}\n', 'log'],
+    ['10.0.0.1 - - [10/Oct/2026:13:55:36 +0000] "GET / HTTP/1.1" 200 12', 'log'],
+    ['= Title\n:toc:\n\nText', 'asciidoc'],
+    ['Intro\n\n== Section\n', 'asciidoc'],
+    ['[source,yaml]\n----\na: 1\n----', 'asciidoc'],
+    ['a: 1\nb: |\n  == no section\n', 'yaml'],
+    ['x == y', 'plaintext'],
     ['', 'plaintext'],
   ])('%j -> %s', (text, expected) => expect(detectLanguage(text)).toBe(expected));
 });
