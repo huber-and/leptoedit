@@ -38,7 +38,7 @@ export async function installMenu(run: (id: CommandId) => void): Promise<void> {
     await submenu('Vergleichen', [
       'compareTabs', 'compareClipboard', '-', 'nextDiff', 'previousDiff', '-', 'toggleLayout', 'formatBoth',
     ]),
-    await submenu('Darstellung', ['toggleWrap', 'zoomIn', 'zoomOut', 'zoomReset', '-', 'palette']),
+    await submenu('Darstellung', ['hex', '-', 'toggleWrap', 'zoomIn', 'zoomOut', 'zoomReset', '-', 'palette']),
     await submenu('Fenster', [
       ...(isMac ? [await predefined('Minimize', 'Im Dock ablegen'), '-' as const] : []),
       'nextTab', 'previousTab',

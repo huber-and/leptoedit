@@ -52,6 +52,11 @@ export class StatusBar {
             : `${count} Unterschiede`;
   }
 
+  showHex(description: string): void {
+    this.setMode('hex');
+    this.position.textContent = description;
+  }
+
   info(text: string): void {
     this.setMessage(text, false);
     this.timer = window.setTimeout(() => this.clear(), INFO_TIMEOUT_MS);
@@ -72,10 +77,10 @@ export class StatusBar {
     this.message.classList.toggle('error', isError);
   }
 
-  private setMode(mode: 'document' | 'comparison'): void {
-    const comparison = mode === 'comparison';
-    this.differences.hidden = !comparison;
-    for (const item of [this.position, this.encoding, this.eol, this.language]) item.hidden = comparison;
+  private setMode(mode: 'document' | 'hex' | 'comparison'): void {
+    this.differences.hidden = mode !== 'comparison';
+    this.position.hidden = mode === 'comparison';
+    for (const item of [this.encoding, this.eol, this.language]) item.hidden = mode !== 'document';
   }
 }
 

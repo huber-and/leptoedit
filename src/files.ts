@@ -3,19 +3,20 @@ import { open, save } from '@tauri-apps/plugin-dialog';
 import { exists, mkdir, readFile, writeFile } from '@tauri-apps/plugin-fs';
 import { LANGUAGES, type LanguageId } from './detect';
 import { serializeSettings, type Settings } from './settings';
-import { decodeUtf8, encodeUtf8, type DecodedText } from './text-codec';
+import { decodeUtf8, encodeUtf8 } from './text-codec';
 
-export interface LoadedFile extends DecodedText {
+export interface LoadedFile {
   path: string;
   name: string;
+  bytes: Uint8Array;
 }
 
 export async function pickFiles(): Promise<string[]> {
   return (await open({ multiple: true, title: 'Öffnen' })) ?? [];
 }
 
-export async function pickSavePath(title: string, language: LanguageId, path?: string): Promise<string | undefined> {
-  const { label, extension } = LANGUAGES.find(({ id }) => id === language)!;
+export async function pickSavePath(title: string, language: LanguageId | undefined, path?: string): Promise<string | undefined> {
+  const { label, extension } = LANGUAGES.find(({ id }) => id === language) ?? { label: 'Binärdatei', extension: 'bin' };
   const defaultPath = path ?? `${title}.${extension}`;
   return (
     (await save({
@@ -30,11 +31,11 @@ export async function pickSavePath(title: string, language: LanguageId, path?: s
 }
 
 export async function loadFile(path: string): Promise<LoadedFile> {
-  return { path, name: await basename(path), ...decodeUtf8(await readFile(path)) };
+  return { path, name: await basename(path), bytes: await readFile(path) };
 }
 
-export async function saveFile(path: string, text: Iterable<string>, bom: boolean): Promise<string> {
-  await writeFile(path, encodeUtf8(text, bom));
+export async function saveFile(path: string, bytes: Uint8Array): Promise<string> {
+  await writeFile(path, bytes);
   return basename(path);
 }
 

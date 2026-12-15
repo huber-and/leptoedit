@@ -3,7 +3,7 @@ export type CommandId =
   | 'undo' | 'redo' | 'find' | 'replace'
   | 'format' | 'minify'
   | 'compareTabs' | 'compareClipboard' | 'formatBoth' | 'toggleLayout' | 'nextDiff' | 'previousDiff'
-  | 'nextTab' | 'previousTab' | 'toggleWrap' | 'zoomIn' | 'zoomOut' | 'zoomReset' | 'palette';
+  | 'nextTab' | 'previousTab' | 'toggleWrap' | 'hex' | 'zoomIn' | 'zoomOut' | 'zoomReset' | 'palette';
 
 export interface Command {
   readonly label: string;
@@ -36,6 +36,7 @@ export const COMMANDS: Record<CommandId, Command> = {
   nextTab: { label: 'Nächster Tab', keys: 'Ctrl+Tab' },
   previousTab: { label: 'Vorheriger Tab', keys: 'Ctrl+Shift+Tab' },
   toggleWrap: { label: 'Zeilenumbruch umschalten' },
+  hex: { label: 'Hex-Ansicht umschalten', keys: 'CmdOrCtrl+Shift+H' },
   zoomIn: { label: 'Schrift vergrößern' },
   zoomOut: { label: 'Schrift verkleinern' },
   zoomReset: { label: 'Schriftgröße zurücksetzen' },
@@ -69,6 +70,11 @@ export class Dispatcher {
 
   fromMenu(id: CommandId): void {
     this.dispatch(id, 'menu');
+  }
+
+  /** For views that handle a key themselves but must not collide with the menu. */
+  fromKey(id: CommandId): void {
+    this.dispatch(id, 'key');
   }
 
   private onKey(event: KeyboardEvent): void {

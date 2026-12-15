@@ -1,20 +1,34 @@
 import { detectLanguage, languageFromFileName, type LanguageId } from './detect';
 import type { Comparison } from './diff';
+import type { HexDocument } from './hex-document';
+import { initialHexState, type HexViewState } from './hex-view';
 import { monaco } from './monaco-setup';
 import { element } from './statusbar';
 
-export interface DocumentTab {
-  readonly kind: 'document';
-  readonly model: monaco.editor.ITextModel;
+interface FileTabBase {
   title: string;
   untitledNumber?: number;
   path?: string;
-  bom: boolean;
   /** Version that matches the file on disk. Undefined while there is no file. */
   savedVersion?: number;
+}
+
+export interface DocumentTab extends FileTabBase {
+  readonly kind: 'document';
+  readonly model: monaco.editor.ITextModel;
+  bom: boolean;
   languageIsManual: boolean;
   viewState: monaco.editor.ICodeEditorViewState | null;
 }
+
+/** The raw bytes of a file, or of a text that was switched to the hex view. */
+export interface HexTab extends FileTabBase {
+  readonly kind: 'hex';
+  readonly document: HexDocument;
+  readonly view: HexViewState;
+}
+
+export type FileTab = DocumentTab | HexTab;
 
 export interface ComparisonTab {
   readonly kind: 'comparison';
@@ -23,13 +37,22 @@ export interface ComparisonTab {
   viewState: monaco.editor.IDiffEditorViewState | null;
 }
 
-export type Tab = DocumentTab | ComparisonTab;
+export type Tab = FileTab | ComparisonTab;
+
+/** Matches no version, so the tab counts as changed until it is saved. */
+const NEVER_SAVED = -1;
+
+export function currentVersion(tab: FileTab): number {
+  return tab.kind === 'hex' ? tab.document.revision : tab.model.getAlternativeVersionId();
+}
 
 /** Text that would be lost if the tab closed now. */
 export function hasUnsavedText(tab: Tab): boolean {
   if (tab.kind === 'comparison') return tab.comparison.hasUnsavedText();
-  if (tab.savedVersion === undefined) return tab.model.getValueLength() > 0;
-  return tab.model.getAlternativeVersionId() !== tab.savedVersion;
+  if (tab.savedVersion === undefined) {
+    return (tab.kind === 'hex' ? tab.document.length : tab.model.getValueLength()) > 0;
+  }
+  return currentVersion(tab) !== tab.savedVersion;
 }
 
 export class Tabs {
@@ -42,7 +65,9 @@ export class Tabs {
     private readonly handlers: {
       onActivate: (tab: Tab, previous: Tab | undefined) => void;
       onClose: (tab: Tab) => void;
-      onContentChange: (tab: DocumentTab) => void;
+      onContentChange: (tab: FileTab) => void;
+      /** Whether closing the tab has to be confirmed. */
+      mustConfirm: (tab: Tab) => boolean;
       onUnsavedChange: (unsaved: boolean) => void;
     },
   ) {}
@@ -51,8 +76,12 @@ export class Tabs {
     return this.all.filter((tab) => tab.kind === 'document');
   }
 
+  get files(): FileTab[] {
+    return this.all.filter((tab) => tab.kind !== 'comparison');
+  }
+
   addUntitled(text = ''): DocumentTab {
-    const used = new Set(this.documents.map((tab) => tab.untitledNumber));
+    const used = new Set(this.files.map((tab) => tab.untitledNumber));
     let number = 1;
     while (used.has(number)) number++;
     return this.addDocument(text, { title: `Untitled ${number}`, untitledNumber: number });
@@ -85,6 +114,50 @@ export class Tabs {
     return tab;
   }
 
+  addHexFile(path: string, title: string, document: HexDocument): HexTab {
+    return this.addHex({ title, path, savedVersion: document.revision }, document);
+  }
+
+  private addHex(base: FileTabBase, document: HexDocument): HexTab {
+    const tab: HexTab = { ...base, kind: 'hex', document, view: initialHexState() };
+    document.onChange = () => {
+      this.render();
+      this.handlers.onContentChange(tab);
+    };
+    this.all.push(tab);
+    return tab;
+  }
+
+  /** Shows the same content in the other form. The undo history starts over. */
+  convertToHex(tab: DocumentTab, document: HexDocument): void {
+    this.swap(tab, this.addHex(this.baseOf(tab, document.revision), document));
+  }
+
+  convertToText(tab: HexTab, text: string, bom: boolean): DocumentTab {
+    const converted = this.addDocument(text, { title: tab.title, untitledNumber: tab.untitledNumber, path: tab.path, bom });
+    converted.savedVersion = this.baseOf(tab, currentVersion(converted)).savedVersion;
+    this.swap(tab, converted);
+    return converted;
+  }
+
+  private baseOf(tab: FileTab, version: number): FileTabBase {
+    const { title, untitledNumber, path, savedVersion } = tab;
+    const saved = savedVersion === undefined ? undefined : hasUnsavedText(tab) ? NEVER_SAVED : version;
+    return { title, untitledNumber, path, savedVersion: saved };
+  }
+
+  private swap(old: FileTab, replacement: FileTab): void {
+    this.all.splice(this.all.indexOf(replacement), 1);
+    this.all.splice(this.all.indexOf(old), 0, replacement);
+    this.activate(replacement);
+    this.remove(old);
+  }
+
+  comparisonsOf(tab: Tab): ComparisonTab[] {
+    if (tab.kind !== 'document') return [];
+    return this.all.filter((other) => other.kind === 'comparison' && other.comparison.uses(tab.model)) as ComparisonTab[];
+  }
+
   addComparison(comparison: Comparison): ComparisonTab {
     const tab: ComparisonTab = {
       kind: 'comparison',
@@ -113,11 +186,7 @@ export class Tabs {
 
   /** Closes without asking, together with every comparison that shows the tab's text. */
   remove(tab: Tab): void {
-    if (tab.kind === 'document') {
-      for (const other of [...this.all]) {
-        if (other.kind === 'comparison' && other.comparison.uses(tab.model)) this.remove(other);
-      }
-    }
+    for (const comparison of this.comparisonsOf(tab)) this.remove(comparison);
     const index = this.all.indexOf(tab);
     if (index < 0) return;
     this.all.splice(index, 1);
@@ -125,7 +194,7 @@ export class Tabs {
       this.activate(this.all[index] ?? this.all[index - 1] ?? this.addUntitled());
     }
     if (tab.kind === 'document') tab.model.dispose();
-    else tab.comparison.dispose();
+    else if (tab.kind === 'comparison') tab.comparison.dispose();
     this.render();
   }
 
@@ -135,7 +204,7 @@ export class Tabs {
     monaco.editor.setModelLanguage(tab.model, language);
   }
 
-  markSaved(tab: DocumentTab, version: number): void {
+  markSaved(tab: FileTab, version: number): void {
     tab.savedVersion = version;
     this.render();
   }
@@ -148,7 +217,7 @@ export class Tabs {
       item.classList.toggle('dirty', hasUnsavedText(tab));
       item.setAttribute('role', 'tab');
       item.setAttribute('aria-selected', String(isActive));
-      item.title = (tab.kind === 'document' && tab.path) || tab.title;
+      item.title = (tab.kind !== 'comparison' && tab.path) || tab.title;
       const close = element('button', 'tab-close');
       close.setAttribute('aria-label', `${tab.title} schließen`);
       close.addEventListener('click', (event) => {
@@ -166,7 +235,7 @@ export class Tabs {
     });
     this.bar.replaceChildren(...items);
 
-    const unsaved = this.all.some(hasUnsavedText);
+    const unsaved = this.all.some(this.handlers.mustConfirm);
     if (unsaved !== this.unsaved) {
       this.unsaved = unsaved;
       this.handlers.onUnsavedChange(unsaved);

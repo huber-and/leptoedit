@@ -1,6 +1,6 @@
 import { readText } from '@tauri-apps/plugin-clipboard-manager';
 import { detectLanguage, type LanguageId } from './detect';
-import { canFormat, FormatError, formatText } from './format';
+import { canFormat, FormatError, formatText, type FormatOptions } from './format';
 import { modelText, monaco, replaceText } from './monaco-setup';
 import { element } from './statusbar';
 import type { ComparisonTab, DocumentTab } from './tabs';
@@ -68,6 +68,7 @@ export class DiffView {
   readonly editor: monaco.editor.IStandaloneDiffEditor;
   private readonly titles = element('span', 'compare-titles');
   private readonly layoutButton = element('button');
+  private readonly trim = element('input');
   private sideBySide = true;
 
   constructor(
@@ -79,17 +80,14 @@ export class DiffView {
     this.editor = monaco.editor.createDiffEditor(container, {
       ...options,
       originalEditable: true,
-      ignoreTrimWhitespace: false,
-      renderSideBySide: true,
       useInlineViewWhenSpaceIsLimited: false,
     });
     this.editor.onDidUpdateDiff(() => handlers.onCount(this.editor.getLineChanges()?.length));
 
-    const trim = element('input');
-    trim.type = 'checkbox';
-    trim.addEventListener('change', () => this.editor.updateOptions({ ignoreTrimWhitespace: trim.checked }));
+    this.trim.type = 'checkbox';
+    this.trim.addEventListener('change', () => this.setIgnoreTrim(this.trim.checked));
     const trimLabel = element('label', '', 'Leerraum am Zeilenrand ignorieren');
-    trimLabel.prepend(trim);
+    trimLabel.prepend(this.trim);
 
     this.layoutButton.addEventListener('click', () => this.toggleLayout());
     toolbar.append(
@@ -100,7 +98,6 @@ export class DiffView {
       button('↑', () => this.go('previous'), 'Vorheriger Unterschied'),
       button('↓', () => this.go('next'), 'Nächster Unterschied'),
     );
-    this.updateLayoutButton();
   }
 
   show(tab: ComparisonTab): void {
@@ -117,8 +114,17 @@ export class DiffView {
     this.toolbar.hidden = true;
   }
 
+  setIgnoreTrim(ignore: boolean): void {
+    this.trim.checked = ignore;
+    this.editor.updateOptions({ ignoreTrimWhitespace: ignore });
+  }
+
   toggleLayout(): void {
-    this.sideBySide = !this.sideBySide;
+    this.setLayout(!this.sideBySide);
+  }
+
+  setLayout(sideBySide: boolean): void {
+    this.sideBySide = sideBySide;
     this.editor.updateOptions({ renderSideBySide: this.sideBySide });
     this.updateLayoutButton();
   }
@@ -133,7 +139,7 @@ export class DiffView {
 }
 
 /** Formats each side on its own. A side that fails stays untouched and is reported. */
-export async function formatBothSides(comparison: Comparison, tabSize: number): Promise<string[]> {
+export async function formatBothSides(comparison: Comparison, options: FormatOptions): Promise<string[]> {
   const problems: string[] = [];
   for (const { title, model } of comparison.sources) {
     const language = model.getLanguageId() as LanguageId;
@@ -143,7 +149,7 @@ export async function formatBothSides(comparison: Comparison, tabSize: number): 
     }
     const version = model.getVersionId();
     try {
-      const text = await formatText(language, modelText(model), tabSize);
+      const text = await formatText(language, modelText(model), options);
       if (!model.isDisposed() && model.getVersionId() === version) comparison.applyFormatted(model, text);
     } catch (error) {
       problems.push(`${title}: ${describeFormatError(error as FormatError)}`);

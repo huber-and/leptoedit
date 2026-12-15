@@ -1,9 +1,10 @@
 # Leptoedit
 
-A slim text editor for macOS and Windows (Greek *leptós*: thin, slender). It does three things:
+A slim text editor for macOS and Windows (Greek *leptós*: thin, slender). It does a few things well:
 
 - **Format** JSON, YAML and XML, and minify JSON.
 - **Compare** two tabs, or a tab with the clipboard. Both sides stay editable.
+- **Hex.** View and edit any file as bytes, and switch a text between both forms.
 - **Forget.** Text lives in memory only. There is no autosave, no session restore, no telemetry
   and no network access. Files are written only when you save.
 
@@ -23,6 +24,7 @@ The user interface is German.
 | Compare with clipboard | ⌥⌘D | Ctrl+Alt+D |
 | Next / previous difference | F7 / ⇧F7 | F7 / Shift+F7 |
 | Next / previous tab | ⌃Tab / ⌃⇧Tab | Ctrl+Tab / Ctrl+Shift+Tab |
+| Text / hex view | ⇧⌘H | Ctrl+Shift+H |
 | Settings | ⌘, | Ctrl+, |
 | Command palette | F1 | F1 |
 
@@ -30,15 +32,18 @@ Tip: format both sides before comparing. The comparison has a button for it.
 
 ## Settings
 
-Indentation, font size and line wrapping, in the settings dialog. They are stored in `settings.json`
-in the app's config folder.
+The dialog covers appearance, line wrapping (at the window edge or at a column of your choice),
+indentation, the line width for formatting, clean-ups on save, comparing and the hex view. The values
+are stored in `settings.json` in the app's config folder.
 
 ## Good to know
 
-- Only UTF-8 files open; anything else is refused instead of being damaged. A byte order mark and
+- Text has to be UTF-8. Any other file opens in the hex view, so nothing gets damaged. A byte order mark and
   LF/CRLF are kept. Files with mixed line endings are unified on save, with a notice.
 - Log files of several hundred megabytes open in seconds; 600 MB needs about 3 GB of memory.
   Comparing stops at 50 MB per side.
+- The hex view overwrites by default; the button or the Insert key switches to inserting. Switching
+  between text and hex keeps the content but starts a new undo history.
 - Invalid documents are never changed by formatting. The status bar shows line and column.
 - The XML formatter does not support a DTD inside the document (`<!DOCTYPE a [...]>`).
 - The app stores its settings and the window position. The system WebView keeps its own technical

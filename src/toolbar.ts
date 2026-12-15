@@ -22,6 +22,8 @@ const LEFT: ReadonlyArray<Item | '-'> = [
   '-',
   { id: 'compareTabs', icon: 'diff', text: 'Tabs vergleichen' },
   { id: 'compareClipboard', icon: 'clippy', text: 'Mit Zwischenablage' },
+  '-',
+  { id: 'hex', icon: 'file-binary', text: 'Hex' },
 ];
 const RIGHT: ReadonlyArray<Item> = [{ id: 'settings', icon: 'settings-gear' }];
 
@@ -47,6 +49,10 @@ export class Toolbar {
       return button;
     };
     root.append(...LEFT.map(build), element('span', 'toolbar-space'), ...RIGHT.map(build));
+  }
+
+  setPressed(id: CommandId, pressed: boolean): void {
+    this.buttons.get(id)!.setAttribute('aria-pressed', String(pressed));
   }
 
   setEnabled(states: Partial<Record<CommandId, boolean>>): void {

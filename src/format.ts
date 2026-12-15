@@ -24,18 +24,26 @@ export function canFormat(language: LanguageId): boolean {
   return FORMATTABLE.has(language);
 }
 
+export interface FormatOptions {
+  readonly tabSize: number;
+  /** Ignored for YAML, which does not allow tabs. */
+  readonly useTabs: boolean;
+  /** Column from which YAML and XML break lines. */
+  readonly width: number;
+}
+
 /** Returns the formatted text or throws a FormatError. Never returns a partial result. */
-export async function formatText(language: LanguageId, text: string, tabSize: number): Promise<string> {
+export async function formatText(language: LanguageId, text: string, options: FormatOptions): Promise<string> {
   if (text.trim() === '') return text;
   switch (language) {
     case 'json':
-      return formatJson(text, tabSize);
+      return formatJson(text, options);
     case 'yaml':
-      return formatYaml(text, tabSize);
+      return formatYaml(text, options);
     case 'xml':
-      return formatXml(text, tabSize);
+      return formatXml(text, options);
     case 'log':
-      return formatLog(text, tabSize);
+      return formatLog(text, options);
     default:
       throw new FormatError('Formatieren ist für diese Sprache nicht verfügbar');
   }
@@ -70,9 +78,9 @@ function assertJson(text: string): void {
   }
 }
 
-function formatJson(text: string, tabSize: number): string {
+function formatJson(text: string, options: FormatOptions): string {
   assertJson(text);
-  return applyEdits(text, formatJsonEdits(text, undefined, { tabSize, insertSpaces: true, eol: '\n' }));
+  return applyEdits(text, formatJsonEdits(text, undefined, { tabSize: options.tabSize, insertSpaces: !options.useTabs, eol: '\n' }));
 }
 
 /** Works on tokens, so big numbers, escapes and duplicate keys survive unchanged. */
@@ -89,12 +97,12 @@ export function minifyJson(text: string): string {
 }
 
 /** Expands every line that is a JSON object. All other lines stay as they are. */
-function formatLog(text: string, tabSize: number): string {
+function formatLog(text: string, options: FormatOptions): string {
   let found = false;
   const lines = text.split('\n').map((line) => {
     if (!/^\s*\{.*\}\s*$/.test(line)) return line;
     try {
-      const formatted = formatJson(line.trim(), tabSize);
+      const formatted = formatJson(line.trim(), options);
       found = true;
       return formatted;
     } catch {
@@ -105,20 +113,21 @@ function formatLog(text: string, tabSize: number): string {
   return lines.join('\n');
 }
 
-async function formatYaml(text: string, tabSize: number): Promise<string> {
+async function formatYaml(text: string, options: FormatOptions): Promise<string> {
   const [prettier, yaml] = await Promise.all([import('prettier/standalone'), import('prettier/plugins/yaml')]);
-  return runPrettier(() => prettier.format(text, { parser: 'yaml', plugins: [yaml], tabWidth: tabSize }));
+  return runPrettier(() => prettier.format(text, { parser: 'yaml', plugins: [yaml], tabWidth: options.tabSize, printWidth: options.width }));
 }
 
-async function formatXml(text: string, tabSize: number): Promise<string> {
+async function formatXml(text: string, options: FormatOptions): Promise<string> {
   assertBalancedXml(text);
   const [prettier, xml] = await Promise.all([import('prettier/standalone'), import('@prettier/plugin-xml')]);
   return runPrettier(() =>
     prettier.format(text, {
       parser: 'xml',
       plugins: [xml.default],
-      tabWidth: tabSize,
-      printWidth: 120,
+      tabWidth: options.tabSize,
+      useTabs: options.useTabs,
+      printWidth: options.width,
       xmlWhitespaceSensitivity: 'preserve',
     }),
   );

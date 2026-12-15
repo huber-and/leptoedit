@@ -11,7 +11,9 @@ import JsonWorker from 'monaco-editor/languages/features/json/json.worker?worker
 import { registerAsciidoc } from './asciidoc';
 import { defineThemes, registerLog } from './log';
 import type { LanguageId } from './detect';
-import { FormatError, formatText } from './format';
+import { FormatError, formatText, type FormatOptions } from './format';
+
+import type { Settings } from './settings';
 
 export { monaco };
 
@@ -19,7 +21,7 @@ self.MonacoEnvironment = {
   getWorker: (_id, label) => (label === 'json' ? new JsonWorker() : new EditorWorker()),
 };
 
-export function setupMonaco(onFormatError: (error: FormatError) => void): void {
+export function setupMonaco(formatOptions: () => FormatOptions, onFormatError: (error: FormatError) => void): void {
   registerAsciidoc();
   registerLog();
   defineThemes();
@@ -33,9 +35,9 @@ export function setupMonaco(onFormatError: (error: FormatError) => void): void {
   for (const language of ['json', 'yaml', 'xml', 'log'] satisfies LanguageId[]) {
     monaco.languages.registerDocumentFormattingEditProvider(language, {
       displayName: 'Leptoedit',
-      async provideDocumentFormattingEdits(model, options) {
+      async provideDocumentFormattingEdits(model) {
         try {
-          const text = await formatText(language, modelText(model), options.tabSize);
+          const text = await formatText(language, modelText(model), formatOptions());
           return [{ range: model.getFullModelRange(), text }];
         } catch (error) {
           onFormatError(error as FormatError);
@@ -45,10 +47,21 @@ export function setupMonaco(onFormatError: (error: FormatError) => void): void {
     });
   }
 
-  const dark = window.matchMedia('(prefers-color-scheme: dark)');
-  const applyTheme = () => monaco.editor.setTheme(dark.matches ? 'leptoedit-dark' : 'leptoedit-light');
+  systemDark.addEventListener('change', applyTheme);
+}
+
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+let theme: Settings['theme'] = 'system';
+
+export function setTheme(next: Settings['theme']): void {
+  theme = next;
   applyTheme();
-  dark.addEventListener('change', applyTheme);
+}
+
+function applyTheme(): void {
+  const dark = theme === 'system' ? systemDark.matches : theme === 'dark';
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  monaco.editor.setTheme(dark ? 'leptoedit-dark' : 'leptoedit-light');
 }
 
 /** Text with LF line endings, whatever the model uses. */
