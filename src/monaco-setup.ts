@@ -1,5 +1,3 @@
-// The translation must be registered before any other Monaco module is evaluated.
-import 'monaco-editor/nls/lang/de';
 import 'monaco-editor/features/register.all';
 import 'monaco-editor/languages/definitions/yaml/register';
 import 'monaco-editor/languages/definitions/xml/register';
