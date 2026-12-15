@@ -35,6 +35,7 @@ export function hasUnsavedText(tab: Tab): boolean {
 export class Tabs {
   readonly all: Tab[] = [];
   active!: Tab;
+  private unsaved = false;
 
   constructor(
     private readonly bar: HTMLElement,
@@ -42,6 +43,7 @@ export class Tabs {
       onActivate: (tab: Tab, previous: Tab | undefined) => void;
       onClose: (tab: Tab) => void;
       onContentChange: (tab: DocumentTab) => void;
+      onUnsavedChange: (unsaved: boolean) => void;
     },
   ) {}
 
@@ -163,5 +165,11 @@ export class Tabs {
       return item;
     });
     this.bar.replaceChildren(...items);
+
+    const unsaved = this.all.some(hasUnsavedText);
+    if (unsaved !== this.unsaved) {
+      this.unsaved = unsaved;
+      this.handlers.onUnsavedChange(unsaved);
+    }
   }
 }

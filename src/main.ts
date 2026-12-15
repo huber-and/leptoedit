@@ -1,4 +1,4 @@
-import { isTauri } from '@tauri-apps/api/core';
+import { invoke, isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { COMMANDS, Dispatcher, type CommandId } from './commands';
 import { pickTabs } from './compare-picker';
@@ -63,6 +63,7 @@ const tabs = new Tabs(byId('tabbar'), {
     statusBar.clear();
     updateStatus();
   },
+  onUnsavedChange: (unsaved) => void invoke('set_unsaved', { unsaved }),
 });
 
 function activateTab(tab: Tab, previous: Tab | undefined): void {

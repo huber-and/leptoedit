@@ -36,9 +36,13 @@ export function detectLanguage(text: string): LanguageId {
   return 'plaintext';
 }
 
-/** Bare scalars such as `123` are valid JSON but say nothing about the language. */
+/**
+ * Bare scalars such as `123` are valid JSON but say nothing about the language. Broken JSON still
+ * counts when it starts like JSON, so that formatting can point at the mistake.
+ */
 function isJsonContainer(text: string): boolean {
   if (!/^[[{]/.test(text)) return false;
+  if (/^(?:\{\s*"|\[\s*[{["])/.test(text)) return true;
   try {
     JSON.parse(text);
     return true;
