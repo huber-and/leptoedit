@@ -55,7 +55,7 @@ export const SETTING_GROUPS = {
     newFileEol: choice('Zeilenende neuer Texte', 'lf', { lf: 'LF (macOS, Linux)', crlf: 'CRLF (Windows)' }),
     formatWidth: number('Formatieren: Zeilen umbrechen ab Spalte (YAML, XML)', 120, 40, 500),
   },
-  'Sichern und Schließen': {
+  Dateien: {
     trimOnSave: boolean('Leerraum am Zeilenende beim Sichern entfernen', false),
     finalNewline: boolean('Beim Sichern mit Zeilenumbruch enden', false),
     recentFiles: boolean('Zuletzt geöffnete Dateien merken (nur die Pfade)', true),
@@ -68,7 +68,10 @@ export const SETTING_GROUPS = {
     diffIgnoreTrim: boolean('Leerraum am Zeilenrand ignorieren', false),
     diffCollapse: boolean('Gleiche Abschnitte einklappen', false),
   },
-  'Hex-Ansicht': {
+  Log: {
+    foldTraces: boolean('Stacktraces beim Öffnen einklappen', false),
+  },
+  Hex: {
     hexColumns: choice('Bytes pro Zeile', '16', { '8': '8', '16': '16', '24': '24', '32': '32' }),
   },
 } as const satisfies Record<string, Record<string, Field>>;

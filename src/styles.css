@@ -198,10 +198,15 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
 dialog button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 dialog button:disabled { opacity: 0.5; }
 
-.settings-dialog { width: 560px; }
-.settings-groups { max-height: min(62vh, 620px); overflow-y: auto; padding-right: 10px; }
-fieldset { margin: 0 0 14px; padding: 0; border: 0; }
-legend { margin-bottom: 8px; padding: 0; color: var(--muted); font-weight: 600; }
+.settings-dialog { width: 600px; }
+.settings-tabs { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+.settings-tabs button { margin-bottom: -1px; padding: 5px 11px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); }
+.settings-tabs button:hover { color: var(--text); }
+.settings-tabs button[aria-selected='true'] { border-bottom-color: var(--accent); color: var(--text); }
+/* All panels share one cell, so the dialog keeps its size when the tab changes. */
+.settings-groups { display: grid; max-height: 62vh; overflow-y: auto; }
+.settings-groups > div { grid-area: 1 / 1; min-width: 0; }
+.settings-groups > .inactive { visibility: hidden; }
 .settings-groups select, .settings-groups input[type='text'] { flex: none; width: 240px; box-sizing: border-box; }
 dialog label:has(:disabled) { opacity: 0.5; }
 

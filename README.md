@@ -51,8 +51,8 @@ exec /Applications/Leptoedit.app/Contents/MacOS/leptoedit --cli "$@"
 ## Settings
 
 The dialog covers appearance, line wrapping (at the window edge or at a column of your choice),
-indentation, the line width for formatting, clean-ups on save, comparing and the hex view. The values
-are stored in `settings.json` in the app's config folder.
+indentation, the line width for formatting, clean-ups on save, comparing, folding the stack traces of
+logs when they open, and the hex view. The values are stored in `settings.json` in the app's config folder.
 
 ## Good to know
 

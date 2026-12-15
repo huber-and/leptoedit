@@ -7,6 +7,9 @@ interface Control {
   write(value: unknown): void;
 }
 
+/** The dialog opens where it was left. */
+let lastTab = 0;
+
 /** Resolves to the new settings, or to undefined when cancelled. */
 export function editSettings(current: Settings, fonts: readonly string[]): Promise<Settings | undefined> {
   const dialog = element('dialog', 'settings-dialog');
@@ -14,10 +17,31 @@ export function editSettings(current: Settings, fonts: readonly string[]): Promi
   form.method = 'dialog';
   const controls = new Map<keyof Settings, Control>();
 
+  const tabs = element('div', 'settings-tabs');
+  tabs.setAttribute('role', 'tablist');
+  tabs.setAttribute('aria-label', 'Bereiche');
   const groups = element('div', 'settings-groups');
+  const select = (index: number) => {
+    lastTab = index;
+    [...tabs.children].forEach((tab, at) => {
+      tab.setAttribute('aria-selected', String(at === index));
+      (tab as HTMLButtonElement).tabIndex = at === index ? 0 : -1;
+      groups.children[at]!.classList.toggle('inactive', at !== index);
+    });
+  };
   for (const [name, fields] of Object.entries(SETTING_GROUPS)) {
-    const group = element('fieldset');
-    group.append(element('legend', '', name));
+    const index = groups.childElementCount;
+    const tab = element('button', '', name);
+    tab.type = 'button';
+    tab.id = `settings-tab-${index}`;
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-controls', `settings-panel-${index}`);
+    tab.addEventListener('click', () => select(index));
+    tabs.append(tab);
+    const group = element('div');
+    group.id = `settings-panel-${index}`;
+    group.setAttribute('role', 'tabpanel');
+    group.setAttribute('aria-labelledby', tab.id);
     for (const [key, field] of Object.entries(fields) as [keyof Settings, Field][]) {
       const control = createControl(field, fonts);
       control.write(current[key]);
@@ -26,6 +50,24 @@ export function editSettings(current: Settings, fonts: readonly string[]): Promi
     }
     groups.append(group);
   }
+
+  select(lastTab);
+  tabs.addEventListener('keydown', (event) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    select((lastTab + step + tabs.childElementCount) % tabs.childElementCount);
+    (tabs.children[lastTab] as HTMLButtonElement).focus();
+  });
+  // The browser can only point at an invalid value when its tab is open.
+  form.addEventListener(
+    'invalid',
+    (event) => {
+      if (event.target !== groups.querySelector('input:invalid')) return;
+      select([...groups.children].findIndex((group) => group.contains(event.target as Node)));
+    },
+    true,
+  );
 
   const wrap = controls.get('wordWrap')!;
   const updateWrapColumn = () => {
@@ -50,7 +92,7 @@ export function editSettings(current: Settings, fonts: readonly string[]): Promi
   const actions = element('div', 'actions');
   actions.append(reset, element('span', 'toolbar-space'), cancel, submit);
 
-  form.append(element('h2', '', 'Einstellungen'), groups, actions);
+  form.append(element('h2', '', 'Einstellungen'), tabs, groups, actions);
   dialog.append(form);
   document.body.append(dialog);
 

@@ -226,11 +226,11 @@ async function openPath(path: string): Promise<void> {
   } catch (error) {
     notText = errorText(error);
   }
-  tabs.activate(
-    decoded
-      ? tabs.addFile(path, file.name, decoded.text, decoded.encoding, file.stamp)
-      : tabs.addHexFile(path, file.name, new HexDocument(file.bytes), file.stamp),
-  );
+  const opened = decoded
+    ? tabs.addFile(path, file.name, decoded.text, decoded.encoding, file.stamp)
+    : tabs.addHexFile(path, file.name, new HexDocument(file.bytes), file.stamp);
+  if (opened.kind === 'document' && opened.model.getLanguageId() === 'log') opened.tracesFolded = settings.foldTraces;
+  tabs.activate(opened);
   rememberFile(path);
   const isBlank = replaced.kind !== 'comparison' && replaced.path === undefined && !hasUnsavedText(replaced);
   if (isBlank) tabs.remove(replaced);
@@ -340,6 +340,7 @@ async function reloadTab(tab: FileTab, encoding = tab.chosenEncoding): Promise<v
     tab.encoding = decoded.encoding;
     if (tab.filter) applyFilter(tab, tab.filter.input);
     if (viewState) editor.restoreViewState(viewState);
+    if (viewState && tab.tracesFolded) void foldTraces(true);
   }
   tab.stamp = file.stamp;
   tabs.markSaved(tab, currentVersion(tab));
