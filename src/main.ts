@@ -75,6 +75,8 @@ setupMonaco(formatOptions, (error: FormatError) => statusBar.error(describeForma
 const editorOptions = {
   automaticLayout: true,
   scrollBeyondLastLine: false,
+  // A long log has more stack traces than the default of 5000 allows.
+  foldingMaximumRegions: 65000,
   quickSuggestions: false,
   wordBasedSuggestions: 'off',
   unicodeHighlight: { nonBasicASCII: false },
@@ -145,6 +147,7 @@ function activateTab(tab: Tab, previous: Tab | undefined): void {
     showDocument(tab);
     if (tab.filter) filterBar.show(tab);
     if (tab.viewState) editor.restoreViewState(tab.viewState);
+    else if (tab.tracesFolded) void foldTraces(true);
     editor.focus();
   } else {
     editor.setModel(null);
@@ -175,12 +178,14 @@ function updateStatus(): void {
     minify: language === 'json',
     sortKeys: language === 'json' || language === 'yaml',
     filter: language !== undefined,
+    foldTraces: language === 'log',
     follow: tab.kind === 'document' && tab.path !== undefined,
     compareTabs: tabs.files.length > 1,
     compareClipboard: language !== undefined,
   });
   toolbar.setPressed('hex', tab.kind === 'hex');
   toolbar.setPressed('filter', tab.kind === 'document' && tab.filter !== undefined);
+  toolbar.setPressed('foldTraces', language === 'log' && tab.kind === 'document' && tab.tracesFolded === true);
   toolbar.setPressed('follow', tab.kind === 'document' && tab.follower !== undefined);
   if (tab.kind === 'hex') statusBar.showHex(hexView.describe());
   if (tab.kind !== 'document') return;
@@ -393,6 +398,7 @@ function applyFilter(tab: DocumentTab, input: FilterInput): void {
   tab.filter = { input, view };
   if (tab === tabs.active) {
     showDocument(tab);
+    if (tab.tracesFolded) void foldTraces(true);
     filterBar.showCount(tab);
     updateStatus();
   } else {
@@ -419,13 +425,30 @@ function closeFilter(tab: DocumentTab): void {
   tab.filter = undefined;
   filterBar.hide();
   showDocument(tab);
-  if (line !== undefined) {
+  const reveal = () => {
+    if (line === undefined || tab !== tabs.active) return;
     editor.setPosition({ lineNumber: line, column: 1 });
     editor.revealLineInCenter(line);
-  }
+  };
+  if (tab.tracesFolded) void foldTraces(true).then(reveal);
+  else reveal();
   view?.model.dispose();
   updateStatus();
   editor.focus();
+}
+
+function foldTraces(fold: boolean): Promise<void> {
+  return editor.getAction(fold ? 'editor.foldAllMarkerRegions' : 'editor.unfoldAllMarkerRegions')?.run() ?? Promise.resolve();
+}
+
+function toggleTraces(): void {
+  const tab = tabs.active;
+  if (tab.kind !== 'document' || tab.model.getLanguageId() !== 'log') {
+    return statusBar.info('Stacktraces lassen sich nur in Logs einklappen.');
+  }
+  tab.tracesFolded = !tab.tracesFolded;
+  void foldTraces(tab.tracesFolded);
+  updateStatus();
 }
 
 function toggleFollow(): void {
@@ -841,6 +864,7 @@ const ACTIONS: Record<CommandId, () => unknown> = {
   urlDecode: () => replaceSelection(decodeUrl),
   jwtDecode: showJwt,
   filter: toggleFilter,
+  foldTraces: toggleTraces,
   follow: toggleFollow,
   reload: reloadActive,
   compareTabs,

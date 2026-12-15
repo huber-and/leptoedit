@@ -7,12 +7,13 @@ A slim text editor for macOS and Windows (Greek *leptós*: thin, slender). It do
   URLs, read a JWT.
 - **Compare** two tabs, or a tab with the clipboard. Both sides stay editable. Binary files are compared
   byte by byte.
-- **Logs.** Filter by level or text, with stack traces kept whole, and follow a growing file.
+- **Logs.** Filter by level or text, with stack traces kept whole, fold all stack
+  traces at once, and follow a growing file. German Java level names are understood too.
 - **Hex.** View and edit any file as bytes, and switch a text between both forms.
 - **Forget.** Text lives in memory only. There is no autosave, no session restore, no telemetry
   and no network access. Files are written only when you save.
 
-AsciiDoc, Markdown and log files get syntax colours. Formatting a log expands its JSON lines. Drop files onto the window to open them.
+AsciiDoc, Markdown, log, shell, SQL, INI, TOML and properties files get syntax colours. Formatting a log expands its JSON lines. Drop files onto the window to open them.
 
 Built with [Tauri 2](https://tauri.app) and the [Monaco Editor](https://github.com/microsoft/monaco-editor).
 The user interface is German.

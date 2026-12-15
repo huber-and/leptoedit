@@ -39,5 +39,7 @@ it('filters plain text line by line', () => {
 it('reads levels from words and fields', () => {
   expect(severityOf('{"msg":"ERROR in text","level":"info"}')).toBe(2);
   expect(severityOf('ts=1 level=warn msg=x')).toBe(3);
+  expect(severityOf('02-Dec-2026 15:16:45.966 WARNUNG [main] a.B.c ERROR in text')).toBe(3);
+  expect(severityOf('02-Dec-2026 15:16:45.966 SCHWERWIEGEND [main] a.B.c x')).toBe(4);
   expect(severityOf('10:00:00 information only')).toBeUndefined();
 });

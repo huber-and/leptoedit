@@ -1,7 +1,8 @@
 import * as monaco from 'monaco-editor/editor';
+import { logFoldRanges } from './log-folding';
 
 const TIMESTAMP =
-  /(?:\d{4}[-/.]\d\d[-/.]\d\d[T ]\d\d:\d\d(?::\d\d(?:[.,]\d+)?)?(?:Z| ?[+-]\d\d:?\d\d)?|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) +\d{1,2} \d\d:\d\d:\d\d|\d\d\/[A-Z][a-z]{2}\/\d{4}:\d\d:\d\d:\d\d(?: [+-]\d{4})?|\b\d\d:\d\d:\d\d(?:[.,]\d+)?)/;
+  /(?:\d{4}[-/.]\d\d[-/.]\d\d[T ]\d\d:\d\d(?::\d\d(?:[.,]\d+)?)?(?:Z| ?[+-]\d\d:?\d\d)?|(?:\d\d-[^\s\d-]{3,5}-|\d\d\.\d\d\.)\d{4} \d\d:\d\d(?::\d\d(?:[.,]\d+)?)?|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) +\d{1,2} \d\d:\d\d:\d\d|\d\d\/[A-Z][a-z]{2}\/\d{4}:\d\d:\d\d:\d\d(?: [+-]\d{4})?|\b\d\d:\d\d:\d\d(?:[.,]\d+)?)/;
 
 /** Syntax colours for log files. The `log.*` tokens get their colours in the Leptoedit themes. */
 export const logTokens: monaco.languages.IMonarchLanguage = {
@@ -12,11 +13,14 @@ export const logTokens: monaco.languages.IMonarchLanguage = {
       [/^\s*(?:Caused by|Suppressed):.*$/, 'log.error'],
       [/^\s*\.{3} \d+ (?:more|common frames omitted).*$/, 'log.trace'],
       [TIMESTAMP, 'log.time'],
-      [/\b(?:FATAL|CRITICAL|SEVERE|ERROR|ERR|fatal|critical|error)\b/, 'log.error'],
-      [/\b(?:WARNING|WARN|warning|warn)\b/, 'log.warn'],
-      [/\b(?:INFO|NOTICE|info|notice)\b/, 'log.info'],
-      [/\b(?:DEBUG|TRACE|VERBOSE|FINE|debug|trace|verbose)\b/, 'log.trace'],
+      [/\b(?:FATAL|CRITICAL|SEVERE|SCHWERWIEGEND|ERROR|ERR|fatal|critical|error)\b/, 'log.error'],
+      [/\b(?:WARNING|WARNUNG|WARN|warning|warn)\b/, 'log.warn'],
+      [/\b(?:INFORMATION|INFO|NOTICE|info|notice)\b/, 'log.info'],
+      [/\b(?:DEBUG|TRACE|VERBOSE|CONFIG|KONFIGURATION|FINEST|FINER|FINE|(?:AM )?FEINSTEN|FEINER|FEIN|debug|trace|verbose)\b/, 'log.trace'],
       [/\b(?:[a-z_$][\w$]*\.)+[A-Z][\w$]*(?:Exception|Error)\b/, 'log.error'],
+      // The thread in front of a logger name. Its own name may contain brackets.
+      [/\[(?:[^[\]]|\[[^\]]*\])*\](?= +(?:[a-z_$][\w$]*\.)+[\w$]+)/, 'log.trace'],
+      [/\b(?:[a-z_$][\w$]*\.)+[A-Z][\w$]*(?:\.(?:<\w+>|[\w$]+))?/, 'log.logger'],
       [/\bhttps?:\/\/[^\s"'<>\])]+/, 'string.link'],
       [/"(?:[^"\\]|\\.)*"(?=\s*:)/, 'type'],
       [/"(?:[^"\\]|\\.)*"/, 'string'],
@@ -31,6 +35,15 @@ export const logTokens: monaco.languages.IMonarchLanguage = {
 export function registerLog(): void {
   monaco.languages.register({ id: 'log', aliases: ['Log'], extensions: ['.log'] });
   monaco.languages.setMonarchTokensProvider('log', logTokens);
+  monaco.languages.registerFoldingRangeProvider('log', {
+    provideFoldingRanges: (model) =>
+      logFoldRanges(model.getLineCount(), (line) => model.getLineContent(line)).map(({ start, end, trace }) => ({
+        start,
+        end,
+        // The kind lets one command fold the stack traces and nothing else.
+        kind: trace ? monaco.languages.FoldingRangeKind.Region : undefined,
+      })),
+  });
 }
 
 export function defineThemes(): void {
@@ -45,6 +58,6 @@ export function defineThemes(): void {
         fontStyle: token === 'error' || token === 'warn' ? 'bold' : '',
       })),
     });
-  define('leptoedit-light', 'vs', { error: 'C0271D', warn: '9A5B00', info: '1F6F82', trace: '7A7A7A', time: '5E6B78' });
-  define('leptoedit-dark', 'vs-dark', { error: 'FF8A80', warn: 'F2B84B', info: '5DB5C9', trace: '8A8A8A', time: '9AA7B4' });
+  define('leptoedit-light', 'vs', { error: 'C0271D', warn: '9A5B00', info: '1F6F82', trace: '7A7A7A', time: '5E6B78', logger: '6A4C9C' });
+  define('leptoedit-dark', 'vs-dark', { error: 'FF8A80', warn: 'F2B84B', info: '5DB5C9', trace: '8A8A8A', time: '9AA7B4', logger: 'B9A7E6' });
 }

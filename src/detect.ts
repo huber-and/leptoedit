@@ -1,4 +1,16 @@
-export type LanguageId = 'plaintext' | 'json' | 'yaml' | 'xml' | 'markdown' | 'asciidoc' | 'log';
+export type LanguageId =
+  | 'plaintext'
+  | 'json'
+  | 'yaml'
+  | 'xml'
+  | 'markdown'
+  | 'asciidoc'
+  | 'log'
+  | 'shell'
+  | 'sql'
+  | 'ini'
+  | 'toml'
+  | 'properties';
 
 export const LANGUAGES: ReadonlyArray<{ id: LanguageId; label: string; extension: string }> = [
   { id: 'plaintext', label: 'Plain Text', extension: 'txt' },
@@ -8,6 +20,11 @@ export const LANGUAGES: ReadonlyArray<{ id: LanguageId; label: string; extension
   { id: 'markdown', label: 'Markdown', extension: 'md' },
   { id: 'asciidoc', label: 'AsciiDoc', extension: 'adoc' },
   { id: 'log', label: 'Log', extension: 'log' },
+  { id: 'shell', label: 'Shell', extension: 'sh' },
+  { id: 'sql', label: 'SQL', extension: 'sql' },
+  { id: 'ini', label: 'INI', extension: 'ini' },
+  { id: 'toml', label: 'TOML', extension: 'toml' },
+  { id: 'properties', label: 'Properties', extension: 'properties' },
 ];
 
 const BY_EXTENSION: Record<string, LanguageId> = {
@@ -27,6 +44,13 @@ const BY_EXTENSION: Record<string, LanguageId> = {
   asciidoc: 'asciidoc',
   asc: 'asciidoc',
   log: 'log',
+  sh: 'shell',
+  bash: 'shell',
+  zsh: 'shell',
+  sql: 'sql',
+  ini: 'ini',
+  toml: 'toml',
+  properties: 'properties',
 };
 
 export function languageFromFileName(name: string): LanguageId | undefined {
@@ -39,6 +63,7 @@ const SAMPLE_LENGTH = 100_000;
 export function detectLanguage(text: string): LanguageId {
   // JSON Lines start like broken JSON, so logs go first. The start of a huge text has to do.
   const sample = text.length > SAMPLE_LENGTH ? text.slice(0, text.lastIndexOf('\n', SAMPLE_LENGTH) + 1 || SAMPLE_LENGTH) : text;
+  if (/^#!.*\b(?:ba|z|k|da)?sh\b/.test(sample)) return 'shell';
   if (looksLikeLog(sample)) return 'log';
   const trimmed = sample.trim();
   if (isJsonContainer(trimmed)) return 'json';
@@ -64,7 +89,7 @@ function isJsonContainer(text: string): boolean {
 }
 
 const LOG_LINE =
-  /^(?:\[?(?:\d{4}[-/.]\d\d[-/.]\d\d[T ]\d\d:\d\d|[A-Z][a-z]{2} +\d{1,2} \d\d:\d\d:\d\d|\d\d:\d\d:\d\d)|\[?(?:TRACE|DEBUG|INFO|WARN|WARNING|ERROR|FATAL)\b|\S+ \S+ \S+ \[\d\d\/[A-Z][a-z]{2}\/\d{4}:)/;
+  /^(?:\[?(?:\d{4}[-/.]\d\d[-/.]\d\d[T ]\d\d:\d\d|\d\d-[^\s\d-]{3,5}-\d{4} \d\d:\d\d|\d\d\.\d\d\.\d{4} \d\d:\d\d|[A-Z][a-z]{2} +\d{1,2} \d\d:\d\d:\d\d|\d\d:\d\d:\d\d)|\[?(?:TRACE|DEBUG|INFO|WARN|WARNING|ERROR|FATAL|INFORMATION|WARNUNG|SCHWERWIEGEND)\b|\S+ \S+ \S+ \[\d\d\/[A-Z][a-z]{2}\/\d{4}:)/;
 
 export function startsLogEntry(line: string): boolean {
   return LOG_LINE.test(line) || /^\{.*\}\s*$/.test(line);

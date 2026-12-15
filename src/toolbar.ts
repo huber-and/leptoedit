@@ -20,6 +20,7 @@ const LEFT: ReadonlyArray<Item | '-'> = [
   { id: 'sortKeys', icon: 'sort-precedence' },
   '-',
   { id: 'filter', icon: 'filter' },
+  { id: 'foldTraces', icon: 'collapse-all' },
   { id: 'follow', icon: 'pulse' },
   '-',
   { id: 'compareTabs', icon: 'diff' },

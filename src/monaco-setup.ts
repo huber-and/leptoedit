@@ -2,11 +2,15 @@ import 'monaco-editor/features/register.all';
 import 'monaco-editor/languages/definitions/yaml/register';
 import 'monaco-editor/languages/definitions/xml/register';
 import 'monaco-editor/languages/definitions/markdown/register';
+import 'monaco-editor/languages/definitions/ini/register';
+import 'monaco-editor/languages/definitions/shell/register';
+import 'monaco-editor/languages/definitions/sql/register';
 import { jsonDefaults } from 'monaco-editor/languages/features/json/register';
 import * as monaco from 'monaco-editor/editor';
 import EditorWorker from 'monaco-editor/editor/editor.worker?worker';
 import JsonWorker from 'monaco-editor/languages/features/json/json.worker?worker';
 import { registerAsciidoc } from './asciidoc';
+import { registerConfigLanguages } from './config-languages';
 import { defineThemes, registerLog } from './log';
 import type { LanguageId } from './detect';
 import { FormatError, formatText, type FormatOptions } from './format';
@@ -22,6 +26,7 @@ self.MonacoEnvironment = {
 export function setupMonaco(formatOptions: () => FormatOptions, onFormatError: (error: FormatError) => void): void {
   registerAsciidoc();
   registerLog();
+  registerConfigLanguages();
   defineThemes();
   // Monaco's own JSON formatter also rewrites invalid documents, so ours replaces it.
   jsonDefaults.setModeConfiguration({

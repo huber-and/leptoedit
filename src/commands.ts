@@ -3,7 +3,7 @@ export type CommandId =
   | 'undo' | 'redo' | 'find' | 'replace'
   | 'format' | 'minify' | 'sortKeys' | 'convert'
   | 'base64Encode' | 'base64Decode' | 'urlEncode' | 'urlDecode' | 'jwtDecode'
-  | 'filter' | 'follow' | 'reload'
+  | 'filter' | 'foldTraces' | 'follow' | 'reload'
   | 'compareTabs' | 'compareClipboard' | 'formatBoth' | 'toggleLayout' | 'nextDiff' | 'previousDiff'
   | 'nextTab' | 'previousTab' | 'toggleWrap' | 'hex' | 'zoomIn' | 'zoomOut' | 'zoomReset' | 'palette';
 
@@ -37,6 +37,7 @@ export const COMMANDS: Record<CommandId, Command> = {
   urlDecode: { label: 'URL dekodieren' },
   jwtDecode: { label: 'JWT anzeigen' },
   filter: { label: 'Zeilen filtern …', keys: 'CmdOrCtrl+Shift+L' },
+  foldTraces: { label: 'Stacktraces ein-/ausklappen' },
   follow: { label: 'Datei live mitlesen' },
   reload: { label: 'Neu von der Platte laden' },
   compareTabs: { label: 'Tabs vergleichen …', keys: 'CmdOrCtrl+Shift+D' },

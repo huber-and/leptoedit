@@ -29,6 +29,7 @@ export interface DocumentTab extends FileTabBase {
   savedEncoding: Encoding;
   languageIsManual: boolean;
   follower?: Follower;
+  tracesFolded?: boolean;
   filter?: { input: FilterInput; view?: FilteredView };
   viewState: monaco.editor.ICodeEditorViewState | null;
 }

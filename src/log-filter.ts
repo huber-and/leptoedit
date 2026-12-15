@@ -11,12 +11,14 @@ export interface LogFilter {
 
 const SEVERITY: Record<string, number> = {
   TRACE: 0, VERBOSE: 0, FINEST: 0, FINER: 0,
-  DEBUG: 1, FINE: 1,
+  DEBUG: 1, FINE: 1, CONFIG: 1,
   INFO: 2, NOTICE: 2,
   WARN: 3, WARNING: 3,
   ERROR: 4, ERR: 4, SEVERE: 4, CRITICAL: 4, FATAL: 4,
+  // Java translates its level names.
+  FEINSTEN: 0, FEINER: 0, FEIN: 1, KONFIGURATION: 1, INFORMATION: 2, WARNUNG: 3, SCHWERWIEGEND: 4,
 };
-const LEVEL_WORD = /\b(TRACE|VERBOSE|FINEST|FINER|DEBUG|FINE|INFO|NOTICE|WARN|WARNING|ERROR|ERR|SEVERE|CRITICAL|FATAL)\b/;
+const LEVEL_WORD = new RegExp(`\\b(${Object.keys(SEVERITY).join('|')})\\b`);
 const LEVEL_FIELD = /["']?\b(?:level|severity|lvl)["']?\s*[:=]\s*["']?(\w+)/i;
 
 /** A field such as `"level":"warn"` wins over a word somewhere in the message. */

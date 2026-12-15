@@ -24,11 +24,15 @@ describe('detectLanguage', () => {
     ['2026-01-01T12:00:00Z ERROR x\njava.lang.Error: y\n\tat a.B(C.java:1)\n', 'log'],
     ['{"level":"info","msg":"a"}\n{"level":"warn","msg":"b"}\n', 'log'],
     ['10.0.0.1 - - [10/Oct/2026:13:55:36 +0000] "GET / HTTP/1.1" 200 12', 'log'],
+    ['02-Dec-2026 15:16:45.830 INFORMATION [main] a.B.c started\n\tx.Y: z\n', 'log'],
     ['= Title\n:toc:\n\nText', 'asciidoc'],
     ['Intro\n\n== Section\n', 'asciidoc'],
     ['[source,yaml]\n----\na: 1\n----', 'asciidoc'],
     ['a: 1\nb: |\n  == no section\n', 'yaml'],
     ['x == y', 'plaintext'],
+    ['#!/usr/bin/env bash\nset -e\n', 'shell'],
+    ['#!/bin/sh\n', 'shell'],
+    ['#!/usr/bin/env python3\nprint(1)\n', 'plaintext'],
     ['', 'plaintext'],
   ])('%j -> %s', (text, expected) => expect(detectLanguage(text)).toBe(expected));
 });
@@ -36,5 +40,10 @@ describe('detectLanguage', () => {
 it('maps file extensions', () => {
   expect(languageFromFileName('Values.YML')).toBe('yaml');
   expect(languageFromFileName('a.b.json')).toBe('json');
+  expect(languageFromFileName('deploy.sh')).toBe('shell');
+  expect(languageFromFileName('V1__init.sql')).toBe('sql');
+  expect(languageFromFileName('php.ini')).toBe('ini');
+  expect(languageFromFileName('Cargo.toml')).toBe('toml');
+  expect(languageFromFileName('application.properties')).toBe('properties');
   expect(languageFromFileName('Makefile')).toBeUndefined();
 });
