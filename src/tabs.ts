@@ -31,6 +31,8 @@ export interface DocumentTab extends FileTabBase {
   languageIsManual: boolean;
   follower?: Follower;
   tracesFolded?: boolean;
+  /** A log that was left at its end shows the newest lines when it comes back. */
+  leftAtEnd?: boolean;
   filter?: { input: FilterInput; view?: FilteredView };
   viewState: monaco.editor.ICodeEditorViewState | null;
 }

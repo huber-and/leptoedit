@@ -32,8 +32,8 @@ export class FilteredView {
   }
 
   /** Takes over lines that were appended to the source. */
-  update(): void {
-    this.consume(true);
+  update(growing: boolean): void {
+    this.consume(growing);
     const added = this.run.lines.slice(this.shown);
     if (added.length === 0) return;
     const last = this.model.getLineCount();

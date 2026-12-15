@@ -13,6 +13,7 @@ import { HexDocument } from './hex-document';
 import { HexView } from './hex-view';
 import { loadFile, pickFiles, pickSavePath, readSettingsText, readStamp, sameStamp, saveFile, writeSettings } from './files';
 import { Follower } from './follow';
+import { logFoldRanges } from './log-folding';
 import { canFormat, FormatError, minifyJson, type FormatOptions } from './format';
 import { FilterBar, FilteredView, toLogFilter, type FilterInput } from './log-view';
 import { RecentFiles } from './recent';
@@ -129,7 +130,10 @@ function newTab(): void {
 }
 
 function activateTab(tab: Tab, previous: Tab | undefined): void {
-  if (previous?.kind === 'document') previous.viewState = editor.saveViewState();
+  if (previous?.kind === 'document') {
+    previous.viewState = editor.saveViewState();
+    previous.leftAtEnd = isLog(previous) && isAtEnd();
+  }
   else if (previous?.kind === 'comparison') previous.viewState = diffView.editor.saveViewState();
   statusBar.clear();
 
@@ -145,8 +149,18 @@ function activateTab(tab: Tab, previous: Tab | undefined): void {
   } else if (tab.kind === 'document') {
     showDocument(tab);
     if (tab.filter) filterBar.show(tab);
-    if (tab.viewState) editor.restoreViewState(tab.viewState);
-    else if (tab.tracesFolded) void foldTraces(true);
+    if (tab.viewState) {
+      editor.restoreViewState(tab.viewState);
+      if (tab.leftAtEnd) {
+        scrollToEnd();
+        // Traces that came in meanwhile are still open.
+        if (tab.tracesFolded) void foldTraces(true).then(() => tab === tabs.active && scrollToEnd());
+      }
+    } else {
+      const startsAtEnd = isLog(tab) && tab.path !== undefined;
+      if (startsAtEnd) goToEnd();
+      if (tab.tracesFolded) void foldTraces(true).then(() => startsAtEnd && tab === tabs.active && scrollToEnd());
+    }
     editor.focus();
   } else {
     editor.setModel(null);
@@ -334,15 +348,57 @@ async function reloadTab(tab: FileTab, encoding = tab.chosenEncoding): Promise<v
     hexView.render();
   } else {
     const decoded = decodeText(file.bytes, encoding);
-    const viewState = tab === tabs.active ? editor.saveViewState() : null;
-    tab.model.setValue(decoded.text);
+    const added = tab.encoding === decoded.encoding ? appendedText(tab.model, decoded.text) : undefined;
     tab.encoding = decoded.encoding;
-    if (tab.filter) applyFilter(tab, tab.filter.input);
-    if (viewState) editor.restoreViewState(viewState);
-    if (viewState && tab.tracesFolded) void foldTraces(true);
+    if (added === undefined) replaceContent(tab, decoded.text);
+    else appendLines(tab, added, false);
   }
   tab.stamp = file.stamp;
   tabs.markSaved(tab, currentVersion(tab));
+}
+
+/** What was added at the end, or undefined when anything else changed. */
+function appendedText(model: monaco.editor.ITextModel, text: string): string | undefined {
+  const old = modelText(model);
+  const next = text.replace(/\r\n?/g, '\n');
+  return next.startsWith(old) ? next.slice(old.length) : undefined;
+}
+
+/** Keeps the lines in view where they are, also when stack traces are folded again. */
+function replaceContent(tab: DocumentTab, text: string): void {
+  const isActive = tab === tabs.active;
+  const atEnd = isActive && isLog(tab) && isAtEnd();
+  const viewState = isActive ? editor.saveViewState() : null;
+  const restoreTop = isActive && !tab.filter ? keepTopLine() : undefined;
+  tab.model.setValue(text);
+  if (tab.filter) applyFilter(tab, tab.filter.input);
+  if (!isActive) return;
+  editor.restoreViewState(viewState);
+  const restore = () => {
+    if (tab !== tabs.active) return;
+    if (atEnd) scrollToEnd();
+    else restoreTop?.();
+  };
+  restore();
+  if (tab.tracesFolded) void foldTraces(true).then(restore);
+}
+
+/** Adds text at the end. The view only moves when it already showed the end of a log. */
+function appendLines(tab: DocumentTab, text: string, growing: boolean): void {
+  if (text === '') return;
+  const isActive = tab === tabs.active;
+  const atEnd = isActive && isLog(tab) && isAtEnd();
+  const last = tab.model.getLineCount();
+  const column = tab.model.getLineMaxColumn(last);
+  const shownBefore = editor.getModel()?.getLineCount() ?? 1;
+  tab.model.applyEdits([{ range: new monaco.Range(last, column, last, column), text }]);
+  // A last line that was still incomplete may already be part of the filtered view.
+  if (growing || column === 1) tab.filter?.view?.update(growing);
+  else if (tab.filter?.view) applyFilter(tab, tab.filter.input);
+  if (!isActive) return;
+  if (tab.filter) filterBar.showCount(tab);
+  if (atEnd) scrollToEnd();
+  if (tab.tracesFolded) void foldNewTraces(shownBefore).then(() => atEnd && tab === tabs.active && scrollToEnd());
 }
 
 let checkingFiles = false;
@@ -437,8 +493,59 @@ function closeFilter(tab: DocumentTab): void {
   editor.focus();
 }
 
-function foldTraces(fold: boolean): Promise<void> {
-  return editor.getAction(fold ? 'editor.foldAllMarkerRegions' : 'editor.unfoldAllMarkerRegions')?.run() ?? Promise.resolve();
+function isLog(tab: DocumentTab): boolean {
+  return tab.model.getLanguageId() === 'log';
+}
+
+function isAtEnd(): boolean {
+  return editor.getScrollTop() + editor.getLayoutInfo().height >= editor.getScrollHeight() - 30;
+}
+
+function scrollToEnd(): void {
+  editor.setScrollTop(editor.getScrollHeight());
+}
+
+function goToEnd(): void {
+  editor.setPosition({ lineNumber: editor.getModel()!.getLineCount(), column: 1 });
+  scrollToEnd();
+}
+
+/** Folds what came in after the given line and leaves traces alone that the user has opened. */
+async function foldNewTraces(lastLine: number): Promise<void> {
+  const model = editor.getModel()!;
+  // The line before may be the exception the new stack frames belong to.
+  const first = Math.max(1, lastLine - 1);
+  const selectionLines = logFoldRanges(model.getLineCount() - first + 1, (line) => model.getLineContent(line + first - 1))
+    .filter(({ trace }) => trace)
+    .map(({ start }) => start + first - 2);
+  if (selectionLines.length) await runFold('editor.fold', { selectionLines });
+}
+
+async function foldTraces(fold: boolean): Promise<void> {
+  const restore = keepTopLine();
+  await runFold(fold ? 'editor.foldAllMarkerRegions' : 'editor.unfoldAllMarkerRegions');
+  restore();
+}
+
+/** Returns a function that scrolls back to the line that is at the top now. */
+function keepTopLine(): () => void {
+  const model = editor.getModel();
+  const line = editor.getVisibleRanges()[0]?.startLineNumber ?? 1;
+  const offset = editor.getScrollTop() - editor.getTopForLineNumber(line);
+  return () => {
+    if (editor.getModel() === model) editor.setScrollTop(editor.getTopForLineNumber(line) + offset);
+  };
+}
+
+/** Monaco's fold commands scroll to the cursor afterwards. Here the lines in view stay where they are. */
+async function runFold(action: string, args?: unknown): Promise<void> {
+  editor.revealPositionInCenterIfOutsideViewport = () => undefined;
+  try {
+    await editor.getAction(action)?.run(args);
+  } finally {
+    // Uncovers the method of the class again.
+    delete (editor as Partial<typeof editor>).revealPositionInCenterIfOutsideViewport;
+  }
 }
 
 function toggleTraces(): void {
@@ -459,24 +566,16 @@ function toggleFollow(): void {
   if (hasUnsavedText(tab)) return statusBar.info(t('Bitte zuerst sichern oder neu laden.', 'Please save or reload first.'));
   startFollowing(tab);
   followChanged(tab);
-  editor.revealLine(editor.getModel()!.getLineCount());
+  scrollToEnd();
   statusBar.info(t('Neue Zeilen erscheinen automatisch.', 'New lines appear automatically.'));
 }
 
 function startFollowing(tab: DocumentTab): void {
   tab.follower = new Follower(tab.path!, tab.stamp!.size, tab.encoding, {
     onText: (text, size) => {
-      const isActive = tab === tabs.active;
-      const atEnd = isActive && editor.getScrollTop() + editor.getLayoutInfo().height >= editor.getScrollHeight() - 30;
-      const last = tab.model.getLineCount();
-      const column = tab.model.getLineMaxColumn(last);
-      tab.model.applyEdits([{ range: new monaco.Range(last, column, last, column), text }]);
+      appendLines(tab, text, true);
       tab.stamp = { size, modified: tab.stamp!.modified };
       tabs.markSaved(tab, currentVersion(tab));
-      tab.filter?.view?.update();
-      if (!isActive) return;
-      if (tab.filter) filterBar.showCount(tab);
-      if (atEnd) editor.revealLine(editor.getModel()!.getLineCount());
     },
     onReset: () => {
       tab.follower?.stop();
