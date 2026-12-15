@@ -1,9 +1,10 @@
 import { readText } from '@tauri-apps/plugin-clipboard-manager';
 import { detectLanguage, type LanguageId } from './detect';
+import { hexDump } from './hex-document';
 import { canFormat, FormatError, formatText, type FormatOptions } from './format';
 import { modelText, monaco, replaceText } from './monaco-setup';
 import { element } from './statusbar';
-import type { ComparisonTab, DocumentTab } from './tabs';
+import type { ComparisonTab, FileTab } from './tabs';
 
 /**
  * One side of a comparison. A tab lends its model. Any other origin (the clipboard today,
@@ -13,9 +14,18 @@ export interface CompareSource {
   readonly title: string;
   readonly model: monaco.editor.ITextModel;
   readonly ownedByComparison: boolean;
+  readonly readOnly?: boolean;
 }
 
-export function tabSource(tab: DocumentTab): CompareSource {
+/** Larger files give dumps beyond what Monaco compares. */
+export const MAX_HEX_COMPARE_BYTES = 10 * 1024 * 1024;
+
+/** A dump of the bytes. It is a snapshot, so neither side can be edited. */
+export function hexSource(title: string, bytes: Uint8Array): CompareSource {
+  return { title, model: monaco.editor.createModel(hexDump(bytes), 'plaintext'), ownedByComparison: true, readOnly: true };
+}
+
+export function tabSource(tab: FileTab & { kind: 'document' }): CompareSource {
   return { title: tab.title, model: tab.model, ownedByComparison: false };
 }
 
@@ -68,6 +78,7 @@ export class DiffView {
   readonly editor: monaco.editor.IStandaloneDiffEditor;
   private readonly titles = element('span', 'compare-titles');
   private readonly layoutButton = element('button');
+  private readonly formatButton: HTMLButtonElement;
   private readonly trim = element('input');
   private sideBySide = true;
 
@@ -89,12 +100,13 @@ export class DiffView {
     const trimLabel = element('label', '', 'Leerraum am Zeilenrand ignorieren');
     trimLabel.prepend(this.trim);
 
+    this.formatButton = button('Beide Seiten formatieren', handlers.onFormat);
     this.layoutButton.addEventListener('click', () => this.toggleLayout());
     toolbar.append(
       this.titles,
       trimLabel,
       this.layoutButton,
-      button('Beide Seiten formatieren', handlers.onFormat),
+      this.formatButton,
       button('↑', () => this.go('previous'), 'Vorheriger Unterschied'),
       button('↓', () => this.go('next'), 'Nächster Unterschied'),
     );
@@ -103,6 +115,8 @@ export class DiffView {
   show(tab: ComparisonTab): void {
     const { left, right } = tab.comparison;
     this.titles.textContent = tab.title;
+    this.editor.updateOptions({ readOnly: right.readOnly ?? false, originalEditable: !left.readOnly });
+    this.formatButton.disabled = left.readOnly ?? false;
     this.editor.setModel({ original: left.model, modified: right.model });
     if (tab.viewState) this.editor.restoreViewState(tab.viewState);
     this.toolbar.hidden = false;

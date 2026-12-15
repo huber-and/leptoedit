@@ -1,7 +1,10 @@
 import { detectLanguage, languageFromFileName, type LanguageId } from './detect';
 import type { Comparison } from './diff';
+import type { FileStamp } from './files';
+import type { Follower } from './follow';
 import type { HexDocument } from './hex-document';
 import { initialHexState, type HexViewState } from './hex-view';
+import type { FilteredView, FilterInput } from './log-view';
 import { monaco } from './monaco-setup';
 import { element } from './statusbar';
 
@@ -11,6 +14,8 @@ interface FileTabBase {
   path?: string;
   /** Version that matches the file on disk. Undefined while there is no file. */
   savedVersion?: number;
+  /** State of the file when it was last read or written here. */
+  stamp?: FileStamp;
 }
 
 export interface DocumentTab extends FileTabBase {
@@ -18,6 +23,8 @@ export interface DocumentTab extends FileTabBase {
   readonly model: monaco.editor.ITextModel;
   bom: boolean;
   languageIsManual: boolean;
+  follower?: Follower;
+  filter?: { input: FilterInput; view?: FilteredView };
   viewState: monaco.editor.ICodeEditorViewState | null;
 }
 
@@ -65,6 +72,7 @@ export class Tabs {
     private readonly handlers: {
       onActivate: (tab: Tab, previous: Tab | undefined) => void;
       onClose: (tab: Tab) => void;
+      onRemoved: (tab: Tab) => void;
       onContentChange: (tab: FileTab) => void;
       /** Whether closing the tab has to be confirmed. */
       mustConfirm: (tab: Tab) => boolean;
@@ -81,19 +89,23 @@ export class Tabs {
   }
 
   addUntitled(text = ''): DocumentTab {
+    return this.addDocument(text, this.nextUntitled());
+  }
+
+  private nextUntitled(): Required<Pick<FileTabBase, 'title' | 'untitledNumber'>> {
     const used = new Set(this.files.map((tab) => tab.untitledNumber));
     let number = 1;
     while (used.has(number)) number++;
-    return this.addDocument(text, { title: `Untitled ${number}`, untitledNumber: number });
+    return { title: `Untitled ${number}`, untitledNumber: number };
   }
 
-  addFile(path: string, title: string, text: string, bom: boolean): DocumentTab {
-    return this.addDocument(text, { title, path, bom });
+  addFile(path: string, title: string, text: string, bom: boolean, stamp: FileStamp): DocumentTab {
+    return this.addDocument(text, { title, path, bom, stamp });
   }
 
   private addDocument(
     text: string,
-    init: Pick<DocumentTab, 'title' | 'untitledNumber' | 'path'> & { bom?: boolean },
+    init: Pick<DocumentTab, 'title' | 'untitledNumber' | 'path' | 'stamp'> & { bom?: boolean },
   ): DocumentTab {
     const language = (init.path && languageFromFileName(init.title)) || detectLanguage(text);
     const model = monaco.editor.createModel(text, language);
@@ -114,8 +126,12 @@ export class Tabs {
     return tab;
   }
 
-  addHexFile(path: string, title: string, document: HexDocument): HexTab {
-    return this.addHex({ title, path, savedVersion: document.revision }, document);
+  addHexFile(path: string, title: string, document: HexDocument, stamp: FileStamp): HexTab {
+    return this.addHex({ title, path, stamp, savedVersion: document.revision }, document);
+  }
+
+  addUntitledHex(document: HexDocument): HexTab {
+    return this.addHex({ ...this.nextUntitled() }, document);
   }
 
   private addHex(base: FileTabBase, document: HexDocument): HexTab {
@@ -134,16 +150,16 @@ export class Tabs {
   }
 
   convertToText(tab: HexTab, text: string, bom: boolean): DocumentTab {
-    const converted = this.addDocument(text, { title: tab.title, untitledNumber: tab.untitledNumber, path: tab.path, bom });
+    const converted = this.addDocument(text, { title: tab.title, untitledNumber: tab.untitledNumber, path: tab.path, stamp: tab.stamp, bom });
     converted.savedVersion = this.baseOf(tab, currentVersion(converted)).savedVersion;
     this.swap(tab, converted);
     return converted;
   }
 
   private baseOf(tab: FileTab, version: number): FileTabBase {
-    const { title, untitledNumber, path, savedVersion } = tab;
+    const { title, untitledNumber, path, stamp, savedVersion } = tab;
     const saved = savedVersion === undefined ? undefined : hasUnsavedText(tab) ? NEVER_SAVED : version;
-    return { title, untitledNumber, path, savedVersion: saved };
+    return { title, untitledNumber, path, stamp, savedVersion: saved };
   }
 
   private swap(old: FileTab, replacement: FileTab): void {
@@ -193,9 +209,14 @@ export class Tabs {
     if (this.active === tab) {
       this.activate(this.all[index] ?? this.all[index - 1] ?? this.addUntitled());
     }
-    if (tab.kind === 'document') tab.model.dispose();
+    if (tab.kind === 'document') {
+      tab.follower?.stop();
+      tab.filter?.view?.model.dispose();
+      tab.model.dispose();
+    }
     else if (tab.kind === 'comparison') tab.comparison.dispose();
     this.render();
+    this.handlers.onRemoved(tab);
   }
 
   setLanguage(tab: DocumentTab, language: LanguageId, manual: boolean): void {
@@ -215,6 +236,7 @@ export class Tabs {
       const isActive = tab === this.active;
       item.classList.toggle('active', isActive);
       item.classList.toggle('dirty', hasUnsavedText(tab));
+      item.classList.toggle('live', tab.kind === 'document' && tab.follower !== undefined);
       item.setAttribute('role', 'tab');
       item.setAttribute('aria-selected', String(isActive));
       item.title = (tab.kind !== 'comparison' && tab.path) || tab.title;

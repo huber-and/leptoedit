@@ -1,6 +1,6 @@
 import { appConfigDir, basename, join } from '@tauri-apps/api/path';
 import { open, save } from '@tauri-apps/plugin-dialog';
-import { exists, mkdir, readFile, writeFile } from '@tauri-apps/plugin-fs';
+import { exists, mkdir, readFile, stat, writeFile } from '@tauri-apps/plugin-fs';
 import { LANGUAGES, type LanguageId } from './detect';
 import { serializeSettings, type Settings } from './settings';
 import { decodeUtf8, encodeUtf8 } from './text-codec';
@@ -9,6 +9,22 @@ export interface LoadedFile {
   path: string;
   name: string;
   bytes: Uint8Array;
+  stamp: FileStamp;
+}
+
+/** What tells whether another program changed the file. */
+export interface FileStamp {
+  size: number;
+  modified: number;
+}
+
+export async function readStamp(path: string): Promise<FileStamp> {
+  const { size, mtime } = await stat(path);
+  return { size, modified: mtime?.getTime() ?? 0 };
+}
+
+export function sameStamp(a: FileStamp, b: FileStamp): boolean {
+  return a.size === b.size && a.modified === b.modified;
 }
 
 export async function pickFiles(): Promise<string[]> {
@@ -31,7 +47,10 @@ export async function pickSavePath(title: string, language: LanguageId | undefin
 }
 
 export async function loadFile(path: string): Promise<LoadedFile> {
-  return { path, name: await basename(path), bytes: await readFile(path) };
+  // Taken before reading, so a change in between shows up at the next check.
+  const { modified } = await readStamp(path);
+  const bytes = await readFile(path);
+  return { path, name: await basename(path), bytes, stamp: { size: bytes.length, modified } };
 }
 
 export async function saveFile(path: string, bytes: Uint8Array): Promise<string> {

@@ -67,6 +67,14 @@ export class HexDocument {
     return found >= 0 ? found : search(0);
   }
 
+  /** Takes over new content from the file and forgets the history. */
+  reset(data: Uint8Array): void {
+    this.data = data;
+    this.undoStack = [];
+    this.redoStack = [];
+    this.onChange();
+  }
+
   private splice(offset: number, removeCount: number, inserted: Uint8Array): void {
     if (removeCount === inserted.length) {
       this.data.set(inserted, offset);
@@ -79,6 +87,17 @@ export class HexDocument {
     }
     this.onChange();
   }
+}
+
+/** One line per 16 bytes, as in the hex view, for comparing two files. */
+export function hexDump(bytes: Uint8Array): string {
+  const lines: string[] = [];
+  for (let offset = 0; offset < bytes.length; offset += 16) {
+    const row = bytes.subarray(offset, offset + 16);
+    const text = Array.from(row, (value) => (value < 0x20 || value > 0x7e ? '·' : String.fromCharCode(value))).join('');
+    lines.push(`${offset.toString(16).toUpperCase().padStart(8, '0')}  ${toHex(row).padEnd(47)}  ${text}`);
+  }
+  return lines.join('\n');
 }
 
 /** Accepts `48 65 6c`, `48656c`, `0x48, 0x65` and the like. Undefined when it is not hex. */

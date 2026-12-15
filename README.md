@@ -3,7 +3,11 @@
 A slim text editor for macOS and Windows (Greek *leptós*: thin, slender). It does a few things well:
 
 - **Format** JSON, YAML and XML, and minify JSON.
-- **Compare** two tabs, or a tab with the clipboard. Both sides stay editable.
+- **Convert.** Sort the keys of JSON and YAML, turn one into the other, encode and decode Base64 and
+  URLs, read a JWT.
+- **Compare** two tabs, or a tab with the clipboard. Both sides stay editable. Binary files are compared
+  byte by byte.
+- **Logs.** Filter by level or text, with stack traces kept whole, and follow a growing file.
 - **Hex.** View and edit any file as bytes, and switch a text between both forms.
 - **Forget.** Text lives in memory only. There is no autosave, no session restore, no telemetry
   and no network access. Files are written only when you save.
@@ -25,10 +29,23 @@ The user interface is German.
 | Next / previous difference | F7 / ⇧F7 | F7 / Shift+F7 |
 | Next / previous tab | ⌃Tab / ⌃⇧Tab | Ctrl+Tab / Ctrl+Shift+Tab |
 | Text / hex view | ⇧⌘H | Ctrl+Shift+H |
+| Filter lines | ⇧⌘L | Ctrl+Shift+L |
 | Settings | ⌘, | Ctrl+, |
 | Command palette | F1 | F1 |
 
 Tip: format both sides before comparing. The comparison has a button for it.
+
+## From the terminal
+
+On macOS, save this as `leptoedit` in a folder on your `PATH` and make it executable:
+
+```sh
+#!/bin/sh
+exec /Applications/Leptoedit.app/Contents/MacOS/leptoedit --cli "$@"
+```
+
+`leptoedit file.yaml` opens a file. With `--wait` the command returns once the file's tab is closed, so
+`KUBE_EDITOR="leptoedit --wait" kubectl edit …` works.
 
 ## Settings
 
@@ -42,6 +59,12 @@ are stored in `settings.json` in the app's config folder.
   LF/CRLF are kept. Files with mixed line endings are unified on save, with a notice.
 - Log files of several hundred megabytes open in seconds; 600 MB needs about 3 GB of memory.
   Comparing stops at 50 MB per side.
+- When another program changes an open file, the tab reloads if it has no unsaved text. Otherwise saving
+  asks first.
+- Following a file makes its tab read-only until you stop. A filter only hides lines, saving always
+  writes the complete text.
+- YAML to JSON drops comments, so the result opens in a new tab. YAML with anchors cannot be sorted.
+- The JWT view does not check the signature.
 - The hex view overwrites by default; the button or the Insert key switches to inserting. Switching
   between text and hex keeps the content but starts a new undo history.
 - Invalid documents are never changed by formatting. The status bar shows line and column.

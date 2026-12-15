@@ -1,7 +1,9 @@
 export type CommandId =
   | 'new' | 'open' | 'close' | 'save' | 'saveAs' | 'settings' | 'quit'
   | 'undo' | 'redo' | 'find' | 'replace'
-  | 'format' | 'minify'
+  | 'format' | 'minify' | 'sortKeys' | 'convert'
+  | 'base64Encode' | 'base64Decode' | 'urlEncode' | 'urlDecode' | 'jwtDecode'
+  | 'filter' | 'follow' | 'reload'
   | 'compareTabs' | 'compareClipboard' | 'formatBoth' | 'toggleLayout' | 'nextDiff' | 'previousDiff'
   | 'nextTab' | 'previousTab' | 'toggleWrap' | 'hex' | 'zoomIn' | 'zoomOut' | 'zoomReset' | 'palette';
 
@@ -27,6 +29,16 @@ export const COMMANDS: Record<CommandId, Command> = {
   replace: { label: 'Ersetzen …' },
   format: { label: 'Dokument formatieren', keys: 'Shift+Alt+F' },
   minify: { label: 'JSON minifizieren' },
+  sortKeys: { label: 'Schlüssel sortieren (JSON, YAML)' },
+  convert: { label: 'JSON ↔ YAML umwandeln' },
+  base64Encode: { label: 'Base64 kodieren' },
+  base64Decode: { label: 'Base64 dekodieren' },
+  urlEncode: { label: 'URL kodieren' },
+  urlDecode: { label: 'URL dekodieren' },
+  jwtDecode: { label: 'JWT anzeigen' },
+  filter: { label: 'Zeilen filtern …', keys: 'CmdOrCtrl+Shift+L' },
+  follow: { label: 'Datei live mitlesen' },
+  reload: { label: 'Neu von der Platte laden' },
   compareTabs: { label: 'Tabs vergleichen …', keys: 'CmdOrCtrl+Shift+D' },
   compareClipboard: { label: 'Mit Zwischenablage vergleichen', keys: 'CmdOrCtrl+Alt+D' },
   formatBoth: { label: 'Beide Seiten formatieren' },

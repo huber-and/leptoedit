@@ -68,7 +68,7 @@ const JSON_ERRORS: Record<string, string> = {
   InvalidCharacter: 'Ungültiges Zeichen',
 };
 
-function assertJson(text: string): void {
+export function assertJson(text: string): void {
   const errors: ParseError[] = [];
   parse(text, errors, { disallowComments: true, allowTrailingComma: false });
   const first = errors[0];

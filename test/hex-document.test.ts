@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { HexDocument, inspect, parseHex, parseOffset, toHex } from '../src/hex-document';
+import { HexDocument, hexDump, inspect, parseHex, parseOffset, toHex } from '../src/hex-document';
 
 const b = (...values: number[]) => Uint8Array.from(values);
 
@@ -39,6 +39,14 @@ it('parses hex and offsets', () => {
   expect(parseHex('Hello!')).toBeUndefined();
   expect(toHex(b(0, 255))).toBe('00 FF');
   expect([parseOffset('0x10'), parseOffset('10h'), parseOffset('10'), parseOffset('zz')]).toEqual([16, 16, 10, undefined]);
+});
+
+it('dumps rows', () => {
+  const lines = hexDump(Uint8Array.from({ length: 17 }, (_, i) => 0x41 + i)).split('\n');
+  expect(lines).toEqual([
+    '00000000  41 42 43 44 45 46 47 48 49 4A 4B 4C 4D 4E 4F 50  ABCDEFGHIJKLMNOP',
+    `00000010  51${' '.repeat(45)}  Q`,
+  ]);
 });
 
 it('inspects numbers in both byte orders', () => {

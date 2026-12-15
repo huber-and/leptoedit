@@ -31,10 +31,14 @@ export async function installMenu(run: (id: CommandId) => void): Promise<void> {
 
   const menus = [
     await submenu('Ablage', [
-      'new', 'open', '-', 'close', 'save', 'saveAs',
+      'new', 'open', '-', 'close', 'save', 'saveAs', 'reload',
       ...(isMac ? [] : (['-', 'settings', '-', 'quit'] as const)),
     ]),
     await submenu('Bearbeiten', ['undo', 'redo', ...clipboard, '-', 'find', 'replace', '-', 'format', 'minify']),
+    await submenu('Umwandeln', [
+      'sortKeys', 'convert', '-', 'base64Encode', 'base64Decode', 'urlEncode', 'urlDecode', '-', 'jwtDecode',
+    ]),
+    await submenu('Log', ['filter', 'follow']),
     await submenu('Vergleichen', [
       'compareTabs', 'compareClipboard', '-', 'nextDiff', 'previousDiff', '-', 'toggleLayout', 'formatBoth',
     ]),

@@ -1,0 +1,62 @@
+import { expect, it } from 'vitest';
+import {
+  decodeBase64, decodeJwt, decodeUrl, encodeBase64, jsonToYaml, sortKeys, yamlToJson,
+} from '../src/transform';
+
+const OPTIONS = { tabSize: 2, useTabs: false, width: 120 };
+const compact = async (json: Promise<string>) => (await json).replace(/\s+/g, '');
+const utf8 = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+
+it('sorts JSON keys at every level and keeps values as written', async () => {
+  const text = '{"b":[{"z":1.0,"a":12345678901234567890}],"a":"\\u00e4","B":null}';
+  expect(await compact(sortKeys('json', text, OPTIONS))).toBe('{"B":null,"a":"\\u00e4","b":[{"a":12345678901234567890,"z":1.0}]}');
+  await expect(sortKeys('json', '{"a":1,}', OPTIONS)).rejects.toMatchObject({ line: 1 });
+});
+
+it('sorts YAML keys and keeps comments, big numbers and document breaks', async () => {
+  const text = '# top\nb: 12345678901234567890 # big\n# about a\na:\n  d: "1"\n  c: 0x1F\n---\nz: 1\ny: 2\n';
+  const sorted = await sortKeys('yaml', text, OPTIONS);
+  expect(sorted).toContain('b: 12345678901234567890 # big');
+  expect(sorted).toContain('# about a\na:\n  c: 0x1F\n  d: "1"\n');
+  expect(sorted.indexOf('a:\n')).toBeLessThan(sorted.indexOf('b: 123'));
+  expect(sorted).toMatch(/---\ny: 2\nz: 1\n$/);
+  await expect(sortKeys('yaml', 'b: &x 1\na: *x\n', OPTIONS)).rejects.toThrow('Ankern');
+});
+
+it('leaves the spelling of YAML values alone while sorting', async () => {
+  const text = 'a:\nb: ~\nc: 1.10\nd: 1e3\ne: TRUE\nf: \'x\'\ng: |\n  l1\n  l2\nh: !!str 5\ni: ""\n';
+  const reversed = `j: 1\n${text}`;
+  expect(await sortKeys('yaml', reversed, OPTIONS)).toBe(`${text.replace("'x'", '"x"')}j: 1\n`);
+});
+
+it('converts JSON to YAML that YAML 1.1 readers understand', async () => {
+  const yaml = await jsonToYaml('{"a":"yes","b":"1","c":"x\\ny\\n","n":12345678901234567890,"e":[],"l":[{"k":true}]}', OPTIONS);
+  expect(yaml).toBe('a: "yes"\nb: "1"\nc: |\n  x\n  y\n"n": 12345678901234567890\ne: []\nl:\n  - k: true\n');
+  expect(await compact(yamlToJson(yaml, OPTIONS))).toBe(
+    '{"a":"yes","b":"1","c":"x\\ny\\n","n":12345678901234567890,"e":[],"l":[{"k":true}]}',
+  );
+});
+
+it('converts several YAML documents to an array and resolves aliases', async () => {
+  expect(await compact(yamlToJson('a: &x {b: 1}\nc: *x\n---\nd: 2\n', OPTIONS))).toBe('[{"a":{"b":1},"c":{"b":1}},{"d":2}]');
+  await expect(yamlToJson('a: .inf\n', OPTIONS)).rejects.toThrow('JSON kennt');
+  await expect(yamlToJson('a: [1\nb: 2', OPTIONS)).rejects.toMatchObject({ line: 2 });
+});
+
+it('encodes and decodes Base64 and URLs', () => {
+  expect(utf8(decodeBase64(encodeBase64('Grüße 😀')))).toBe('Grüße 😀');
+  expect(utf8(decodeBase64('YWJj\nZA'))).toBe('abcd');
+  expect([...decodeBase64('_-8=')]).toEqual([0xff, 0xef]);
+  expect(() => decodeBase64('abc!')).toThrow('Base64');
+  expect(decodeUrl('a%20%C3%A4')).toBe('a ä');
+  expect(() => decodeUrl('%E4')).toThrow('URL');
+});
+
+it('decodes a JWT', async () => {
+  const part = (value: object) => encodeBase64(JSON.stringify(value)).replace(/=+$/, '');
+  const token = `Bearer ${part({ alg: 'HS256' })}.${part({ sub: 'x', exp: 0 })}.sig`;
+  expect(await compact(decodeJwt(token, OPTIONS))).toBe(
+    '{"header":{"alg":"HS256"},"payload":{"sub":"x","exp":0},"times":{"exp":"1970-01-01T00:00:00.000Z"}}',
+  );
+  await expect(decodeJwt('a.b', OPTIONS)).rejects.toThrow('kein JWT');
+});

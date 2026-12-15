@@ -1,11 +1,11 @@
 import { element, labelled } from './statusbar';
-import type { DocumentTab } from './tabs';
+import type { FileTab } from './tabs';
 
 /** Asks for the two tabs to compare. Resolves to undefined when cancelled. */
 export function pickTabs(
-  documents: DocumentTab[],
-  preferred: DocumentTab | undefined,
-): Promise<[DocumentTab, DocumentTab] | undefined> {
+  documents: FileTab[],
+  preferred: FileTab | undefined,
+): Promise<[FileTab, FileTab] | undefined> {
   const dialog = element('dialog', 'compare-picker');
   const form = element('form');
   form.method = 'dialog';
@@ -45,7 +45,7 @@ export function pickTabs(
   });
 }
 
-function select(documents: DocumentTab[]): HTMLSelectElement {
+function select(documents: FileTab[]): HTMLSelectElement {
   const node = element('select');
   documents.forEach((tab, index) => node.add(new Option(tab.title, String(index))));
   return node;

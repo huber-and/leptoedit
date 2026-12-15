@@ -1,0 +1,13 @@
+{
+  "bundle": {
+    "fileAssociations": [
+      {
+        "name": "Document",
+        "ext": [],
+        "contentTypes": ["public.data"],
+        "role": "Editor",
+        "rank": "Alternate"
+      }
+    ]
+  }
+}

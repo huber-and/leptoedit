@@ -16,6 +16,10 @@
     "dialog:allow-save",
     "dialog:allow-message",
     "clipboard-manager:allow-read-text",
+    "fs:allow-stat",
+    "fs:allow-open",
+    "fs:allow-read",
+    "fs:allow-seek",
     {
       "identifier": "fs:allow-read-file",
       "allow": [

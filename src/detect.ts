@@ -66,6 +66,10 @@ function isJsonContainer(text: string): boolean {
 const LOG_LINE =
   /^(?:\[?(?:\d{4}[-/.]\d\d[-/.]\d\d[T ]\d\d:\d\d|[A-Z][a-z]{2} +\d{1,2} \d\d:\d\d:\d\d|\d\d:\d\d:\d\d)|\[?(?:TRACE|DEBUG|INFO|WARN|WARNING|ERROR|FATAL)\b|\S+ \S+ \S+ \[\d\d\/[A-Z][a-z]{2}\/\d{4}:)/;
 
+export function startsLogEntry(line: string): boolean {
+  return LOG_LINE.test(line) || /^\{.*\}\s*$/.test(line);
+}
+
 /** Most unindented lines start with a time or level, or the text is a series of JSON objects. */
 function looksLikeLog(text: string): boolean {
   const lines = text.split(/\r?\n/, 60).filter((line) => /^\S/.test(line));
