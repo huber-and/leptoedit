@@ -1,0 +1,22 @@
+@startuml update
+skinparam shadowing false
+actor User
+participant Page
+participant Backend
+participant "GitHub Releases" as gh
+opt first start
+  Page -> User : may I look for updates?
+end
+Page -> Backend : check
+Backend -> gh : latest.json
+Backend --> Page : new version
+Page -> User : offer in the status bar
+User -> Page : install
+Page -> Backend : download
+Backend -> gh : update
+Backend -> Backend : verify the signature
+opt unsaved text
+  Page -> User : discard?
+end
+Page -> Backend : install and restart
+@enduml

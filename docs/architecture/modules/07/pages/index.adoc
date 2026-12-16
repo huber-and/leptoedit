@@ -1,0 +1,40 @@
+[[section-deployment-view]]
+= 7. Deployment View
+
+[plantuml, deployment, svg]
+....
+include::example$deployment.puml[]
+....
+
+== Build
+
+The workflow `build.yml` runs the tests and then builds on three machines.
+
+[cols="1,2"]
+|===
+| Machine | Result
+
+| `macos-latest` | `.dmg` and `.app` for Intel and Apple silicon in one
+| `windows-latest` | setup (`.exe`) and `.msi` for x64
+| `windows-11-arm` | setup (`.exe`) and `.msi` for ARM64
+|===
+
+* *A manual run* is a snapshot. The installers stay with the run and no release is touched.
+* *A version tag* creates a draft release with signed updates. Only after all builds does `scripts/latest-json.mjs`
+write `latest.json`, because parallel builds would overwrite each other's entries. Publishing the draft by hand
+offers the version to all installed apps.
+
+== On the computer of the user
+
+[cols="1,2,2"]
+|===
+| What | macOS | Windows
+
+| App | `/Applications/NabuEdit.app` | setup: folder of the current user, no administrator rights
+| Settings, recent files, window position | `~/Library/Application Support/io.github.huber-and.nabuedit`
+| `%APPDATA%\io.github.huber-and.nabuedit`
+| File types | declared by the user in the Finder | asked by the setup, removed when uninstalling
+| WebView | part of the system | WebView2, part of Windows 10/11
+|===
+
+The WebView keeps technical files of its own. They hold no document text.

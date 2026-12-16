@@ -1,0 +1,33 @@
+[[section-architecture-constraints]]
+= 2. Architecture Constraints
+
+== Technical
+
+[cols="1,3"]
+|===
+| Constraint | Consequence
+
+| macOS 12.3 or later, Windows 10/11 on x64 and ARM64 | The page is built for Safari 15.4 and Chrome 111, the oldest
+WebViews to expect (`vite.config.ts`).
+| The WebView belongs to the system | WKWebView and WebView2 differ in shortcuts, focus and dialogs. Both have to be
+tried.
+| JavaScript limits the length of a string | Large texts are written and encoded in pieces, never as one string.
+|===
+
+== Organisational
+
+[cols="1,3"]
+|===
+| Constraint | Consequence
+
+| No paid developer certificates | macOS builds carry an ad-hoc signature, Windows builds none. The systems warn at
+the first start. See xref:09:009_unsigned_builds.adoc[ADR-NABUEDIT-009].
+| Apache License 2.0 | Third-party software needs a compatible licence and is listed in `THIRD-PARTY-NOTICES.txt`.
+| The repository is public | No internal names, addresses or sample data in code, tests and documentation.
+|===
+
+== Conventions
+
+* Code, commits and documentation are in English, the user interface is in German and English.
+* A comment explains why, not what.
+* Dependencies have exact versions in `package.json`.

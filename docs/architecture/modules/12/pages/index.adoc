@@ -1,0 +1,18 @@
+[[section-glossary]]
+= 12. Glossary
+
+[cols="1,4"]
+|===
+| Term | Meaning
+
+| *Backend* | The Rust part of the app.
+| *Entry* | A line of a log that starts with a time or level, and all lines that belong to it, such as a stack trace.
+| *Follow* | Show new lines of a file as they are written, like `tail -f`.
+| *Model* | A text in Monaco with its language, line endings and undo history. Several views can show it.
+| *Page* | The TypeScript part of the app that runs in the WebView.
+| *Scope* | The list of files the page may access. The backend extends it while the app runs.
+| *Side* | One of the two texts of a comparison. In code a `CompareSource`.
+| *Snapshot* | Installers of a manual build, without a release.
+| *Stamp* | Size and modification time of a file when it was last read or written here.
+| *WebView* | The browser component of the system: WKWebView on macOS, WebView2 on Windows.
+|===

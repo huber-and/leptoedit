@@ -1,0 +1,20 @@
+@startuml system_context
+!include <C4/C4_Context>
+LAYOUT_WITH_LEGEND()
+title System Context - NabuEdit
+
+Person(user, "User", "Edits configuration,\ncompares texts, reads logs")
+System(app, "NabuEdit", "Text editor for macOS and Windows")
+System_Ext(files, "File system", "Documents, settings,\nrecently opened files")
+System_Ext(desktop, "Finder / Explorer", "Opens associated files")
+System_Ext(shell, "Terminal", "The nabuedit command")
+System_Ext(clipboard, "Clipboard", "Text to compare with")
+System_Ext(github, "GitHub Releases", "latest.json, signed updates")
+
+Rel(user, app, "Uses")
+Rel(app, files, "Reads, writes on save")
+Rel(desktop, app, "Files to open")
+Rel(shell, app, "Files to open")
+Rel(app, clipboard, "Reads")
+Rel(app, github, "Looks for a new version,\nif the user agreed", "HTTPS")
+@enduml

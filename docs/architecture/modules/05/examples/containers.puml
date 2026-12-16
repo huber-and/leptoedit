@@ -1,0 +1,23 @@
+@startuml containers
+!include <C4/C4_Container>
+LAYOUT_WITH_LEGEND()
+title Containers - NabuEdit
+
+Person(user, "User")
+System_Boundary(app, "NabuEdit") {
+  Container(page, "Page", "TypeScript, Monaco", "User interface and all work on text")
+  Container(backend, "Backend", "Rust, Tauri 2", "Window, menu, files,\nrecent files, updates")
+  Container(cli, "Terminal command", "Rust, same executable", "Hands over files and\nwaits for their tabs")
+}
+System_Ext(files, "File system")
+System_Ext(github, "GitHub Releases")
+
+Rel(user, page, "Uses")
+Rel(user, cli, "Runs")
+Rel(page, backend, "Commands", "Tauri IPC")
+Rel(backend, page, "Events")
+Rel(backend, files, "Reads and writes\nwithin the allowed scope")
+Rel(cli, backend, "Files to open", "open / single instance")
+Rel(backend, cli, "Tab closed", "marker files")
+Rel(backend, github, "Update check", "HTTPS")
+@enduml

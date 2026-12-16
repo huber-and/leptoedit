@@ -1,0 +1,47 @@
+[[section-introduction-and-goals]]
+= 1. Introduction and Goals
+
+NabuEdit replaces a general purpose editor for a narrow set of daily tasks: cleaning up JSON, YAML and XML,
+comparing two texts, and reading logs. It deliberately leaves out projects, plugins and autosave.
+
+== Requirements Overview
+
+[cols="1,4"]
+|===
+| Area | Capabilities
+
+| *Format* | Format JSON, YAML, XML and the JSON lines of a log. Minify JSON.
+| *Convert* | Sort keys, JSON to YAML and back, Base64, URL encoding, show a JWT.
+| *Compare* | Two tabs, or a tab and the clipboard, in a dialog. Differences can be copied to either side. Binary
+files are compared as hex dumps.
+| *Logs* | Filter by level or text, fold stack traces, follow a growing file.
+| *Hex* | Show and edit any file as bytes.
+| *Files* | Many encodings, detection of changes made by other programs, recently opened files, a terminal command.
+|===
+
+== Quality Goals
+
+[cols="1,2,5"]
+|===
+| Priority | Goal | Meaning
+
+| 1 | *No damage* | A file is never changed without being asked to. An invalid document is not formatted, an
+encoding that lacks a character is refused, a file changed elsewhere is not overwritten silently.
+| 2 | *Forgetting* | Text lives in memory only. Secrets that were pasted leave no trace on the disk.
+| 3 | *Slimness* | A small installer, a quick start, and few concepts to learn.
+| 4 | *Large logs* | Logs of several hundred megabytes open and can be filtered.
+| 5 | *Same behaviour on both systems* | macOS and Windows differ in shortcuts and menus only.
+|===
+
+How these goals are measured is in xref:10:index.adoc[chapter 10].
+
+== Stakeholders
+
+[cols="1,3"]
+|===
+| Role | Expectations
+
+| *User* | Opens files quickly, trusts the editor with configuration and secrets.
+| *Maintainer* | Keeps the app current with little effort: few dependencies, one code base, automated builds.
+| *Contributor* | Finds the place for a change and can try it without a native build.
+|===

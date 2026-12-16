@@ -1,0 +1,18 @@
+@startuml follow_log
+skinparam shadowing false
+participant Page
+participant Follower
+participant "File system" as fs
+Page -> Follower : start at the known size
+loop every second while the tab is active
+  Follower -> fs : size
+  alt smaller, or it begins differently
+    Follower -> Page : started over, read it again
+  else larger
+    Follower -> fs : read the new part
+    Follower -> Page : append, filter, fold
+    note right of Page : the view moves only\nif it showed the end
+  end
+end
+Page -> Follower : stop when another tab is shown
+@enduml

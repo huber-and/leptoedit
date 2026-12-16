@@ -1,0 +1,28 @@
+[[section-solution-strategy]]
+= 4. Solution Strategy
+
+[cols="1,3,2"]
+|===
+| Goal | Approach | Decision
+
+| No damage | Validate before formatting, replace text only as one undoable step, refuse lossy encodings, compare size
+and time of a file before writing.
+| xref:09:006_validate_before_formatting.adoc[ADR-NABUEDIT-006]
+
+| Forgetting | No autosave, no session, no recovery files. Only settings, the window position and the paths of recent
+files are stored.
+| xref:09:003_text_in_memory_only.adoc[ADR-NABUEDIT-003]
+
+| Slimness | Use the WebView of the system and a proven editor component. No UI framework.
+| xref:09:001_tauri.adoc[ADR-NABUEDIT-001], xref:09:002_monaco_without_framework.adoc[ADR-NABUEDIT-002]
+
+| Large logs | Read whole files into Monaco, but write, filter and follow in pieces. Only the active log is followed.
+| xref:09:007_logs.adoc[ADR-NABUEDIT-007]
+
+| Same behaviour | One page for both systems. Native code only where a system needs it: the menu, quitting on macOS,
+the single instance on Windows.
+| xref:09:001_tauri.adoc[ADR-NABUEDIT-001]
+|===
+
+Almost all logic is TypeScript in the page. The Rust part stays small and guards what the page must not decide for
+itself, above all which files it may read (xref:09:004_file_access.adoc[ADR-NABUEDIT-004]).

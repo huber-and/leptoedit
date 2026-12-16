@@ -1,0 +1,50 @@
+[[adr-nabuedit-007]]
+= ADR-NABUEDIT-007: Logs Are Filtered in a Second Model and Followed Only While Visible
+
+* *Status:* ✅ Accepted
+* *Date:* 2026-12-16
+* *Context:* Large, growing logs with stack traces.
+
+== Context and Problem Statement
+
+Logs are large, grow while they are read, and belong together in entries of several lines. Filtering must not change the file.
+
+== Decision
+
+A filter writes the matching *whole entries* into a *second model*. The tab's own text stays complete. New text is read from the last known position once a second and only for the *active tab*. Others catch up when they are shown. Folding and following are *settings for all logs*, also when switched from the toolbar.
+
+== Justification
+
+Hiding lines in the editor itself would be slow with many ranges. A second model only grows at its end. Following one tab keeps the load independent of the number of open logs, and one switch for all logs saves setting it for each file.
+
+== Alternatives
+
+[cols="1,2,2"]
+|===
+| Alternative | For it | Against it
+
+| *Hide lines in the same model*
+| One text
+| Hidden areas are not made for hundreds of thousands of ranges
+
+| *Watch files through the system*
+| No polling
+| Behaves differently per system and on network drives. The position has to be read anyway
+
+| *A switch per tab*
+| More freedom
+| Had to be set again for every file. It was tried and replaced
+|===
+
+== Consequences
+
+=== Positive
+
+* Stack traces stay with their message
+* Saving always writes the complete text
+
+=== Negative / Risks
+
+* A filtered view is read-only
+* A followed tab is read-only
+* The filtered lines need memory a second time

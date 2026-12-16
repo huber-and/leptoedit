@@ -1,0 +1,45 @@
+[[adr-nabuedit-008]]
+= ADR-NABUEDIT-008: One Description per Setting, Both Languages in the Code
+
+* *Status:* ✅ Accepted
+* *Date:* 2026-12-15
+* *Context:* Settings and texts must not drift apart.
+
+== Context and Problem Statement
+
+A setting needs a type, a default, a validation, a label and a control. A text needs a German and an English version. Kept in separate places, one of them gets forgotten.
+
+== Decision
+
+Each setting is described *once* in `settings.ts`. Type, validation and dialog follow from it. Each text is written as *`t('Deutsch', 'English')`* at the place where it is used. The language is chosen in `start.ts` before any other module loads.
+
+== Justification
+
+With two languages, two arguments are the simplest complete translation: the compiler reports a missing one.
+
+== Alternatives
+
+[cols="1,2,2"]
+|===
+| Alternative | For it | Against it
+
+| *Translation files with keys*
+| Suits many languages and translators
+| Keys without text and texts without use, for two languages more effort than gain
+
+| *A library for forms and schemas*
+| Ready-made validation
+| A dependency for about 25 fields of four kinds
+|===
+
+== Consequences
+
+=== Positive
+
+* A new setting is one line
+* No text without a translation
+
+=== Negative / Risks
+
+* A third language would need another approach
+* A change of language needs a restart

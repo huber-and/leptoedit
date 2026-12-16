@@ -1,0 +1,38 @@
+site:
+  title: NabuEdit Architecture
+  start_page: nabuedit::index.adoc
+
+content:
+  sources:
+    # The repository root, because a local content source has to be a git repository.
+    - url: ..
+      edit_url: false
+      branches: HEAD
+      start_paths:
+        - docs/architecture
+
+ui:
+  bundle:
+    url: https://gitlab.com/antora/antora-ui-default/-/jobs/artifacts/HEAD/raw/build/ui-bundle.zip?job=bundle-stable
+    snapshot: true
+  # Replaces the sample links in the header of the default theme.
+  supplemental_files: ./supplemental-ui
+
+asciidoc:
+  attributes:
+    sectanchors: true
+    kroki-server-url: https://kroki.io
+    kroki-fetch-diagram: true
+  extensions:
+    - asciidoctor-kroki
+
+antora:
+  extensions:
+    - require: '@antora/lunr-extension'
+
+output:
+  dir: ./target/architecture
+
+runtime:
+  fetch: true
+  cache_dir: ./target/cache

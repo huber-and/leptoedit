@@ -1,0 +1,45 @@
+[[adr-nabuedit-003]]
+= ADR-NABUEDIT-003: Text Lives in Memory Only
+
+* *Status:* ✅ Accepted
+* *Date:* 2026-12-15
+* *Context:* Users paste secrets and throwaway text into the editor.
+
+== Context and Problem Statement
+
+Many editors save everything automatically. Text that was never meant to be kept then stays on the disk, secrets included.
+
+== Decision
+
+NabuEdit keeps text *in memory only*. There is no autosave, no session restore and no recovery file. Stored are the settings, the window position and the paths of the last ten files. Paths of temporary files are left out, and the list can be switched off.
+
+== Justification
+
+A user can paste a secret without thinking about where it ends up. To make that bearable, the app asks before it discards text.
+
+== Alternatives
+
+[cols="1,2,2"]
+|===
+| Alternative | For it | Against it
+
+| *Autosave with an encrypted store*
+| Survives a crash
+| Needs a key and a place for it, and still leaves traces
+
+| *Restore only saved files*
+| Convenient after a restart
+| Keeps a record of what was opened. The list of recent files covers the need and can be switched off
+|===
+
+== Consequences
+
+=== Positive
+
+* Nothing to clean up, nothing to leak
+* Simple code without a store
+
+=== Negative / Risks
+
+* A crash loses all unsaved text
+* An update closes all tabs

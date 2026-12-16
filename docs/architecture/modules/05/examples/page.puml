@@ -1,0 +1,53 @@
+@startuml page
+skinparam componentStyle rectangle
+skinparam shadowing false
+left to right direction
+title Page - main dependencies
+
+component "start\ni18n" as start
+component "main" as main
+package "Reach" {
+  component "commands\nmenu, toolbar" as commands
+}
+package "Documents" {
+  component "tabs" as tabs
+  component "files" as files
+  component "text-codec\ndetect" as codec
+}
+package "Views" {
+  component "diff\ncompare-picker" as diff
+  component "log-view\nfollow" as logview
+  component "hex-view" as hexview
+  component "settings-dialog\nupdates" as dialogs
+}
+package "Pure logic" {
+  component "format\ntransform" as format
+  component "log-filter\nlog-folding" as logs
+  component "hex-document" as hexdoc
+  component "copy-change" as copy
+  component "settings" as settings
+}
+component "Monaco" as monaco
+component "Tauri API" as tauri
+
+start --> main : loads last
+main --> commands
+main --> tabs
+main --> files
+main --> diff
+main --> logview
+main --> hexview
+main --> dialogs
+tabs --> monaco
+files --> codec
+files --> tauri
+diff --> format
+diff --> copy
+diff --> monaco
+logview --> logs
+logview --> monaco
+logview --> tauri
+hexview --> hexdoc
+dialogs --> settings
+dialogs --> tauri
+@enduml

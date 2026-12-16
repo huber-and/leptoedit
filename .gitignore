@@ -6,3 +6,4 @@ src-tauri/gen/
 .codegraph/
 .remember/
 .claude/
+docs/target/

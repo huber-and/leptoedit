@@ -1,0 +1,18 @@
+name: nabuedit
+title: NabuEdit Architecture
+# Unversioned on purpose: the architecture is one ongoing description, its history is in git.
+version: ~
+nav:
+  - modules/ROOT/nav.adoc
+  - modules/01/nav.adoc
+  - modules/02/nav.adoc
+  - modules/03/nav.adoc
+  - modules/04/nav.adoc
+  - modules/05/nav.adoc
+  - modules/06/nav.adoc
+  - modules/07/nav.adoc
+  - modules/08/nav.adoc
+  - modules/09/nav.adoc
+  - modules/10/nav.adoc
+  - modules/11/nav.adoc
+  - modules/12/nav.adoc

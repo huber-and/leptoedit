@@ -1,0 +1,51 @@
+[[adr-nabuedit-010]]
+= ADR-NABUEDIT-010: Signed Updates from GitHub Releases
+
+* *Status:* ✅ Accepted
+* *Date:* 2026-12-16
+* *Context:* Users should get new versions without looking for them.
+
+== Context and Problem Statement
+
+The app had no network access at all, and that was a promise. Without updates, though, fixes reach only those who visit the releases page.
+
+== Decision
+
+We use Tauri's *updater plugin* with a static `latest.json` in the *GitHub release*. The app *asks once* whether it may look for updates at the start. It offers a new version in the status bar, and *downloads and installs only on request*. Every update is verified with our *own signature*.
+
+== Justification
+
+Releases exist anyway, so no server is needed. The signature is independent of the certificates of ADR-NABUEDIT-009. It protects against files that were exchanged on the way or in a release.
+
+== Alternatives
+
+[cols="1,2,2"]
+|===
+| Alternative | For it | Against it
+
+| *No updates*
+| Keeps the app off the network
+| Security fixes arrive late or never
+
+| *Silent updates*
+| Everyone is current
+| The app would act on its own, which contradicts its character. A restart also closes all tabs
+
+| *Package managers only*
+| No code
+| Not everyone uses one, and the builds would have to be accepted there
+|===
+
+== Consequences
+
+=== Positive
+
+* No server, no data about users
+* Publishing a draft is all it takes
+
+=== Negative / Risks
+
+* A lost key ends updates for all installed apps
+* The key is a secret of the repository, so whoever takes over the GitHub account can sign as well
+* GitHub sees the address of those who check
+* Tauri expects every platform in one file, so it is written after all builds

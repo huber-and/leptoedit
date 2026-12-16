@@ -1,0 +1,22 @@
+@startuml open_file
+skinparam shadowing false
+actor User
+participant "Finder / Explorer" as os
+participant Backend
+participant Page
+User -> os : opens a file
+os -> Backend : path
+Backend -> Backend : keep the path
+Backend -> Page : event open-requests
+Page -> Backend : take_open_requests
+Backend -> Backend : allow exactly these files
+Backend --> Page : paths
+Page -> Backend : read the file
+Page -> Page : detect encoding and language
+alt text
+  Page -> User : text tab
+else binary
+  Page -> User : hex tab
+end
+Page -> Backend : remember_file
+@enduml

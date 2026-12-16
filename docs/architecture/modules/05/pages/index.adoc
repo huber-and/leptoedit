@@ -1,0 +1,64 @@
+[[section-building-block-view]]
+= 5. Building Block View
+
+== Level 1: Containers
+
+[plantuml, containers, svg]
+....
+include::example$containers.puml[]
+....
+
+[cols="1,1,3"]
+|===
+| Container | Technology | Responsibility
+
+| *Page* | TypeScript, Monaco Editor, Vite | The whole user interface and all work on text.
+| *Backend* | Rust, Tauri 2 | Window, native menu, dialogs, files, recent files, updates, files handed over by the system.
+| *Terminal command* | Rust, the same executable with `--cli` | Hands files to the app and waits for them.
+|===
+
+== Level 2: The page
+
+[plantuml, page, svg]
+....
+include::example$page.puml[]
+....
+
+`main.ts` wires everything together: it owns the editor, maps every command to an action and reacts to events. The
+other modules do not know it.
+
+[cols="1,3"]
+|===
+| Modules | Responsibility
+
+| `start.ts`, `i18n.ts` | Pick the language before anything else is loaded.
+| `commands.ts`, `menu.ts`, `toolbar.ts` | The list of commands with labels and shortcuts, and two ways to reach them.
+| `tabs.ts` | The open files with their models, their unsaved state and the tab bar.
+| `files.ts`, `text-codec.ts`, `detect.ts` | Read and write files, decode and encode text, tell the language.
+| `monaco-setup.ts`, `asciidoc.ts`, `config-languages.ts`, `log.ts` | Monaco with its workers, themes and extra languages.
+| `format.ts`, `transform.ts` | Formatting, minifying, sorting and converting.
+| `diff.ts`, `copy-change.ts`, `compare-picker.ts` | The comparison, its dialog and the choice of its sides.
+| `log-filter.ts`, `log-folding.ts`, `log-view.ts`, `follow.ts` | Filter, fold and follow logs.
+| `hex-document.ts`, `hex-view.ts` | Bytes with undo, and their view.
+| `settings.ts`, `settings-dialog.ts`, `fonts.ts` | The settings, their validation and their dialog.
+| `recent.ts`, `updates.ts`, `dialogs.ts`, `statusbar.ts` | Recent files, updates, questions to the user, the status bar.
+|===
+
+Modules that only work on text or bytes import neither Monaco nor Tauri. These are the ones with unit tests:
+`detect`, `format`, `transform`, `text-codec`, `log-filter`, `log-folding`, `hex-document`, `copy-change`, `settings`
+and `i18n`, and the labels of `recent`.
+
+== Level 2: The backend
+
+[cols="1,3"]
+|===
+| Module | Responsibility
+
+| `main.rs` | Starts the app, registers plugins and commands, passes on files the system wants opened.
+| `recent.rs` | The list of recent files. Lives here because an entry grants access to its file.
+| `cli.rs` | The terminal command, and the lock and marker files it uses to wait.
+| `macos_quit.rs` | Asks about unsaved text when macOS ends the app from the Dock or at logout, which Tauri does not
+report (https://github.com/tauri-apps/tauri/issues/9198[tauri#9198]).
+|===
+
+Outside the executable, `windows/installer-hooks.nsh` adds the page to the Windows setup that asks for file types.

@@ -1,0 +1,46 @@
+[[section-runtime-view]]
+= 6. Runtime View
+
+== Opening a file from outside
+
+The backend keeps the paths until the page asks for them, because a file may arrive before the page has loaded.
+
+[plantuml, open_file, svg]
+....
+include::example$open_file.puml[]
+....
+
+== Saving
+
+[plantuml, save_file, svg]
+....
+include::example$save_file.puml[]
+....
+
+Size and modification time tell whether another program changed the file. The same check runs every two seconds
+for all open tabs: a changed one is marked and can be reloaded. Nothing is reloaded by itself, except for a followed log.
+
+== Following a log
+
+Only the active tab is followed. Another one catches up when it is shown.
+
+[plantuml, follow_log, svg]
+....
+include::example$follow_log.puml[]
+....
+
+The beginning of the file is compared once when following starts. Without that, a log that was rotated and has
+already outgrown the old one would be continued in the middle.
+
+== Updating
+
+[plantuml, update, svg]
+....
+include::example$update.puml[]
+....
+
+== Quitting
+
+The page holds the unsaved text, so it decides. A close request is cancelled while there is unsaved text, then the page
+asks once for all tabs and destroys the window if the text may go. Tabs report to the backend whether anything is
+unsaved, because macOS wants an immediate answer when the user quits from the Dock or logs out.

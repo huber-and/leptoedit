@@ -1,0 +1,45 @@
+[[adr-nabuedit-004]]
+= ADR-NABUEDIT-004: The Backend Decides Which Files the Page May Access
+
+* *Status:* ✅ Accepted
+* *Date:* 2026-12-15
+* *Context:* The page shows foreign content and must not have the run of the disk.
+
+== Context and Problem Statement
+
+An editor must be able to open any file. If the page had general access, a flaw in it or in one of its libraries would open the whole home folder.
+
+== Decision
+
+The fixed permissions cover *only the settings file*. Every other file is added to the scope while the app runs, and only if the user chose it: in a dialog (by the dialog plugin), by dropping it (by Tauri), or by opening it through the system or the terminal (by the backend). The *list of recent files lives in the backend*, because an entry grants access after a restart. A file gets onto it only if the page may already access it.
+
+== Justification
+
+The user's choice is the permission. The page cannot extend it by itself.
+
+== Alternatives
+
+[cols="1,2,2"]
+|===
+| Alternative | For it | Against it
+
+| *Access to the home folder*
+| Simple
+| Far more than needed, and still too little for files elsewhere
+
+| *All file work in own Rust commands*
+| Full control
+| Rebuilds what the plugin does, and needs the same checks
+|===
+
+== Consequences
+
+=== Positive
+
+* A flaw in the page reaches only files that were opened
+* No permission dialogs
+
+=== Negative / Risks
+
+* Each new way to open a file has to extend the scope
+* The scope only grows until the app ends

@@ -1,0 +1,22 @@
+= NabuEdit Architecture
+:keywords: nabuedit, text editor, architecture, arc42, c4, tauri, monaco
+:description: Architecture documentation of NabuEdit.
+
+NabuEdit is a slim text editor for macOS and Windows. This documentation follows the
+https://arc42.org[arc42] template, with diagrams in the https://c4model.com[C4 model].
+
+It describes the code as it is in version 0.1.0. What the editor does for its users is in the
+https://github.com/huber-and/nabuedit#readme[README].
+
+* xref:01:index.adoc[1. Introduction and Goals]
+* xref:02:index.adoc[2. Architecture Constraints]
+* xref:03:index.adoc[3. System Scope and Context]
+* xref:04:index.adoc[4. Solution Strategy]
+* xref:05:index.adoc[5. Building Block View]
+* xref:06:index.adoc[6. Runtime View]
+* xref:07:index.adoc[7. Deployment View]
+* xref:08:index.adoc[8. Cross-cutting Concepts]
+* xref:09:index.adoc[9. Architecture Decisions]
+* xref:10:index.adoc[10. Quality Requirements]
+* xref:11:index.adoc[11. Risks and Technical Debt]
+* xref:12:index.adoc[12. Glossary]

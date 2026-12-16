@@ -1,0 +1,28 @@
+[[section-technical-risks]]
+= 11. Risks and Technical Debt
+
+== Risks
+
+[cols="1,3,3"]
+|===
+| Risk | Effect | Answer
+
+| The private key for updates is lost | Installed apps accept no further updates. Users have to install by hand. | The
+key and its password are kept outside GitHub as well.
+| The builds have no paid certificate | The warning at the first start deters users. A company may block the app. | The
+README explains the way around it. A certificate can be added later.
+| Monaco changes its modules | The imports and the alias for DOMPurify depend on paths inside the package. | Exact
+versions, and a look at the bundle after every upgrade.
+| The app adds a method to Tauri's macOS delegate | A new Tauri version may bring its own. | `macos_quit.rs` is small and
+can go once https://github.com/tauri-apps/tauri/issues/9198[tauri#9198] is solved.
+| A save is interrupted | Files are written in place, so a crash or a full disk during the write can leave a damaged
+file. | The text is still in the tab unless the app itself crashed. Writing to a temporary file first would cure it.
+|===
+
+== Technical debt
+
+* `main.ts` has over a thousand lines and no unit tests. Comparison, logs and files could become modules of their own.
+* Views and dialogs are tried by hand or in the browser. There are no automated tests of the user interface.
+* Changed files are found by asking every two seconds. With very many tabs on a network drive this may become noticeable.
+* The whole text of a large log is in memory several times over, see the 600 MB in
+xref:10:index.adoc[chapter 10].

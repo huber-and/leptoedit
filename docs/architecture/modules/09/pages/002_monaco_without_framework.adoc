@@ -1,0 +1,47 @@
+[[adr-nabuedit-002]]
+= ADR-NABUEDIT-002: Monaco Editor without a UI Framework
+
+* *Status:* ✅ Accepted
+* *Date:* 2026-12-15
+* *Context:* An editor component, and a way to build the user interface around it.
+
+== Context and Problem Statement
+
+The app needs editing, search, syntax colours, folding and a comparison of two texts. Around it there are a tab bar, a toolbar, a status bar and a few dialogs.
+
+== Decision
+
+We use the *Monaco Editor* and plain *TypeScript* with the DOM. Monaco is loaded in parts: the core, all editor features and the languages the app supports.
+
+== Justification
+
+Monaco brings the comparison with alignment, inline view and navigation, which is a core task of the app. The rest of the user interface is small and changes in few places, so a framework would add more concepts than it saves code.
+
+== Alternatives
+
+[cols="1,2,2"]
+|===
+| Alternative | For it | Against it
+
+| *CodeMirror 6*
+| Smaller and very modular
+| The comparison is a separate package and offers less
+
+| *Monaco with React or Svelte*
+| Declarative user interface
+| Monaco keeps its own state, and the two would have to be kept in step
+|===
+
+== Consequences
+
+=== Positive
+
+* Editing feels familiar to users of VS Code
+* The comparison works on the same models as the tabs
+* Few dependencies
+
+=== Negative / Risks
+
+* Monaco makes up most of the page
+* The state of buttons and bars is updated by hand
+* Paths inside the package may change with a new version

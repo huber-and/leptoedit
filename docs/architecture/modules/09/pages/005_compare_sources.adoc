@@ -1,0 +1,46 @@
+[[adr-nabuedit-005]]
+= ADR-NABUEDIT-005: A Comparison Works on Two Sources
+
+* *Status:* ✅ Accepted
+* *Date:* 2026-12-16
+* *Context:* Tabs, the clipboard and later other origins are compared.
+
+== Context and Problem Statement
+
+Tabs and the clipboard are compared, then binary files came, and objects from a Kubernetes cluster may follow. At first the comparison was a tab of its own and could copy in one direction only.
+
+== Decision
+
+A comparison takes two *`CompareSource`* objects: a title, a Monaco model, whether the comparison owns it and whether it is read-only. Tabs *lend* their model, other sources create one that ends with the comparison. It is shown in a *dialog of its own* above the window, and differences can be copied to *either side*.
+
+== Justification
+
+Changes in the comparison are changes in the tab, with the same undo history and no copying back. A new origin only has to deliver text. The dialog makes clear that the comparison is a task with an end and not another file.
+
+== Alternatives
+
+[cols="1,2,2"]
+|===
+| Alternative | For it | Against it
+
+| *Compare copies of the text*
+| No side effects
+| Changes would have to be carried back, and undo would be separate
+
+| *A tab for each comparison*
+| Several at once
+| Unclear what saving and closing mean. It was tried and replaced
+|===
+
+== Consequences
+
+=== Positive
+
+* A further origin needs no change to the dialog
+* Both sides stay editable
+
+=== Negative / Risks
+
+* Only one comparison at a time
+* Other tabs cannot be reached while it is open
+* Monaco copies in one direction only, so the arrows are our own

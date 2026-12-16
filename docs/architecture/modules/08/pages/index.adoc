@@ -1,0 +1,59 @@
+[[section-concepts]]
+= 8. Cross-cutting Concepts
+
+== Unsaved text
+
+A tab remembers the version of its model that matches the file. Monaco gives a state its old number back when the
+user undoes a change, so undoing everything removes the mark. A different encoding counts as a change as well. Hex tabs
+follow the same scheme with their own undo history.
+
+== Text and bytes
+
+Files are read as bytes. A byte order mark decides the encoding. Without one, valid UTF-8 is read as such, and
+anything else as Windows-1252. Binary data opens in the hex view. The user can pick another encoding. Byte order mark and line endings are
+kept. Encoding works on pieces of the model, because one string cannot hold very large texts.
+
+== Commands
+
+Every command has one entry in `commands.ts` with its label and shortcut. Menu, toolbar and command palette use it. The
+WebViews differ in whether the page or the native menu sees a shortcut first, and some report it to both. The
+`Dispatcher` drops the second report.
+
+== Settings
+
+`settings.ts` describes each setting once: label, type, default and limits. The type of the settings object, the
+validation of the file and the dialog follow from that. An invalid value falls back to its default and is reported by
+name. See xref:09:008_settings_and_languages.adoc[ADR-NABUEDIT-008].
+
+== Languages
+
+`t('Deutsch', 'English')` holds both texts side by side. The language is fixed before the other modules load, so
+a change takes effect at the next start.
+
+== Errors
+
+Errors appear in the status bar and do not block. The app asks only where text could be lost: closing, overwriting,
+reloading, changing the encoding, updating. Problems on the side, such as the list of recent files, go to the console.
+
+== Security
+
+[cols="1,3"]
+|===
+| Topic | Measure
+
+| *File access* | The page may read and write only files the user picked, dropped or opened through the system. See
+xref:09:004_file_access.adoc[ADR-NABUEDIT-004].
+| *Page* | The content security policy allows only scripts of the app and no connections except to the backend. Styles
+may be inline, because Monaco needs them.
+| *Updates* | The backend alone talks to GitHub. An update without a valid signature is refused.
+| *Dependencies* | DOMPurify is taken from its package instead of the copy inside Monaco, so fixes reach the app.
+Dependabot and CodeQL watch the repository.
+| *Build* | Actions are pinned to commits. Only tag builds are handed the signing key.
+|===
+
+== Testing
+
+* *Unit tests* (Vitest) cover the modules that work on text and bytes. The Rust list of recent files has tests of its own.
+* *In the browser:* `npm run dev` serves the page with a stand-in for the backend (`dev/mock-tauri.ts`). Files,
+answers to dialogs and the clipboard can be set from the console.
+* *By hand:* shortcuts, menus, the setup and updates need the real app on both systems.

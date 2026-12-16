@@ -1,0 +1,45 @@
+[[adr-nabuedit-006]]
+= ADR-NABUEDIT-006: Validate First, Then Format
+
+* *Status:* ✅ Accepted
+* *Date:* 2026-12-15
+* *Context:* Formatting must never damage a document.
+
+== Context and Problem Statement
+
+Formatters are lenient. Some repair a broken document in silence, and a detour over JavaScript objects rounds large numbers and drops duplicate keys.
+
+== Decision
+
+Every document is *validated before* it is formatted, and an invalid one is left alone with line and column. JSON is checked strictly and formatted with `jsonc-parser`. *Minifying and sorting work on the source text*, not on parsed values. YAML and XML are formatted by *Prettier*, and the nesting of XML tags is checked before. The result replaces the text as one undoable step.
+
+== Justification
+
+The user can format without reading the result line by line. Prettier is loaded at its first use, so it does not slow down the start.
+
+== Alternatives
+
+[cols="1,2,2"]
+|===
+| Alternative | For it | Against it
+
+| *`JSON.parse` and `JSON.stringify`*
+| No dependency
+| Rounds numbers, drops duplicate keys, and the position of an error differs between WebViews
+
+| *Format what can be formatted*
+| Helps with fragments
+| The user does not notice what was changed
+|===
+
+== Consequences
+
+=== Positive
+
+* Numbers, escapes and comments keep their spelling
+* Errors have a position
+
+=== Negative / Risks
+
+* A document with one error is not formatted at all
+* XML with a DTD inside is not supported

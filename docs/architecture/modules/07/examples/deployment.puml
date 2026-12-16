@@ -1,0 +1,19 @@
+@startuml deployment
+!include <C4/C4_Deployment>
+LAYOUT_WITH_LEGEND()
+title Deployment - NabuEdit
+
+Deployment_Node(gh, "GitHub") {
+  Deployment_Node(actions, "Actions", "build.yml") {
+    Container(build, "Builds", "macOS, Windows x64, Windows ARM64", "Test, package, sign updates")
+  }
+  Container(release, "Release", "Installers, latest.json", "Draft until published by hand")
+}
+Deployment_Node(pc, "Computer of the user", "macOS or Windows") {
+  Container(app, "NabuEdit", "Tauri app", "Uses the WebView of the system")
+  ContainerDb(config, "Config folder", "JSON", "Settings, recent files, window")
+}
+Rel(build, release, "Uploads")
+Rel(app, release, "Looks for updates", "HTTPS")
+Rel(app, config, "Reads and writes")
+@enduml

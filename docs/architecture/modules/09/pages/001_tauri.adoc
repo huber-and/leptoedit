@@ -1,0 +1,47 @@
+[[adr-nabuedit-001]]
+= ADR-NABUEDIT-001: Tauri 2 with the WebView of the System
+
+* *Status:* ✅ Accepted
+* *Date:* 2026-12-15
+* *Context:* One slim app for macOS and Windows.
+
+== Context and Problem Statement
+
+The editor has to run on macOS and Windows from one code base, start quickly and stay small. It needs a native menu, file dialogs and file associations.
+
+== Decision
+
+We use *Tauri 2*. The user interface is a page in the WebView of the system, the native part is written in Rust and kept small.
+
+== Justification
+
+The WebView is already on the computer, so the installers stay below 10 MB. The page gives access to mature editor components. Tauri's permissions fit an app that should only touch the files the user picked.
+
+== Alternatives
+
+[cols="1,2,2"]
+|===
+| Alternative | For it | Against it
+
+| *Electron*
+| The same browser engine everywhere, a large community
+| Ships its own browser with every app, which contradicts the goal of a slim app
+
+| *Native apps*
+| The best fit to each system
+| Two code bases, and no editor component that covers both
+|===
+
+== Consequences
+
+=== Positive
+
+* Small installers
+* One code base, with few lines for a single system
+* The backend can restrict what the page may do
+
+=== Negative / Risks
+
+* Two browser engines to try, with different shortcuts, focus and fonts
+* Old systems limit which web features can be used
+* Gaps in Tauri need native code, as for quitting on macOS

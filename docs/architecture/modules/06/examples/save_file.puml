@@ -1,0 +1,19 @@
+@startuml save_file
+skinparam shadowing false
+actor User
+participant Page
+participant Backend
+User -> Page : Save
+opt no file yet
+  Page -> User : save dialog
+end
+Page -> Backend : size and time of the file
+opt changed since it was read
+  Page -> User : overwrite, reload or cancel?
+end
+Page -> Page : clean-ups the user switched on
+Page -> Page : encode in pieces
+note right : stops if the encoding\nlacks a character
+Page -> Backend : write the bytes
+Page -> Page : remember version, size and time
+@enduml

@@ -1,0 +1,45 @@
+[[adr-nabuedit-009]]
+= ADR-NABUEDIT-009: Builds without a Paid Certificate
+
+* *Status:* ✅ Accepted
+* *Date:* 2026-12-15
+* *Context:* Certificates cost money every year.
+
+== Context and Problem Statement
+
+macOS and Windows warn about apps whose publisher they cannot verify. Certificates remove the warning and cost a yearly fee.
+
+== Decision
+
+The builds carry an *ad-hoc signature* on macOS and *none* on Windows. README and release notes explain the first start.
+
+== Justification
+
+The app is free and its audience small. The ad-hoc signature is needed because Apple silicon refuses unsigned code.
+
+== Alternatives
+
+[cols="1,2,2"]
+|===
+| Alternative | For it | Against it
+
+| *Apple Developer ID and a Windows certificate*
+| No warning
+| Yearly cost and effort
+
+| *Distribution through the app stores*
+| Trusted source
+| Accounts, reviews and a sandbox that does not fit the terminal command
+|===
+
+== Consequences
+
+=== Positive
+
+* No cost, no accounts
+* Can be changed later without touching the app
+
+=== Negative / Risks
+
+* A warning at the first start
+* Some companies block such apps
