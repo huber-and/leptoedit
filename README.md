@@ -109,6 +109,8 @@ logs when they open, and the hex view. The values are stored in `settings.json` 
 ## Installing
 
 Download the installer from the [releases](https://github.com/huber-and/nabuedit/releases).
+For Windows, take `x64` for Intel and AMD processors and `arm64` for ARM devices, including Windows in a
+virtual machine on a Mac with Apple silicon.
 
 The builds are not notarised or signed with a certificate, so the system warns on first start:
 
