@@ -4,9 +4,11 @@ import type { Comparing } from './comparing';
 import type { LanguageId } from './detect';
 import { askEncodingUse, confirmCloseTab, confirmDiscard, confirmOverwrite } from './dialogs';
 import { loadFile, pickSavePath, readStamp, sameStamp, saveFile } from './files';
+import type { DocumentView } from './document-view';
 import { HexDocument } from './hex-document';
 import type { HexView } from './hex-view';
 import { t } from './i18n';
+import type { Kube } from './kube';
 import type { Logs } from './logs';
 import { modelText, monaco, textChunks } from './monaco-setup';
 import type { RecentFiles } from './recent';
@@ -19,11 +21,13 @@ export function createDocuments(app: App, parts: {
   logs: Logs;
   textActions: TextActions;
   hexView: HexView;
+  view: DocumentView;
+  kube: Kube;
   recentFiles: () => RecentFiles;
   comparing: () => Comparing;
 }) {
   const { editor, statusBar, tabs, updateStatus } = app;
-  const { logs, textActions, hexView } = parts;
+  const { logs, textActions, hexView, view, kube } = parts;
   let checkingFiles = false;
 
   async function openPath(path: string): Promise<void> {
@@ -46,14 +50,19 @@ export function createDocuments(app: App, parts: {
       : tabs.addHexFile(path, file.name, new HexDocument(file.bytes), file.stamp);
     tabs.activate(opened);
     rememberFile(path);
-    const isCompared = replaced.kind === 'document' && parts.comparing().current?.uses(replaced.model);
-    const isBlank = replaced.path === undefined && !hasUnsavedText(replaced) && !isCompared;
-    if (isBlank) tabs.remove(replaced);
+    removeBlank(replaced);
     if (notText) statusBar.info(t(`${notText} Sie wird als Hex angezeigt.`, `${notText} It is shown as hex.`));
     if (decoded?.encoding === 'windows-1252') {
       statusBar.info(t('Die Datei ist nicht UTF-8 und wird als Windows-1252 gelesen. Die Kodierung lässt sich hier unten ändern.', 'The file is not UTF-8 and is read as Windows-1252. You can change the encoding down here.'));
     }
     if (decoded?.mixedEol) statusBar.info(t('Gemischte Zeilenenden werden beim Sichern vereinheitlicht.', 'Mixed line endings will be unified on save.'));
+  }
+
+  /** The empty tab of the start makes room for what was opened. */
+  function removeBlank(tab: FileTab): void {
+    if (tab.path !== undefined || hasUnsavedText(tab)) return;
+    if (tab.kind === 'document' && (tab.origin || parts.comparing().current?.uses(tab.model))) return;
+    tabs.remove(tab);
   }
 
   /** Runs on the side: a problem with the list must not get in the way of the file itself. */
@@ -112,7 +121,7 @@ export function createDocuments(app: App, parts: {
   /** Returns false when the user cancelled or writing failed. */
   async function saveTab(tab: FileTab, askForPath: boolean): Promise<boolean> {
     const language = tab.kind === 'document' ? (tab.model.getLanguageId() as LanguageId) : undefined;
-    const path = (!askForPath && tab.path) || (await pickSavePath(tab.title, language, tab.path));
+    const path = (!askForPath && tab.path) || (await pickSavePath((tab.kind === 'document' && tab.origin?.name) || tab.title, language, tab.path));
     if (!path) return false;
     if (tab.kind === 'document' && tab.follower) {
       statusBar.info(t('Während des Mitlesens wird nicht gesichert.', 'Saving is off while the file is being followed.'));
@@ -136,6 +145,10 @@ export function createDocuments(app: App, parts: {
     tab.stamp = await readStamp(path).catch(() => undefined);
     tab.outdated = false;
     tab.untitledNumber = undefined;
+    if (tab.kind === 'document' && tab.origin) {
+      tab.origin = undefined;
+      if (tab === tabs.active) view.showDocument(tab);
+    }
     tabs.markSaved(tab, version);
     statusBar.info(t('Gesichert', 'Saved'));
     return true;
@@ -150,6 +163,7 @@ export function createDocuments(app: App, parts: {
 
   /** Replaces the tab's content with the file's. Throws when the file does not fit the view any more. */
   async function reloadTab(tab: FileTab, encoding = tab.chosenEncoding): Promise<void> {
+    if (tab.kind === 'document' && tab.origin) return replaceText(tab, await kube.text(tab.origin));
     const file = await loadFile(tab.path!);
     if (tab.kind === 'hex') {
       tab.document.reset(file.bytes);
@@ -188,9 +202,16 @@ export function createDocuments(app: App, parts: {
     }
   }
 
+  /** For a text that comes from somewhere else than a file. */
+  function replaceText(tab: DocumentTab, text: string): void {
+    if (tab.model.isDisposed()) return;
+    logs.replaceContent(tab, text);
+    tabs.markSaved(tab, currentVersion(tab));
+  }
+
   async function reloadActive(): Promise<void> {
     const tab = tabs.active;
-    if (!tab.path) return statusBar.info(t('Dieser Tab gehört zu keiner Datei.', 'This tab does not belong to a file.'));
+    if (!tab.path && !(tab.kind === 'document' && tab.origin)) return statusBar.info(t('Dieser Tab gehört zu keiner Datei.', 'This tab does not belong to a file.'));
     if (tab.kind === 'document' && tab.follower) return;
     const text = t(`Die Änderungen in „${tab.title}“ gehen verloren.`, `The changes in “${tab.title}” will be lost.`);
     if (hasUnsavedText(tab) && !(await confirmDiscard(t('Neu laden', 'Reload'), text))) return;
@@ -259,7 +280,7 @@ export function createDocuments(app: App, parts: {
     for (const tab of closing) if (!(await closeTab(tab))) return;
   }
 
-  return { openPath, rememberFile, openRecent, openPaths, openRequests, contentBytes, tidyBeforeSave, saveTab, changedOnDisk, reloadTab, checkFiles, reloadActive, mustConfirm, toggleHex, showAsText, changeEncoding, closeTab, closeTabs };
+  return { removeBlank, replaceText, openPath, rememberFile, openRecent, openPaths, openRequests, contentBytes, tidyBeforeSave, saveTab, changedOnDisk, reloadTab, checkFiles, reloadActive, mustConfirm, toggleHex, showAsText, changeEncoding, closeTab, closeTabs };
 }
 
 /** What was added at the end, or undefined when anything else changed. */

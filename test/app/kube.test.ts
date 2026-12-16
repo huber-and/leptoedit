@@ -1,85 +1,162 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, test } from 'vitest';
-import { message, mock, open, reset, run, settle, titles, write } from './start';
+import { editor, message, mock, open, read, reset, run, settle, shown, tab, titles, type, write } from './start';
 import { monaco } from '../../src/monaco-setup';
 
 const picker = () => document.querySelector<HTMLDialogElement>('.kube-picker')!;
-const field = (side: 'left' | 'right', label: string) =>
-  [...picker().querySelectorAll('fieldset')[side === 'left' ? 0 : 1]!.querySelectorAll('label')].find((item) => item.firstChild!.textContent === label)!;
-const list = (side: 'left' | 'right', label: string) => field(side, label).querySelector('select')!;
-async function choose(side: 'left' | 'right', label: string, text: string): Promise<void> {
-  const select = list(side, label);
-  select.selectedIndex = [...select.options].findIndex((option) => option.text === text);
-  expect(select.selectedIndex, text).toBeGreaterThanOrEqual(0);
-  select.dispatchEvent(new Event('change'));
-  await settle();
+/** The node at the end of the labels, or undefined. */
+function node(...path: string[]): HTMLElement | undefined {
+  let list: Element | null = picker().querySelector('.tree');
+  let found: HTMLElement | undefined;
+  for (const label of path) {
+    found = [...(list?.children ?? [])].find((item) => item.getAttribute('aria-label') === label) as HTMLElement | undefined;
+    list = found?.querySelector(':scope > ul') ?? null;
+  }
+  return found;
 }
-const button = (label: string) => [...picker().querySelectorAll('button')].find((item) => item.textContent === label)!;
+/** Opens what is still closed on the way and clicks the last node. */
+async function click(...path: string[]): Promise<void> {
+  for (let length = 1; length <= path.length; length++) {
+    const item = node(...path.slice(0, length))!;
+    expect(item, path.slice(0, length).join('/')).toBeDefined();
+    if (length < path.length && item.getAttribute('aria-expanded') === 'true') continue;
+    item.querySelector<HTMLElement>('.tree-row')!.click();
+    await settle();
+  }
+}
+const submit = () => picker().querySelector<HTMLButtonElement>('button.primary')!;
+async function openObjects(...paths: string[][]): Promise<void> {
+  await run('openKube');
+  await settle();
+  for (const path of paths) await click(...path);
+  submit().click();
+  await settle(100);
+}
+async function compareSuggested(): Promise<void> {
+  const opened = run('compareTabs');
+  await settle();
+  document.querySelector<HTMLButtonElement>('.compare-picker button.primary')!.click();
+  await opened;
+  await settle(50);
+}
 const compared = () => monaco.editor.getDiffEditors()[0]!.getModel()!;
+const saveButton = () => [...document.querySelectorAll<HTMLButtonElement>('#comparebar button')].find((item) => item.textContent === 'Save')!;
+const key = (name: string) => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+const TEST_DB = ['test', 'default', 'Secrets', 'db'];
+const PROD_DB = ['prod', 'default', 'Secrets', 'db'];
+const PROD_APP = ['prod', 'default', 'ConfigMaps', 'app'];
 
 beforeEach(async () => {
-  if (picker()) button('Cancel').click();
+  picker()?.close();
   await reset();
 });
 
-test('compares the same secret of two clusters, decoded and read-only', async () => {
-  await run('compareKube');
-  await settle();
-  expect(list('left', 'Source').selectedOptions[0]!.text).toBe('test');
-  expect(button('Compare').disabled).toBe(true);
-  await choose('left', 'Kind', 'Secret');
-  await choose('right', 'Source', 'prod');
-  expect([list('right', 'Kind').value, list('right', 'Name').value]).toEqual(['Secret', 'db']);
-  button('Compare').click();
-  await settle(100);
+test('opens two secrets as tabs and compares them', async () => {
+  await openObjects(TEST_DB, PROD_DB);
+  expect(titles()).toEqual(['*db (test / default)', 'db (prod / default)']);
+  expect(shown()).toContain('password: test-only');
+  expect(editor.getRawOptions().readOnly).toBe(true);
+  expect(tab('db (test / default)').classList.contains('dirty')).toBe(false);
+  await compareSuggested();
   expect(compared().original.getValue()).toContain('password: test-only');
   expect(compared().modified.getValue()).toContain('password: other');
-  expect(document.querySelector('#compare h2')!.textContent).toBe('Secret db (test / default) ↔ Secret db (prod / default)');
+  expect(saveButton().disabled).toBe(true);
   await run('close');
-  expect(document.querySelector('#compare[open]')).toBeNull();
-  expect(titles()).toHaveLength(1);
   expect([...mock.files.keys()]).toEqual([]);
 });
 
-test('compares a manifest in a tab by its content', async () => {
-  write('/d/app.yaml', 'kind: ConfigMap\nmetadata: {name: x}\ndata:\n  level: INFO\n');
-  await open('/d/app.yaml');
-  await run('compareKube');
-  await settle();
-  await choose('left', 'Kind', 'ConfigMap');
-  await choose('right', 'Source', 'app.yaml');
-  button('Compare').click();
-  await settle(100);
-  expect(compared().modified.getValue()).toBe('kind: ConfigMap\ndata:\n  level: INFO\n');
+test('reloads an object, and does so too when it is opened again', async () => {
+  const [secret] = mock.kube.prod!.default!.filter(({ kind }) => kind === 'Secret');
+  await openObjects(PROD_DB);
+  secret!.data!.user = btoa('first');
+  await run('reload');
+  expect(shown()).toContain('user: first');
+  secret!.data!.user = btoa('shop');
+  await run('new');
+  await openObjects(PROD_DB);
+  expect(titles()).toEqual(['*db (prod / default)']);
+  expect(shown()).toContain('user: shop');
+  expect(tab('db (prod / default)').classList.contains('dirty')).toBe(false);
+});
+
+test('cannot be changed until it is saved as a file', async () => {
+  await openObjects(PROD_APP);
+  const before = shown();
+  for (const command of ['sortKeys', 'base64Encode', 'hex']) await run(command);
+  expect(shown()).toBe(before);
+  mock.answers.push('/d/app.yaml');
+  await run('save');
+  expect(read('/d/app.yaml')).toBe(before);
+  expect(titles()).toEqual(['*app.yaml']);
+  expect(editor.getRawOptions().readOnly).toBe(false);
+  type('# mine\n');
+  await run('save');
+  expect(read('/d/app.yaml')).toBe(`${before}# mine\n`);
+});
+
+test.each([
+  ['a manifest by its content', 'kind: ConfigMap\nmetadata: {name: x}\ndata:\n  level: INFO\n', 'kind: ConfigMap\ndata:\n  level: INFO\n', true],
+  ['another text as it is', 'level: INFO\n', 'level: INFO\n', false],
+])('is compared with %s', async (_name, text, expected, locked) => {
+  write('/d/a.yaml', text);
+  await openObjects(PROD_APP);
+  await open('/d/a.yaml');
+  await compareSuggested();
+  expect(compared().original.getValue()).toBe(expected);
+  expect(compared().modified.getValue()).toContain('url=http://prod');
+  expect(saveButton().disabled).toBe(locked);
   await run('close');
 });
 
-test('lets the user type a namespace that cannot be listed', async () => {
-  await run('compareKube');
-  await settle();
-  await choose('right', 'Kind', 'ConfigMap');
-  await choose('right', 'Source', 'restricted');
-  const input = field('right', 'Namespace').querySelector('input')!;
-  expect(input.hidden).toBe(false);
-  expect(list('right', 'Name').value).toBe('app');
+test('lets the user name a namespace that cannot be listed', async () => {
+  await run('openKube');
+  await click('restricted');
+  expect(node('restricted', 'default')).toBeDefined();
+  const input = node('restricted')!.querySelector('input')!;
   input.value = 'shop';
-  input.dispatchEvent(new Event('change'));
+  input.focus();
+  key('Enter');
   await settle();
-  expect(list('right', 'Name').options).toHaveLength(0);
-  expect(button('Compare').disabled).toBe(true);
+  await click('restricted', 'shop', 'Secrets');
+  expect(node('restricted', 'shop', 'Secrets')!.textContent).toContain('There are none here.');
+  expect(submit().disabled).toBe(true);
 });
 
 test('stays open when an object cannot be read', async () => {
-  await run('compareKube');
-  await settle();
-  await choose('left', 'Kind', 'ConfigMap');
-  await choose('left', 'Name', 'gone');
-  await choose('right', 'Source', 'prod');
-  await choose('right', 'Kind', 'ConfigMap');
-  button('Compare').click();
-  await settle(100);
+  await openObjects(['test', 'default', 'ConfigMaps', 'gone']);
   expect(picker().querySelector('.kube-status.error')!.textContent).toContain('not found');
-  expect(button('Compare').disabled).toBe(false);
+  expect(submit().disabled).toBe(false);
+  expect(titles()).toHaveLength(1);
+});
+
+test('shows a failure in its branch and tries again when that is opened again', async () => {
+  const objects = mock.kube.restricted!;
+  Object.defineProperty(mock.kube, 'restricted', { configurable: true, enumerable: true, get: () => { throw new Error('offline'); } });
+  await run('openKube');
+  await click('restricted', 'default', 'Secrets');
+  expect(node('restricted', 'default', 'Secrets')!.querySelector('.error')!.textContent).toBe('offline');
+  Object.defineProperty(mock.kube, 'restricted', { configurable: true, enumerable: true, writable: true, value: objects });
+  await click('restricted', 'default', 'Secrets');
+  await click('restricted', 'default', 'Secrets');
+  expect(node('restricted', 'default', 'Secrets')!.querySelector('.error')).toBeNull();
+});
+
+test('works with the keyboard', async () => {
+  await run('openKube');
+  await settle();
+  node('restricted')!.focus();
+  key('ArrowRight');
+  await settle();
+  for (const name of ['ArrowDown', 'ArrowRight']) key(name);
+  await settle();
+  for (const name of ['c', 'ArrowRight']) key(name);
+  await settle();
+  for (const name of ['a', ' ']) key(name);
+  expect(document.activeElement).toBe(node('restricted', 'default', 'ConfigMaps', 'app'));
+  expect(node('restricted', 'default', 'ConfigMaps', 'app')!.getAttribute('aria-selected')).toBe('true');
+  key('Enter');
+  await settle(50);
+  expect(titles()).toEqual(['*app (restricted / default)']);
 });
 
 test('uses the configured paths and reports a wrong one', async () => {
@@ -91,7 +168,7 @@ test('uses the configured paths and reports a wrong one', async () => {
   expect(path.querySelector('input')!.value).toBe('/missing');
   document.querySelector<HTMLButtonElement>('.settings-dialog button.primary')!.click();
   await settle();
-  await run('compareKube');
+  await run('openKube');
   expect(picker()).toBeNull();
   expect(message()).toBe('kubectl not found: /missing');
 });

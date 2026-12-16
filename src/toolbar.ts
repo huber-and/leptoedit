@@ -10,6 +10,7 @@ interface Item {
 const LEFT: ReadonlyArray<Item | '-'> = [
   { id: 'new', icon: 'new-file' },
   { id: 'open', icon: 'folder-opened' },
+  { id: 'openKube', icon: 'cloud-download' },
   { id: 'save', icon: 'save' },
   { id: 'reload', icon: 'refresh' },
   '-',

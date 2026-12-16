@@ -49,6 +49,7 @@ interface Mock {
   clipboard: string;
   answers: unknown[];
   log: string[];
+  kube: Record<string, Record<string, Array<{ kind: string; data?: Record<string, string> }>>>;
 }
 export const mock = (window as unknown as { __mock: Mock }).__mock;
 export const [editor] = monaco.editor.getEditors() as [import('monaco-editor/editor').editor.IStandaloneCodeEditor];

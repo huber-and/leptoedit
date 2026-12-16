@@ -2,6 +2,17 @@
 export const KUBE_KINDS = ['ConfigMap', 'Secret'] as const;
 export type KubeKind = (typeof KUBE_KINDS)[number];
 
+/** Names an object of a cluster. */
+export interface KubeRef {
+  readonly context: string;
+  readonly namespace: string;
+  readonly kind: KubeKind;
+  readonly name: string;
+}
+
+export const describeObject = ({ kind, name, context, namespace }: KubeRef) => `${kind} ${name} (${context} / ${namespace})`;
+export const sameObject = (a: KubeRef, b: KubeRef) => describeObject(a) === describeObject(b);
+
 interface KubeObject {
   kind: KubeKind;
   type?: string;

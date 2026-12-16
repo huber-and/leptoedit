@@ -1,12 +1,12 @@
 import { t } from './i18n';
 
 export type CommandId =
-  | 'new' | 'open' | 'close' | 'closeOthers' | 'closeAll' | 'save' | 'saveAs' | 'settings' | 'checkUpdates' | 'quit'
+  | 'new' | 'open' | 'openKube' | 'close' | 'closeOthers' | 'closeAll' | 'save' | 'saveAs' | 'settings' | 'checkUpdates' | 'quit'
   | 'undo' | 'redo' | 'find' | 'replace'
   | 'format' | 'minify' | 'sortKeys' | 'convert'
   | 'base64Encode' | 'base64Decode' | 'urlEncode' | 'urlDecode' | 'jwtDecode'
   | 'filter' | 'foldTraces' | 'follow' | 'reload'
-  | 'compareTabs' | 'compareClipboard' | 'compareKube' | 'formatBoth' | 'toggleLayout' | 'nextDiff' | 'previousDiff'
+  | 'compareTabs' | 'compareClipboard' | 'formatBoth' | 'toggleLayout' | 'nextDiff' | 'previousDiff'
   | 'nextTab' | 'previousTab' | 'toggleWrap' | 'hex' | 'zoomIn' | 'zoomOut' | 'zoomReset' | 'palette';
 
 export interface Command {
@@ -20,6 +20,7 @@ export interface Command {
 export const COMMANDS: Record<CommandId, Command> = {
   new: { label: t('Neuer Tab', 'New Tab'), keys: 'CmdOrCtrl+N' },
   open: { label: t('Öffnen …', 'Open …'), keys: 'CmdOrCtrl+O' },
+  openKube: { label: t('Aus Kubernetes öffnen …', 'Open from Kubernetes …') },
   close: { label: t('Tab schließen', 'Close Tab'), keys: 'CmdOrCtrl+W' },
   closeOthers: { label: t('Andere Tabs schließen', 'Close Other Tabs') },
   closeAll: { label: t('Alle Tabs schließen', 'Close All Tabs') },
@@ -47,7 +48,6 @@ export const COMMANDS: Record<CommandId, Command> = {
   reload: { label: t('Neu laden', 'Reload') },
   compareTabs: { label: t('Tabs vergleichen …', 'Compare Tabs …'), keys: 'CmdOrCtrl+Shift+D' },
   compareClipboard: { label: t('Mit Zwischenablage vergleichen', 'Compare with Clipboard'), keys: 'CmdOrCtrl+Alt+D' },
-  compareKube: { label: t('Kubernetes-Objekte vergleichen …', 'Compare Kubernetes Objects …') },
   formatBoth: { label: t('Beide Seiten formatieren', 'Format Both Sides') },
   toggleLayout: { label: t('Nebeneinander / Inline umschalten', 'Toggle Side by Side / Inline') },
   nextDiff: { label: t('Nächster Unterschied', 'Next Difference'), keys: 'F7' },

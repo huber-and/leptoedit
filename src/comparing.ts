@@ -6,9 +6,7 @@ import type { Documents } from './documents';
 import type { FormatOptions } from './format';
 import type { HexView } from './hex-view';
 import { t } from './i18n';
-import { Kube } from './kube';
-import { pickKubeSides, type KubeSide } from './kube-picker';
-import { manifestText, objectText } from './kube-text';
+import { manifestText } from './kube-text';
 import type { Logs } from './logs';
 import { modelText } from './monaco-setup';
 import { hasUnsavedText, type DocumentTab } from './tabs';
@@ -32,9 +30,7 @@ export function createComparing(app: App, parts: {
 }) {
   const { editor, statusBar, tabs, updateStatus } = app;
   const { dialog: compareDialog, logs, documents, hexView, formatOptions } = parts;
-  const kube = new Kube(() => app.settings);
   let comparison: Comparison | undefined;
-  let readingContexts = false;
 
   async function formatComparison(): Promise<void> {
     if (!comparison) return;
@@ -47,7 +43,7 @@ export function createComparing(app: App, parts: {
     const picked = await pickTabs(tabs.all, tabs.active);
     if (!picked) return;
     const [left, right] = picked;
-    if (left.kind === 'document' && right.kind === 'document') return openComparison(tabSource(left, logs.shouldFollow(left)), tabSource(right, logs.shouldFollow(right)));
+    if (left.kind === 'document' && right.kind === 'document') return openComparison(...(await textSources(left, right)));
     // As soon as one side is binary, both are compared byte by byte.
     const [leftBytes, rightBytes] = [documents.contentBytes(left), documents.contentBytes(right)];
     if (Math.max(leftBytes.length, rightBytes.length) > MAX_HEX_COMPARE_BYTES) {
@@ -61,32 +57,20 @@ export function createComparing(app: App, parts: {
     if (tab.kind !== 'document') return statusBar.info(t('Bitte zuerst einen Text-Tab auswählen.', 'Please select a text tab first.'));
     const clipboard = await clipboardSource();
     if (!clipboard) return statusBar.info(t('Die Zwischenablage enthält keinen Text.', 'The clipboard contains no text.'));
-    openComparison(tabSource(tab, logs.shouldFollow(tab)), clipboard);
+    openComparison(lend(tab), clipboard);
   }
 
-  async function compareKube(): Promise<void> {
-    if (readingContexts) return;
-    readingContexts = true;
-    const config = await kube.contexts().finally(() => (readingContexts = false));
-    if (config.contexts.length === 0) return statusBar.error(t('Die kubeconfig enthält keinen Kontext.', 'The kubeconfig contains no context.'));
-    // Another dialog or comparison may have been opened meanwhile.
-    if (document.querySelector('dialog[open]')) return;
-    const documents = tabs.all.filter((tab): tab is DocumentTab => tab.kind === 'document');
-    const loaded = await pickKubeSides(kube, config, documents, (...sides) => Promise.all(sides.map(kubeSource)));
-    if (loaded) openComparison(loaded[0]!(), loaded[1]!());
+  async function textSources(left: DocumentTab, right: DocumentTab): Promise<[CompareSource, CompareSource]> {
+    // An object of a cluster only shows its content, so a manifest beside it is brought into the same form.
+    const content = async (tab: DocumentTab, other: DocumentTab) => (other.origin && !tab.origin ? manifestText(modelText(tab.model)) : undefined);
+    const texts = [await content(left, right), await content(right, left)];
+    const source = (tab: DocumentTab, text: string | undefined) =>
+      text === undefined ? lend(tab) : snapshotSource(t(`${tab.title} (Inhalt)`, `${tab.title} (content)`), text);
+    return [source(left, texts[0]), source(right, texts[1])];
   }
 
-  /** Creates the model only once both sides are there, so that none is left over when one fails. */
-  async function kubeSource(side: KubeSide): Promise<() => CompareSource> {
-    if ('object' in side) {
-      const { context, namespace, kind, name } = side.object;
-      const text = await objectText(await kube.object(side.object));
-      return () => snapshotSource(`${kind} ${name} (${context} / ${namespace})`, text);
-    }
-    const { tab } = side;
-    const text = await manifestText(modelText(tab.model));
-    if (text === undefined) return () => tabSource(tab, logs.shouldFollow(tab));
-    return () => snapshotSource(t(`${tab.title} (Inhalt)`, `${tab.title} (content)`), text);
+  function lend(tab: DocumentTab): CompareSource {
+    return tabSource(tab, tab.origin !== undefined || logs.shouldFollow(tab));
   }
 
   function openComparison(left: CompareSource, right: CompareSource): void {
@@ -140,7 +124,7 @@ export function createComparing(app: App, parts: {
     get current() {
       return comparison;
     },
-    formatComparison, compareTabs, compareClipboard, compareKube, openComparison, closeComparison, saveCompared,
+    formatComparison, compareTabs, compareClipboard, openComparison, closeComparison, saveCompared,
   };
 }
 

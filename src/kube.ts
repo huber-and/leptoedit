@@ -1,17 +1,12 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { KubeKind } from './kube-text';
+import { objectText, type KubeRef } from './kube-text';
 import type { Settings } from './settings';
+
+export type { KubeRef };
 
 export interface KubeContexts {
   readonly current: string | null;
   readonly contexts: ReadonlyArray<{ readonly name: string; readonly namespace: string }>;
-}
-
-export interface KubeRef {
-  readonly context: string;
-  readonly namespace: string;
-  readonly kind: KubeKind;
-  readonly name: string;
 }
 
 /** Read access to the clusters of the kubeconfig. The backend offers nothing that writes. */
@@ -30,8 +25,9 @@ export class Kube {
     return this.call('kube_names', { ...place });
   }
 
-  async object(ref: KubeRef): Promise<Parameters<typeof import('./kube-text').objectText>[0]> {
-    return JSON.parse(await this.call<string>('kube_object', { ...ref }));
+  /** The content of an object, see `objectText`. */
+  async text(ref: KubeRef): Promise<string> {
+    return objectText(JSON.parse(await this.call<string>('kube_object', { ...ref })));
   }
 
   private call<T>(command: string, args: Record<string, string> = {}): Promise<T> {

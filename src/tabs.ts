@@ -5,6 +5,7 @@ import type { Follower } from './follow';
 import type { HexDocument } from './hex-document';
 import { initialHexState, type HexViewState } from './hex-view';
 import type { FilteredView, FilterInput } from './log-view';
+import { describeObject, type KubeRef } from './kube-text';
 import { monaco } from './monaco-setup';
 import { element } from './statusbar';
 import type { Encoding } from './text-codec';
@@ -30,6 +31,8 @@ export interface DocumentTab extends FileTabBase {
   /** Encoding of the file on disk. Another one counts as an unsaved change. */
   savedEncoding: Encoding;
   languageIsManual: boolean;
+  /** Read from a cluster. The tab shows its content and cannot be changed until it is saved as a file. */
+  origin?: KubeRef;
   /** Runs only while the tab is active. */
   follower?: Follower;
   /** Switched on for a file that is not a log. For logs the setting decides. */
@@ -148,6 +151,14 @@ export class Tabs {
 
   addFile(path: string, title: string, text: string, encoding: Encoding, stamp: FileStamp): DocumentTab {
     return this.addDocument(text, { title, path, encoding, stamp });
+  }
+
+  addObject(origin: KubeRef, text: string): DocumentTab {
+    const tab = this.addDocument(text, { title: `${origin.name} (${origin.context} / ${origin.namespace})` });
+    tab.origin = origin;
+    this.setLanguage(tab, 'yaml', true);
+    this.markSaved(tab, currentVersion(tab));
+    return tab;
   }
 
   private addDocument(
@@ -277,7 +288,7 @@ export class Tabs {
       item.classList.toggle('live', tab.kind === 'document' && tab.follower !== undefined);
       item.setAttribute('role', 'tab');
       item.setAttribute('aria-selected', String(isActive));
-      const path = tab.path || tab.title;
+      const path = tab.path || (tab.kind === 'document' && tab.origin ? describeObject(tab.origin) : tab.title);
       item.title = tab.outdated ? `${path}\n${t('Von einem anderen Programm geändert', 'Changed by another program')}` : path;
       const close = element('button', 'tab-close');
       close.setAttribute('aria-label', t(`${tab.title} schließen`, `Close ${tab.title}`));

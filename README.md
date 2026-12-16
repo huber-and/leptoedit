@@ -9,14 +9,14 @@ A slim text editor for macOS and Windows. It does a few things well:
   URLs, read a JWT.
 - **Compare** two tabs, or a tab with the clipboard, in a dialog of its own. Both sides stay editable, and
   arrows copy a difference to either side. Binary files are compared byte by byte.
-- **Kubernetes.** Compare ConfigMaps and Secrets across clusters and namespaces, or with a manifest in a tab.
-  Secrets are decoded. NabuEdit only reads, through your installed `kubectl`.
+- **Kubernetes.** Open ConfigMaps and Secrets of your clusters as tabs, Secrets decoded, and compare them with each
+  other or with a manifest. NabuEdit only reads, through your installed `kubectl`.
 - **Logs.** Filter by level or text, with stack traces kept whole, fold all stack
   traces at once, and follow a growing file. German Java level names are understood too.
 - **Hex.** View and edit any file as bytes, and switch a text between both forms.
 - **Forget.** Text lives in memory only. There is no autosave, no session restore, no telemetry.
   Files are written only when you save. The only network access is the update
-  check, if you agree, and `kubectl` when you compare objects of a cluster.
+  check, if you agree, and `kubectl` when you open objects of a cluster.
 
 AsciiDoc, Markdown, log, shell, SQL, INI, TOML and properties files get syntax colours. Formatting a log expands its JSON lines. Drop files onto the window to open them.
 
@@ -99,9 +99,10 @@ logs and folding their stack traces, the paths to `kubectl` and the kubeconfig, 
 - Following a file makes its tab read-only until you stop. A filter only hides lines, saving always
   writes the complete text.
 - YAML to JSON drops comments, so the result opens in a new tab. YAML with anchors cannot be sorted.
-- The Kubernetes comparison shows the data without names, labels and annotations, sorted by key. Values that are
+- A tab from Kubernetes shows the data without names, labels and annotations, sorted by key. Values that are
   not text stay Base64. Without a path in the settings, `kubectl` is searched in the `PATH` and the usual folders.
-  Several kubeconfig files are separated as in `KUBECONFIG`.
+  Several kubeconfig files are separated as in `KUBECONFIG`. The tab is read-only; the reload button reads the
+  object again, and saving writes what is shown to a file.
 - The JWT view does not check the signature.
 - The hex view overwrites by default; the button or the Insert key switches to inserting. Switching
   between text and hex keeps the content but starts a new undo history.

@@ -16,8 +16,9 @@ cloud provider.
 The backend runs the *installed `kubectl`*. The page names a context, a namespace, a kind and a name; the backend puts the
 command together and knows *only commands that read*, for ConfigMaps and Secrets.
 
-The comparison shows the *content without the metadata*, with sorted keys and decoded Secrets. Both sides are read-only. A
-manifest in a tab is brought into the same form. Anything else in a tab is compared as it is.
+Objects are chosen in a tree and *opened as tabs*. A tab shows the *content without the metadata*, with sorted keys and
+decoded Secrets. It is read-only until it is saved as a file. The usual comparison of two tabs does the rest. A manifest
+beside such a tab is brought into the same form, any other text is compared as it is.
 
 `kubectl` is searched in the `PATH` and the usual folders, since apps started from the Finder do not get the `PATH` of the
 shell. The settings can name another `kubectl` and another kubeconfig.
@@ -25,7 +26,8 @@ shell. The settings can name another `kubectl` and another kubeconfig.
 == Justification
 
 `kubectl` already knows every way of signing in, and NabuEdit handles no credentials. Whoever compares Secrets of a cluster
-has it installed. Names, ids and times always differ between two objects and would hide what matters.
+has it installed. Names, ids and times always differ between two objects and would hide what matters. As
+tabs, objects can also just be looked at, searched and reloaded, and comparing has one way for everything.
 
 == Alternatives
 
@@ -36,6 +38,10 @@ has it installed. Names, ids and times always differ between two objects and wou
 | *A Kubernetes client in the app*
 | Works without `kubectl`
 | A larger app that handles credentials, and the programs for signing in are still needed
+
+| *A comparison of its own for objects*
+| Both sides are chosen in one step
+| A second way to do the same. It was tried and replaced
 
 | *Compare the complete objects*
 | Shows labels and annotations as well
@@ -56,7 +62,7 @@ has it installed. Names, ids and times always differ between two objects and wou
 
 === Negative / Risks
 
-* Without `kubectl` the comparison is not available
+* Without `kubectl` objects cannot be opened
 * Decoded Secrets are visible on the screen
-* Other kinds, labels and annotations cannot be compared
+* Other kinds, labels and annotations are not shown
 * The path to `kubectl` is a setting, so whoever can write the settings decides which program is started

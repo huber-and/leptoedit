@@ -15,8 +15,9 @@ package "Documents" {
   component "text-codec\ndetect" as codec
 }
 package "Views" {
-  component "diff\ncompare-picker\nkube-picker" as diff
+  component "diff\ncompare-picker" as diff
   component "log-view\nfollow" as logview
+  component "kube-picker\ntree" as kubepicker
   component "hex-view" as hexview
   component "settings-dialog\nupdates" as dialogs
 }
@@ -45,7 +46,9 @@ files --> tauri
 diff --> format
 diff --> copy
 diff --> kubetext
-diff --> tauri
+main --> kubepicker
+kubepicker --> kubetext
+kubepicker --> tauri
 diff --> monaco
 logview --> logs
 logview --> monaco

@@ -41,7 +41,8 @@ and reacts to events. The other modules do not know it. What the parts share is 
 | `monaco-setup.ts`, `asciidoc.ts`, `config-languages.ts`, `log.ts` | Monaco with its workers, themes and extra languages.
 | `format.ts`, `transform.ts` | Formatting, minifying, sorting and converting.
 | `diff.ts`, `copy-change.ts`, `compare-picker.ts` | The comparison, its dialog and the choice of its sides.
-| `kube.ts`, `kube-picker.ts`, `kube-text.ts` | Objects of a cluster: ask the backend for them, choose them, and bring them into a form to compare.
+| `kube.ts`, `kube-picker.ts`, `tree.ts`, `kube-tabs.ts`, `kube-text.ts` | Objects of a cluster: ask the backend for them, choose
+them in a tree, open them as tabs, and bring them into a form to compare.
 | `log-filter.ts`, `log-folding.ts`, `log-view.ts`, `follow.ts` | Filter, fold and follow logs.
 | `hex-document.ts`, `hex-view.ts` | Bytes with undo, and their view.
 | `settings.ts`, `settings-dialog.ts`, `fonts.ts` | The settings, their validation and their dialog.

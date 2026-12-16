@@ -17,7 +17,7 @@ the config folder of the app.
 | *Terminal* | both | `nabuedit --cli [--wait] files`. With `--wait` the command returns once the tabs are closed, so
 NabuEdit can serve as `KUBE_EDITOR`.
 | *GitHub Releases* | in | `latest.json` and the signed update, only if the user agreed to the check.
-| *kubectl* | in | Contexts, namespaces, names and the content of ConfigMaps and Secrets, only when the user compares them.
+| *kubectl* | in | Contexts, namespaces, names and the content of ConfigMaps and Secrets, only when the user opens them.
 kubectl reads the kubeconfig and talks to the cluster.
 |===
 

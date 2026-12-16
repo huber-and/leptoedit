@@ -90,6 +90,7 @@ export class CompareDialog {
   private readonly titles = element('h2', 'compare-titles');
   private readonly layoutButton = element('button');
   private readonly formatButton: HTMLButtonElement;
+  private readonly saveButton: HTMLButtonElement;
   private readonly copyButtons: Record<Side, HTMLButtonElement>;
   private readonly trim = element('input');
   private readonly marks: Record<Side, monaco.editor.IEditorDecorationsCollection>;
@@ -156,6 +157,7 @@ export class CompareDialog {
       left: button(t('Nach rechts →', 'To the right →'), copyCurrent('left'), t('Diesen Unterschied von links nach rechts kopieren', 'Copy this difference from left to right')),
     };
     this.formatButton = button(t('Beide Seiten formatieren', 'Format both sides'), handlers.onFormat);
+    this.saveButton = button(t('Sichern', 'Save'), handlers.onSave, t('Geänderte Dateien beider Seiten sichern', 'Save the changed files of both sides'));
     this.layoutButton.addEventListener('click', () => this.toggleLayout());
     // Keeps the focus on the side the user is working in.
     toolbar.addEventListener('mousedown', (event) => {
@@ -173,7 +175,7 @@ export class CompareDialog {
       button('↓', () => this.go('next'), t('Nächster Unterschied', 'Next difference')),
       this.copyButtons.right,
       this.copyButtons.left,
-      button(t('Sichern', 'Save'), handlers.onSave, t('Geänderte Dateien beider Seiten sichern', 'Save the changed files of both sides')),
+      this.saveButton,
     );
     // The editors use the key first, for example to close their search.
     dialog.addEventListener('keydown', (event) => {
@@ -190,6 +192,8 @@ export class CompareDialog {
     this.titles.title = this.titles.textContent;
     this.editor.updateOptions({ readOnly: right.readOnly ?? false, originalEditable: !left.readOnly });
     this.formatButton.disabled = Boolean(left.readOnly && right.readOnly);
+    // Only a tab can be saved, and only if the comparison may change it.
+    this.saveButton.disabled = comparison.sources.every(({ ownedByComparison, readOnly }) => ownedByComparison || readOnly);
     this.copyButtons.right.disabled = left.readOnly ?? false;
     this.copyButtons.left.disabled = right.readOnly ?? false;
     // Not modal for the browser: Monaco and the native questions need to work above it.

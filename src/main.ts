@@ -17,6 +17,8 @@ import { canFormat, type FormatError, type FormatOptions } from './format';
 import { HexView } from './hex-view';
 import { chooseLocale, locale, t } from './i18n';
 import { FilterBar } from './log-view';
+import { Kube } from './kube';
+import { createKubeTabs } from './kube-tabs';
 import { createLogs, isLog } from './logs';
 import { installMenu, showTabMenu } from './menu';
 import { modelText, monaco, setupMonaco } from './monaco-setup';
@@ -57,7 +59,8 @@ const statusBar = new StatusBar(byId('statusbar'), {
   onToggleEol: () => {
     if (tabs.active.kind !== 'document') return;
     const { EndOfLineSequence } = monaco.editor;
-    const { model } = tabs.active;
+    const { model, origin } = tabs.active;
+    if (origin) return;
     model.pushEOL(model.getEOL() === '\n' ? EndOfLineSequence.CRLF : EndOfLineSequence.LF);
   },
 });
@@ -139,8 +142,10 @@ const app: App = { settings: { ...DEFAULT_SETTINGS }, editor, statusBar, tabs, u
 const view = createDocumentView(app);
 const logs = createLogs(app, view, filterBar, (tab) => documents.reloadTab(tab));
 const textActions = createTextActions(app, formatOptions);
-const documents: Documents = createDocuments(app, { logs, textActions, hexView, recentFiles: () => recentFiles, comparing: () => comparing });
+const kube = new Kube(() => app.settings);
+const documents: Documents = createDocuments(app, { logs, textActions, hexView, view, kube, recentFiles: () => recentFiles, comparing: () => comparing });
 const comparing = createComparing(app, { dialog: compareDialog, logs, documents, hexView, formatOptions });
+const kubeTabs = createKubeTabs(app, kube, documents);
 const appearance = createAppearance(app, { compareDialog, hexView, view, logs });
 
 function newTab(): void {
@@ -191,11 +196,12 @@ function activateTab(tab: FileTab, previous: FileTab | undefined): void {
 function updateStatus(): void {
   const tab = tabs.active;
   const language = tab.kind === 'document' ? (tab.model.getLanguageId() as LanguageId) : undefined;
+  const fromCluster = tab.kind === 'document' && tab.origin !== undefined;
   toolbar.setEnabled({
-    reload: tab.outdated === true,
-    format: language !== undefined && canFormat(language),
+    reload: tab.outdated === true || fromCluster,
+    format: language !== undefined && canFormat(language) && !fromCluster,
     minify: language === 'json',
-    sortKeys: language === 'json' || language === 'yaml',
+    sortKeys: (language === 'json' || language === 'yaml') && !fromCluster,
     filter: language !== undefined,
     foldTraces: language === 'log',
     follow: tab.kind === 'document' && tab.path !== undefined,
@@ -289,6 +295,7 @@ function editorAction(id: string): void {
 
 const ACTIONS: Record<CommandId, () => unknown> = {
   new: newTab,
+  openKube: kubeTabs.openKube,
   open: async () => documents.openPaths(await pickFiles()),
   close: () => (comparing.current ? comparing.closeComparison() : documents.closeTab(tabs.active)),
   closeOthers: () => documents.closeTabs(tabs.all.filter((tab) => tab !== tabs.active)),
@@ -317,7 +324,6 @@ const ACTIONS: Record<CommandId, () => unknown> = {
   reload: documents.reloadActive,
   compareTabs: comparing.compareTabs,
   compareClipboard: comparing.compareClipboard,
-  compareKube: comparing.compareKube,
   formatBoth: comparing.formatComparison,
   toggleLayout: () => comparing.current && compareDialog.toggleLayout(),
   nextDiff: () => comparing.current && compareDialog.go('next'),

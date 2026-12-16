@@ -13,8 +13,8 @@ and column.
 | No damage | The disk is full while the user saves. | The file keeps its old content, and the app reports the error.
 | Forgetting | The user pastes a secret and closes the app without saving. | The secret is in no file of the app or its
 WebView.
-| Forgetting | The user compares two Secrets of a cluster. | Their values are in no file afterwards, and the comparison cannot
-change the cluster.
+| Forgetting | The user opens and compares two Secrets of a cluster. | Their values are in no file afterwards, and the cluster
+is unchanged.
 | Forgetting | `kubectl edit` opens a temporary file. | It does not appear among the recent files.
 | Slimness | A user downloads the app. | The installers are between 3 and 9 MB.
 | Large logs | The user opens a log of 600 MB. | It opens within seconds and needs about 3 GB of memory.
