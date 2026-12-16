@@ -31,7 +31,7 @@ export interface DocumentTab extends FileTabBase {
   /** Encoding of the file on disk. Another one counts as an unsaved change. */
   savedEncoding: Encoding;
   languageIsManual: boolean;
-  /** Read from a cluster. The tab shows its content and cannot be changed until it is saved as a file. */
+  /** Read from a cluster. The tab only shows its content: it cannot be changed, and saved only as a file of its own. */
   origin?: KubeRef;
   /** Runs only while the tab is active. */
   follower?: Follower;

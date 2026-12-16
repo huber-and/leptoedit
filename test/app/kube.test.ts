@@ -79,16 +79,48 @@ test('reloads an object, and does so too when it is opened again', async () => {
   expect(tab('db (prod / default)').classList.contains('dirty')).toBe(false);
 });
 
-test('cannot be changed until it is saved as a file', async () => {
+test('can neither be changed nor simply saved', async () => {
   await openObjects(PROD_APP);
   const before = shown();
-  for (const command of ['sortKeys', 'base64Encode', 'hex']) await run(command);
-  expect(shown()).toBe(before);
+  const eol = editor.getModel()!.getEOL();
+  for (const command of ['sortKeys', 'minify', 'base64Encode', 'urlEncode', 'hex']) await run(command);
+  editor.focus();
+  editor.trigger('keyboard', 'type', { text: 'x' });
+  editor.trigger('keyboard', 'paste', { text: 'x' });
+  editor.trigger('keyboard', 'deleteLeft', null);
+  [...document.querySelectorAll<HTMLButtonElement>('#statusbar button')].find((item) => item.textContent === 'LF')!.click();
+  const encoding = [...document.querySelectorAll<HTMLSelectElement>('#statusbar select')].find((item) => [...item.options].some((option) => option.value === 'utf-16le'))!;
+  encoding.value = 'utf-16le';
+  encoding.dispatchEvent(new Event('change'));
+  await settle();
+  expect([shown(), editor.getModel()!.getEOL(), encoding.value]).toEqual([before, eol, 'utf-8']);
+  expect(tab('app (prod / default)').classList.contains('dirty')).toBe(false);
+
+  expect(document.querySelector<HTMLButtonElement>('#toolbar [data-command=save]')!.disabled).toBe(true);
   mock.answers.push('/d/app.yaml');
   await run('save');
+  expect(message()).toContain('Save As');
+  expect([...mock.files.keys()]).toEqual([]);
+  mock.answers.length = 0;
+  // Nothing was changed, so nothing is asked.
+  await run('close');
+  expect(titles()).toEqual(['*Untitled 1']);
+  expect(document.querySelector<HTMLButtonElement>('#toolbar [data-command=save]')!.disabled).toBe(false);
+});
+
+test('becomes an ordinary file with Save As', async () => {
+  await openObjects(PROD_APP);
+  const before = shown();
+  mock.answers.push(null);
+  await run('saveAs');
+  expect(titles()).toEqual(['*app (prod / default)']);
+  expect(editor.getRawOptions().readOnly).toBe(true);
+  mock.answers.push('/d/app.yaml');
+  await run('saveAs');
   expect(read('/d/app.yaml')).toBe(before);
   expect(titles()).toEqual(['*app.yaml']);
   expect(editor.getRawOptions().readOnly).toBe(false);
+  expect(document.querySelector<HTMLButtonElement>('#toolbar [data-command=save]')!.disabled).toBe(false);
   type('# mine\n');
   await run('save');
   expect(read('/d/app.yaml')).toBe(`${before}# mine\n`);

@@ -101,8 +101,8 @@ logs and folding their stack traces, the paths to `kubectl` and the kubeconfig, 
 - YAML to JSON drops comments, so the result opens in a new tab. YAML with anchors cannot be sorted.
 - A tab from Kubernetes shows the data without names, labels and annotations, sorted by key. Values that are
   not text stay Base64. Without a path in the settings, `kubectl` is searched in the `PATH` and the usual folders.
-  Several kubeconfig files are separated as in `KUBECONFIG`. The tab is read-only; the reload button reads the
-  object again, and saving writes what is shown to a file.
+  Several kubeconfig files are separated as in `KUBECONFIG`. The tab cannot be changed or saved back; the
+  reload button reads the object again, and *Save As* turns it into a local file.
 - The JWT view does not check the signature.
 - The hex view overwrites by default; the button or the Insert key switches to inserting. Switching
   between text and hex keeps the content but starts a new undo history.

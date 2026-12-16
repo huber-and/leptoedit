@@ -198,6 +198,7 @@ function updateStatus(): void {
   const language = tab.kind === 'document' ? (tab.model.getLanguageId() as LanguageId) : undefined;
   const fromCluster = tab.kind === 'document' && tab.origin !== undefined;
   toolbar.setEnabled({
+    save: !fromCluster,
     reload: tab.outdated === true || fromCluster,
     format: language !== undefined && canFormat(language) && !fromCluster,
     minify: language === 'json',

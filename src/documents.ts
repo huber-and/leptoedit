@@ -120,8 +120,13 @@ export function createDocuments(app: App, parts: {
 
   /** Returns false when the user cancelled or writing failed. */
   async function saveTab(tab: FileTab, askForPath: boolean): Promise<boolean> {
+    const origin = tab.kind === 'document' ? tab.origin : undefined;
+    if (origin && !askForPath) {
+      statusBar.info(t('Objekte aus dem Cluster lassen sich nur mit „Sichern unter“ als Datei ablegen.', 'Objects from the cluster can only be written to a file with “Save As”.'));
+      return false;
+    }
     const language = tab.kind === 'document' ? (tab.model.getLanguageId() as LanguageId) : undefined;
-    const path = (!askForPath && tab.path) || (await pickSavePath((tab.kind === 'document' && tab.origin?.name) || tab.title, language, tab.path));
+    const path = (!askForPath && tab.path) || (await pickSavePath(origin?.name ?? tab.title, language, tab.path));
     if (!path) return false;
     if (tab.kind === 'document' && tab.follower) {
       statusBar.info(t('Während des Mitlesens wird nicht gesichert.', 'Saving is off while the file is being followed.'));
@@ -145,11 +150,13 @@ export function createDocuments(app: App, parts: {
     tab.stamp = await readStamp(path).catch(() => undefined);
     tab.outdated = false;
     tab.untitledNumber = undefined;
-    if (tab.kind === 'document' && tab.origin) {
+    if (tab.kind === 'document' && origin) {
+      // From now on the tab belongs to the file.
       tab.origin = undefined;
       if (tab === tabs.active) view.showDocument(tab);
     }
     tabs.markSaved(tab, version);
+    updateStatus();
     statusBar.info(t('Gesichert', 'Saved'));
     return true;
   }
@@ -248,6 +255,7 @@ export function createDocuments(app: App, parts: {
       tab.chosenEncoding = encoding;
       return showAsText(tab, encoding);
     }
+    if (tab.origin) return statusBar.info(t('Das Objekt aus dem Cluster ist schreibgeschützt.', 'The object from the cluster is read-only.'));
     if (tab.follower) return statusBar.info(t('Bitte zuerst das Mitlesen beenden.', 'Please stop following first.'));
     const use = tab.path ? await askEncodingUse(tab.title, ENCODINGS[encoding].label, hasUnsavedText(tab)) : 'convert';
     if (use === 'cancel' || !tabs.all.includes(tab)) return;

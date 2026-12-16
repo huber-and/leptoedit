@@ -13,7 +13,7 @@ export function createDocumentView(app: Pick<App, 'settings' | 'editor'>) {
     editor.setModel(view?.model ?? tab.model);
     editor.updateOptions({
       readOnly: view !== undefined || tab.follower !== undefined || tab.origin !== undefined,
-      readOnlyMessage: { value: tab.origin ? t('Das Objekt aus dem Cluster ist schreibgeschützt. Als Datei gesichert lässt es sich ändern.', 'The object from the cluster is read-only. Save it as a file to change it.') : view ? t('Der gefilterte Text ist schreibgeschützt.', 'The filtered text is read-only.') : t('Die Datei wird gerade live mitgelesen.', 'The file is being followed.') },
+      readOnlyMessage: { value: tab.origin ? t('Das Objekt aus dem Cluster ist schreibgeschützt.', 'The object from the cluster is read-only.') : view ? t('Der gefilterte Text ist schreibgeschützt.', 'The filtered text is read-only.') : t('Die Datei wird gerade live mitgelesen.', 'The file is being followed.') },
       lineNumbers: !app.settings.lineNumbers ? 'off' : view ? (line) => String(view.sourceLine(line)) : 'on',
     });
   }

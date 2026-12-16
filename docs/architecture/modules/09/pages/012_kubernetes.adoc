@@ -17,7 +17,7 @@ The backend runs the *installed `kubectl`*. The page names a context, a namespac
 command together and knows *only commands that read*, for ConfigMaps and Secrets.
 
 Objects are chosen in a tree and *opened as tabs*. A tab shows the *content without the metadata*, with sorted keys and
-decoded Secrets. It is read-only until it is saved as a file. The usual comparison of two tabs does the rest. A manifest
+decoded Secrets. It cannot be changed, and _Save_ is off. Only _Save As_ writes the content to a file, which the tab then belongs to. The usual comparison of two tabs does the rest. A manifest
 beside such a tab is brought into the same form, any other text is compared as it is.
 
 `kubectl` is searched in the `PATH` and the usual folders, since apps started from the Finder do not get the `PATH` of the
@@ -58,7 +58,7 @@ tabs, objects can also just be looked at, searched and reloaded, and comparing h
 
 * Every cluster that `kubectl` reaches works
 * Values of Secrets pass through memory only
-* The app cannot change a cluster
+* The app cannot change a cluster, and no tab suggests that it could
 
 === Negative / Risks
 
