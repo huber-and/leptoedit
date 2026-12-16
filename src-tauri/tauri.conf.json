@@ -38,7 +38,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA3MjY1OENDMjM4REMwNjMKUldSandJMGp6RmdtQjVleWRrMU42OEYrNFdta0FZUnNzdjlCTS9mQWZEV3AxSkUxa3JvSGFXQksK",
       "endpoints": ["https://github.com/huber-and/nabuedit/releases/latest/download/latest.json"]
     }
   },
