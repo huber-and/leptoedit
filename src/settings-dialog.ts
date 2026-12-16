@@ -1,9 +1,12 @@
+import { pickPath } from './files';
 import { t } from './i18n';
 import { DEFAULT_SETTINGS, GROUP_LABELS, SETTING_GROUPS, type Field, type Settings } from './settings';
 import { element, labelled } from './statusbar';
 
 interface Control {
   readonly node: HTMLInputElement | HTMLSelectElement;
+  /** Belongs behind the field. */
+  readonly button?: HTMLButtonElement;
   read(): unknown;
   write(value: unknown): void;
 }
@@ -47,7 +50,9 @@ export function editSettings(current: Settings, fonts: readonly string[]): Promi
       const control = createControl(field, fonts);
       control.write(current[key]);
       controls.set(key, control);
-      group.append(labelled(field.label, control.node));
+      const label = labelled(field.label, control.node);
+      if (control.button) label.append(control.button);
+      group.append(label);
     }
     groups.append(group);
   }
@@ -132,6 +137,17 @@ function createControl(field: Field, fonts: readonly string[]): Control {
   if (field.type === 'boolean') {
     node.type = 'checkbox';
     return { node, read: () => node.checked, write: (value) => (node.checked = Boolean(value)) };
+  }
+  if (field.type === 'path') {
+    node.type = 'text';
+    node.spellcheck = false;
+    node.placeholder = field.placeholder;
+    const button = element('button', '', '…');
+    button.type = 'button';
+    button.title = t('Datei auswählen', 'Choose a file');
+    button.setAttribute('aria-label', `${field.label}: ${button.title}`);
+    button.addEventListener('click', () => void pickPath(field.label).then((path) => path && (node.value = path), () => undefined));
+    return { node, button, read: () => node.value.trim(), write: (value) => (node.value = String(value)) };
   }
   node.type = 'number';
   node.required = true;

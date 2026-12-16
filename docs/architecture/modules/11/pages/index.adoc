@@ -22,8 +22,8 @@ the app itself crashed.
 
 == Technical debt
 
-* `main.ts` has over a thousand lines and no unit tests. Comparison, logs and files could become modules of their own.
-* Views and dialogs are tried by hand or in the browser. There are no automated tests of the user interface.
+* The automated tests of the user interface run without drawing. Scrolling, colours and Monaco's formatting are tried by
+hand or in the browser.
 * Changed files are found by asking every two seconds. With very many tabs on a network drive this may become noticeable.
 * The whole text of a large log is in memory several times over, see the 600 MB in
 xref:10:index.adoc[chapter 10].

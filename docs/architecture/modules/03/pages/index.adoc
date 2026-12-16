@@ -17,6 +17,8 @@ the config folder of the app.
 | *Terminal* | both | `nabuedit --cli [--wait] files`. With `--wait` the command returns once the tabs are closed, so
 NabuEdit can serve as `KUBE_EDITOR`.
 | *GitHub Releases* | in | `latest.json` and the signed update, only if the user agreed to the check.
+| *kubectl* | in | Contexts, namespaces, names and the content of ConfigMaps and Secrets, only when the user compares them.
+kubectl reads the kubeconfig and talks to the cluster.
 |===
 
 There is no other network access: no telemetry, no accounts, no server of its own.
@@ -24,5 +26,4 @@ There is no other network access: no telemetry, no accounts, no server of its ow
 == Out of scope
 
 * Projects, folders, plugins, version control.
-* Kubernetes. Comparing Secrets and ConfigMaps of a cluster is an idea for later.
-xref:09:005_compare_sources.adoc[ADR-NABUEDIT-005] leaves the place for it.
+* Changing objects in a Kubernetes cluster. They are only read, see xref:09:012_kubernetes.adoc[ADR-NABUEDIT-012].

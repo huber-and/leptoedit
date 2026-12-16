@@ -6,7 +6,7 @@ export type CommandId =
   | 'format' | 'minify' | 'sortKeys' | 'convert'
   | 'base64Encode' | 'base64Decode' | 'urlEncode' | 'urlDecode' | 'jwtDecode'
   | 'filter' | 'foldTraces' | 'follow' | 'reload'
-  | 'compareTabs' | 'compareClipboard' | 'formatBoth' | 'toggleLayout' | 'nextDiff' | 'previousDiff'
+  | 'compareTabs' | 'compareClipboard' | 'compareKube' | 'formatBoth' | 'toggleLayout' | 'nextDiff' | 'previousDiff'
   | 'nextTab' | 'previousTab' | 'toggleWrap' | 'hex' | 'zoomIn' | 'zoomOut' | 'zoomReset' | 'palette';
 
 export interface Command {
@@ -47,6 +47,7 @@ export const COMMANDS: Record<CommandId, Command> = {
   reload: { label: t('Neu laden', 'Reload') },
   compareTabs: { label: t('Tabs vergleichen …', 'Compare Tabs …'), keys: 'CmdOrCtrl+Shift+D' },
   compareClipboard: { label: t('Mit Zwischenablage vergleichen', 'Compare with Clipboard'), keys: 'CmdOrCtrl+Alt+D' },
+  compareKube: { label: t('Kubernetes-Objekte vergleichen …', 'Compare Kubernetes Objects …') },
   formatBoth: { label: t('Beide Seiten formatieren', 'Format Both Sides') },
   toggleLayout: { label: t('Nebeneinander / Inline umschalten', 'Toggle Side by Side / Inline') },
   nextDiff: { label: t('Nächster Unterschied', 'Next Difference'), keys: 'F7' },

@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod cli;
+mod kube;
 #[cfg(target_os = "macos")]
 mod macos_quit;
 mod recent;
@@ -107,6 +108,10 @@ fn main() {
             font_families,
             restart,
             save::save_file,
+            kube::kube_contexts,
+            kube::kube_namespaces,
+            kube::kube_names,
+            kube::kube_object,
             recent::recent_files,
             recent::remember_file,
             recent::clear_recent,

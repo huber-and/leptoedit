@@ -10,6 +10,7 @@ System_Boundary(app, "NabuEdit") {
   Container(cli, "Terminal command", "Rust, same executable", "Hands over files and\nwaits for their tabs")
 }
 System_Ext(files, "File system")
+System_Ext(kubectl, "kubectl")
 System_Ext(github, "GitHub Releases")
 
 Rel(user, page, "Uses")
@@ -19,5 +20,6 @@ Rel(backend, page, "Events")
 Rel(backend, files, "Reads and writes\nwithin the allowed scope")
 Rel(cli, backend, "Files to open", "open / single instance")
 Rel(backend, cli, "Tab closed", "marker files")
+Rel(backend, kubectl, "Reads ConfigMaps\nand Secrets", "process")
 Rel(backend, github, "Update check", "HTTPS")
 @enduml

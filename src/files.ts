@@ -33,6 +33,10 @@ export async function pickFiles(): Promise<string[]> {
   return (await open({ multiple: true, title: t('Öffnen', 'Open') })) ?? [];
 }
 
+export function pickPath(title: string): Promise<string | null> {
+  return open({ title });
+}
+
 export async function pickSavePath(title: string, language: LanguageId | undefined, path?: string): Promise<string | undefined> {
   const { label, extension } = LANGUAGES.find(({ id }) => id === language) ?? { label: t('Binärdatei', 'Binary file'), extension: 'bin' };
   const defaultPath = path ?? `${title}.${extension}`;

@@ -19,7 +19,12 @@ interface ChoiceField<T extends string = string> extends Base<T> {
   readonly type: 'choice';
   readonly choices: Readonly<Record<T, string>>;
 }
-export type Field = NumberField | BooleanField | FontField | ChoiceField;
+interface PathField extends Base<string> {
+  readonly type: 'path';
+  /** Shown while the field is empty. */
+  readonly placeholder: string;
+}
+export type Field = NumberField | BooleanField | FontField | PathField | ChoiceField;
 
 const number = (label: string, value: number, min: number, max: number): NumberField => ({
   type: 'number', label, default: value, min, max,
@@ -27,6 +32,8 @@ const number = (label: string, value: number, min: number, max: number): NumberF
 const boolean = (label: string, value: boolean): BooleanField => ({ type: 'boolean', label, default: value });
 /** Empty stands for the built-in choice. */
 const font = (label: string): FontField => ({ type: 'font', label, default: '' });
+/** Empty stands for the usual place. */
+const path = (label: string, placeholder: string): PathField => ({ type: 'path', label, default: '', placeholder });
 const choice = <T extends string>(label: string, value: NoInfer<T>, choices: Record<T, string>): ChoiceField<T> => ({
   type: 'choice', label, default: value, choices,
 });
@@ -73,6 +80,10 @@ export const SETTING_GROUPS = {
     diffIgnoreTrim: boolean(t('Leerraum am Zeilenrand ignorieren', 'Ignore leading and trailing whitespace'), false),
     diffCollapse: boolean(t('Gleiche Abschnitte einklappen', 'Fold equal sections'), false),
   },
+  kubernetes: {
+    kubectl: path(t('Pfad zu kubectl', 'Path to kubectl'), t('Automatisch suchen', 'Find automatically')),
+    kubeconfig: path(t('Pfad zur kubeconfig', 'Path to the kubeconfig'), '~/.kube/config'),
+  },
   log: {
     foldTraces: boolean(t('Stacktraces einklappen', 'Fold stack traces'), false),
     followLogs: boolean(t('Logs live mitlesen', 'Follow logs'), false),
@@ -93,6 +104,7 @@ export const GROUP_LABELS: Readonly<Record<keyof typeof SETTING_GROUPS, string>>
   editing: t('Bearbeiten', 'Editing'),
   files: t('Dateien', 'Files'),
   compare: t('Vergleichen', 'Compare'),
+  kubernetes: 'Kubernetes',
   log: 'Log',
   hex: 'Hex',
   updates: 'Updates',
@@ -146,6 +158,7 @@ function isValid(field: Field, value: unknown): boolean {
     case 'boolean':
       return typeof value === 'boolean';
     case 'font':
+    case 'path':
       return typeof value === 'string';
     case 'choice':
       return typeof value === 'string' && Object.hasOwn(field.choices, value);

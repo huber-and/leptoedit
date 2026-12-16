@@ -13,6 +13,24 @@ const mock = {
   /** Entries of the menu created last, for example the context menu of a tab. */
   lastMenu: [] as unknown[],
   clipboard: '',
+  /** Objects by context and namespace. */
+  kube: {
+    test: {
+      default: [
+        { kind: 'ConfigMap', metadata: { name: 'app' }, data: { 'app.properties': 'url=http://test\nretries=3\ndebug=true\n', level: 'DEBUG' } },
+        { kind: 'ConfigMap', metadata: { name: 'gone' } },
+        { kind: 'Secret', metadata: { name: 'db' }, type: 'Opaque', data: { user: btoa('shop'), password: btoa('test-only'), keystore: btoa('\x00\xff\x01') } },
+      ],
+      shop: [],
+    },
+    prod: {
+      default: [
+        { kind: 'ConfigMap', metadata: { name: 'app' }, data: { level: 'INFO', 'app.properties': 'url=http://prod\nretries=3\ndebug=false\n' } },
+        { kind: 'Secret', metadata: { name: 'db' }, type: 'Opaque', data: { user: btoa('shop'), password: btoa('other'), keystore: btoa('\x00\xff\x01') } },
+      ],
+    },
+    restricted: { default: [{ kind: 'ConfigMap', metadata: { name: 'app' }, data: { level: 'WARN' } }] },
+  } as Record<string, Record<string, Array<{ kind: string; metadata: { name: string }; type?: string; data?: Record<string, string> }>>>,
   /** Version the update check finds. */
   newVersion: sessionStorage.getItem('mock-version'),
   /** Answers for the next dialogs, in order. */
@@ -78,6 +96,20 @@ mockIPC(
       }
       case 'font_families':
         return ['Arial', 'Courier New', 'Menlo', 'Monaco', 'No Such Font', 'Zapfino'];
+      case 'kube_contexts':
+        if (args.kubectl === '/missing') throw 'kubectl not found: /missing';
+        return { current: 'test', contexts: Object.keys(mock.kube).map((name) => ({ name, namespace: 'default' })) };
+      case 'kube_namespaces':
+        if (args.context === 'restricted') throw 'Error from server (Forbidden): namespaces is forbidden';
+        return Object.keys(mock.kube[args.context]!);
+      case 'kube_names':
+      case 'kube_object': {
+        const objects = (mock.kube[args.context]![args.namespace] ?? []).filter(({ kind }) => kind === args.kind);
+        if (cmd === 'kube_names') return objects.map(({ metadata }) => metadata.name);
+        const object = objects.find(({ metadata }) => metadata.name === args.name);
+        if (!object || args.name === 'gone') throw `Error from server (NotFound): "${args.name}" not found`;
+        return JSON.stringify(object);
+      }
       case 'recent_files':
         return [...mock.recent];
       case 'remember_file':

@@ -1,0 +1,62 @@
+[[adr-nabuedit-012]]
+= ADR-NABUEDIT-012: Clusters Are Read through kubectl
+
+* *Status:* ✅ Accepted
+* *Date:* 2026-12-16
+* *Context:* ConfigMaps and Secrets of different clusters or namespaces are compared with each other.
+
+== Context and Problem Statement
+
+The same ConfigMap or Secret often exists in several places, and the question is where they differ. Secrets are stored in
+Base64, so even a copy on the disk is hard to compare. Clusters sign users in in many ways, often through a program of the
+cloud provider.
+
+== Decision
+
+The backend runs the *installed `kubectl`*. The page names a context, a namespace, a kind and a name; the backend puts the
+command together and knows *only commands that read*, for ConfigMaps and Secrets.
+
+The comparison shows the *content without the metadata*, with sorted keys and decoded Secrets. Both sides are read-only. A
+manifest in a tab is brought into the same form. Anything else in a tab is compared as it is.
+
+`kubectl` is searched in the `PATH` and the usual folders, since apps started from the Finder do not get the `PATH` of the
+shell. The settings can name another `kubectl` and another kubeconfig.
+
+== Justification
+
+`kubectl` already knows every way of signing in, and NabuEdit handles no credentials. Whoever compares Secrets of a cluster
+has it installed. Names, ids and times always differ between two objects and would hide what matters.
+
+== Alternatives
+
+[cols="1,2,2"]
+|===
+| Alternative | For it | Against it
+
+| *A Kubernetes client in the app*
+| Works without `kubectl`
+| A larger app that handles credentials, and the programs for signing in are still needed
+
+| *Compare the complete objects*
+| Shows labels and annotations as well
+| Differences in every comparison that nobody looks for
+
+| *Write changes back*
+| Differences could be removed right there
+| A slip would change a running system. `kubectl edit` with NabuEdit as its editor is there for that
+|===
+
+== Consequences
+
+=== Positive
+
+* Every cluster that `kubectl` reaches works
+* Values of Secrets pass through memory only
+* The app cannot change a cluster
+
+=== Negative / Risks
+
+* Without `kubectl` the comparison is not available
+* Decoded Secrets are visible on the screen
+* Other kinds, labels and annotations cannot be compared
+* The path to `kubectl` is a setting, so whoever can write the settings decides which program is started

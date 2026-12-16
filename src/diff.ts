@@ -9,8 +9,8 @@ import { element } from './statusbar';
 import type { FileTab } from './tabs';
 
 /**
- * One side of a comparison. A tab lends its model. Any other origin (the clipboard today,
- * a Kubernetes object later) hands over a model that lives and dies with the comparison.
+ * One side of a comparison. A tab lends its model. Any other origin, such as the clipboard or a
+ * Kubernetes object, hands over a model that lives and dies with the comparison.
  */
 export interface CompareSource {
   readonly title: string;
@@ -29,6 +29,11 @@ export function hexSource(title: string, bytes: Uint8Array): CompareSource {
 
 export function tabSource(tab: FileTab & { kind: 'document' }, readOnly: boolean): CompareSource {
   return { title: tab.title, model: tab.model, ownedByComparison: false, readOnly };
+}
+
+/** A text made for the comparison. Changes to it would lead nowhere. */
+export function snapshotSource(title: string, text: string): CompareSource {
+  return { title, model: monaco.editor.createModel(text, 'yaml'), ownedByComparison: true, readOnly: true };
 }
 
 export async function clipboardSource(): Promise<CompareSource | undefined> {

@@ -41,6 +41,7 @@ and reacts to events. The other modules do not know it. What the parts share is 
 | `monaco-setup.ts`, `asciidoc.ts`, `config-languages.ts`, `log.ts` | Monaco with its workers, themes and extra languages.
 | `format.ts`, `transform.ts` | Formatting, minifying, sorting and converting.
 | `diff.ts`, `copy-change.ts`, `compare-picker.ts` | The comparison, its dialog and the choice of its sides.
+| `kube.ts`, `kube-picker.ts`, `kube-text.ts` | Objects of a cluster: ask the backend for them, choose them, and bring them into a form to compare.
 | `log-filter.ts`, `log-folding.ts`, `log-view.ts`, `follow.ts` | Filter, fold and follow logs.
 | `hex-document.ts`, `hex-view.ts` | Bytes with undo, and their view.
 | `settings.ts`, `settings-dialog.ts`, `fonts.ts` | The settings, their validation and their dialog.
@@ -48,8 +49,8 @@ and reacts to events. The other modules do not know it. What the parts share is 
 |===
 
 Modules that only work on text or bytes import neither Monaco nor Tauri. These are the ones with unit tests:
-`detect`, `format`, `transform`, `text-codec`, `log-filter`, `log-folding`, `hex-document`, `copy-change`, `settings`
-and `i18n`, and the labels of `recent`.
+`detect`, `format`, `transform`, `text-codec`, `log-filter`, `log-folding`, `hex-document`, `copy-change`, `kube-text`,
+`settings` and `i18n`, and the labels of `recent`.
 
 The tests in `test/app` run the whole page in jsdom, with the same stand-in for the backend that `npm run dev` uses.
 Nothing is drawn there and no worker runs, so scrolling, colours, formatting through Monaco and computed differences
@@ -64,6 +65,7 @@ still have to be checked in a browser.
 | `main.rs` | Starts the app, registers plugins and commands, passes on files the system wants opened.
 | `save.rs` | Writes files: first beside the original, then in its place.
 | `recent.rs` | The list of recent files. Lives here because an entry grants access to its file.
+| `kube.rs` | Runs `kubectl` to read contexts, ConfigMaps and Secrets.
 | `cli.rs` | The terminal command, and the lock and marker files it uses to wait.
 | `macos_quit.rs` | Asks about unsaved text when macOS ends the app from the Dock or at logout, which Tauri does not
 report (https://github.com/tauri-apps/tauri/issues/9198[tauri#9198]).

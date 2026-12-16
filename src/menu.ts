@@ -49,7 +49,7 @@ export async function installMenu(
     ]),
     await submenu('Log', ['filter', 'foldTraces', 'follow']),
     await submenu(t('Vergleichen', 'Compare'), [
-      'compareTabs', 'compareClipboard', '-', 'nextDiff', 'previousDiff', '-', 'toggleLayout', 'formatBoth',
+      'compareTabs', 'compareClipboard', 'compareKube', '-', 'nextDiff', 'previousDiff', '-', 'toggleLayout', 'formatBoth',
     ]),
     await submenu(t('Darstellung', 'View'), ['hex', '-', 'toggleWrap', 'zoomIn', 'zoomOut', 'zoomReset', '-', 'palette']),
     await submenu(t('Fenster', 'Window'), [

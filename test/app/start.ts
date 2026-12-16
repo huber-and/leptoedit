@@ -31,6 +31,7 @@ for (const [name, value] of [['clientWidth', 1000], ['clientHeight', 600], ['off
   Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get: () => value });
 }
 document.addEventListener('submit', (event) => {
+  if (event.defaultPrevented) return;
   const dialog = (event.target as HTMLElement).closest('dialog')!;
   event.preventDefault();
   dialog.returnValue = (event.submitter as HTMLButtonElement).value;

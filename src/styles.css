@@ -235,9 +235,16 @@ dialog form input { margin-left: auto; }
 dialog form input[type='number'] { width: 64px; }
 dialog form .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 dialog form button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
-dialog form button:disabled { opacity: 0.5; }
+dialog form button:disabled, #comparebar button:disabled { opacity: 0.5; }
 
-.settings-dialog { width: 680px; }
+.kube-picker { width: min(760px, 90vw); box-sizing: border-box; }
+.kube-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.kube-sides fieldset { min-width: 0; margin: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; }
+.kube-sides select, .kube-sides input { flex: none; width: 70%; max-width: none; box-sizing: border-box; }
+.kube-status { min-height: 2.6em; margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.kube-status.error { color: var(--error); }
+
+.settings-dialog { width: 760px; }
 .settings-tabs { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
 .settings-tabs button { margin-bottom: -1px; padding: 5px 11px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); }
 .settings-tabs button:hover { color: var(--text); }
@@ -245,6 +252,8 @@ dialog form button:disabled { opacity: 0.5; }
 /* All panels share one cell, so the dialog keeps its size when the tab changes. */
 .settings-groups { display: grid; max-height: 62vh; overflow-y: auto; }
 .settings-groups > div { grid-area: 1 / 1; min-width: 0; }
+dialog form input[type='text'] { padding: 3px 8px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg); }
+.settings-groups input[type='text']:has(+ button) { width: 206px; }
 .settings-groups > .inactive { visibility: hidden; }
 .settings-groups select, .settings-groups input[type='text'] { flex: none; width: 240px; box-sizing: border-box; }
 dialog form label:has(:disabled) { opacity: 0.5; }

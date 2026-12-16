@@ -317,6 +317,7 @@ const ACTIONS: Record<CommandId, () => unknown> = {
   reload: documents.reloadActive,
   compareTabs: comparing.compareTabs,
   compareClipboard: comparing.compareClipboard,
+  compareKube: comparing.compareKube,
   formatBoth: comparing.formatComparison,
   toggleLayout: () => comparing.current && compareDialog.toggleLayout(),
   nextDiff: () => comparing.current && compareDialog.go('next'),

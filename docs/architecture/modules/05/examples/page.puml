@@ -15,7 +15,7 @@ package "Documents" {
   component "text-codec\ndetect" as codec
 }
 package "Views" {
-  component "diff\ncompare-picker" as diff
+  component "diff\ncompare-picker\nkube-picker" as diff
   component "log-view\nfollow" as logview
   component "hex-view" as hexview
   component "settings-dialog\nupdates" as dialogs
@@ -25,6 +25,7 @@ package "Pure logic" {
   component "log-filter\nlog-folding" as logs
   component "hex-document" as hexdoc
   component "copy-change" as copy
+  component "kube-text" as kubetext
   component "settings" as settings
 }
 component "Monaco" as monaco
@@ -43,6 +44,8 @@ files --> codec
 files --> tauri
 diff --> format
 diff --> copy
+diff --> kubetext
+diff --> tauri
 diff --> monaco
 logview --> logs
 logview --> monaco
