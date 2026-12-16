@@ -1,0 +1,125 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { editor, message, open, read, reset, run, select, settings, settle, shown, tab, type, write } from './start';
+
+const ERROR = '2026-12-16 10:00:00.000 ERROR [main] a.B failed\njava.lang.RuntimeException: x\n\tat a.B.c(B.java:1)\n';
+const INFO = '2026-12-16 10:00:01.000 INFO [main] a.B ok\n';
+const pressed = (command: string) => document.querySelector(`#toolbar [data-command="${command}"]`)!.getAttribute('aria-pressed') === 'true';
+const live = (title: string) => tab(title).classList.contains('live');
+
+beforeEach(async () => {
+  await reset();
+  // The switches are settings and outlive a test.
+  write('/d/reset.log', INFO);
+  await open('/d/reset.log');
+  if (pressed('follow')) await run('follow');
+  if (pressed('foldTraces')) await run('foldTraces');
+  await reset();
+});
+
+describe('following', () => {
+  test('is a setting for all logs but runs in the active tab only', async () => {
+    write('/d/a.log', INFO);
+    write('/d/b.log', INFO);
+    await open('/d/a.log', '/d/b.log');
+    await run('follow');
+    expect(settings().followLogs).toBe(true);
+    expect([live('a.log'), live('b.log')]).toEqual([false, true]);
+    await select('a.log');
+    expect([live('a.log'), live('b.log')]).toEqual([true, false]);
+    await run('follow');
+    expect(settings().followLogs).toBe(false);
+    await select('b.log');
+    expect(live('b.log')).toBe(false);
+  });
+
+  test('appends new lines and catches up in a tab that was hidden', async () => {
+    write('/d/a.log', INFO);
+    write('/d/b.log', INFO);
+    await open('/d/a.log', '/d/b.log');
+    await run('follow');
+    write('/d/a.log', `${INFO}A2\n`);
+    write('/d/b.log', `${INFO}B2\n`);
+    await vi.waitFor(() => expect(shown()).toBe(`${INFO}B2\n`), 3000);
+    expect(tab('b.log').classList.contains('dirty')).toBe(false);
+    await select('a.log');
+    await vi.waitFor(() => expect(shown()).toBe(`${INFO}A2\n`), 1000);
+  });
+
+  test('reads a log again that was started afresh, even if it is longer', async () => {
+    write('/d/a.log', INFO);
+    write('/d/b.log', INFO);
+    await open('/d/a.log', '/d/b.log');
+    await run('follow');
+    write('/d/a.log', ERROR + ERROR);
+    await select('a.log');
+    await vi.waitFor(() => expect(shown()).toBe(ERROR + ERROR), 3000);
+  });
+
+  test('leaves unsaved text alone', async () => {
+    write('/d/a.log', INFO);
+    await open('/d/a.log');
+    type('mine');
+    await run('follow');
+    expect(live('a.log')).toBe(false);
+    expect(message()).not.toBe('');
+  });
+});
+
+test('folding is a setting for all logs', async () => {
+  write('/d/a.log', ERROR);
+  await open('/d/a.log');
+  await run('foldTraces');
+  expect(settings().foldTraces).toBe(true);
+  expect(pressed('foldTraces')).toBe(true);
+  write('/d/b.log', ERROR);
+  await open('/d/b.log');
+  expect(pressed('foldTraces')).toBe(true);
+  await run('foldTraces');
+  expect(settings().foldTraces).toBe(false);
+});
+
+describe('filter', () => {
+  const filter = async (text: string) => {
+    const input = document.querySelector<HTMLInputElement>('#filterbar input')!;
+    input.value = text;
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle();
+  };
+
+  test('shows whole entries and leaves the text complete', async () => {
+    write('/d/a.log', INFO + ERROR + INFO);
+    await open('/d/a.log');
+    await run('filter');
+    await filter('failed');
+    expect(shown()).toBe(ERROR.trimEnd());
+    expect(editor.getRawOptions().readOnly).toBe(true);
+    await run('save');
+    expect(read('/d/a.log')).toBe(INFO + ERROR + INFO);
+    await run('filter');
+    document.querySelector('#filterbar input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(shown()).toBe(INFO + ERROR + INFO);
+    expect(editor.getRawOptions().readOnly).toBe(false);
+  });
+
+  test('takes in lines that arrive while following', async () => {
+    write('/d/a.log', INFO);
+    await open('/d/a.log');
+    await run('follow');
+    await run('filter');
+    await filter('failed');
+    expect(shown()).toBe('');
+    write('/d/a.log', INFO + ERROR + INFO);
+    await vi.waitFor(() => expect(shown()).toContain('RuntimeException'), 3000);
+    expect(shown()).not.toContain('ok');
+  });
+
+  test('reports a broken expression', async () => {
+    write('/d/a.log', INFO);
+    await open('/d/a.log');
+    await run('filter');
+    await filter('/(/');
+    expect(document.querySelector('.status-message')!.classList.contains('error')).toBe(true);
+    expect(shown()).toBe(INFO);
+  });
+});

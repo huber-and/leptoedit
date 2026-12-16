@@ -42,6 +42,7 @@ export class Toolbar {
       if (item === '-') return element('span', 'toolbar-separator');
       const { label, keys } = COMMANDS[item.id];
       const button = element('button');
+      button.dataset.command = item.id;
       button.append(element('span', `codicon codicon-${item.icon}`));
       const name = label.replace(' …', '');
       // Drawn by the stylesheet: quicker than a system tooltip, and it also works for disabled buttons.
