@@ -18,7 +18,7 @@ import { canFormat, FormatError, minifyJson, type FormatOptions } from './format
 import { FilterBar, FilteredView, toLogFilter, type FilterInput } from './log-view';
 import { RecentFiles } from './recent';
 import { monospaceFonts } from './fonts';
-import { installMenu } from './menu';
+import { installMenu, showTabMenu } from './menu';
 import { modelText, monaco, replaceText, setTheme, setupMonaco, textChunks } from './monaco-setup';
 import { DEFAULT_SETTINGS, parseSettings, type Settings } from './settings';
 import { editSettings } from './settings-dialog';
@@ -115,6 +115,14 @@ const filterBar = new FilterBar(byId('filterbar'), {
 const tabs = new Tabs(byId('tabbar'), byId('tablist') as HTMLSelectElement, {
   onActivate: activateTab,
   onClose: (tab) => void closeTab(tab),
+  onMenu: (tab) => {
+    const others = () => tabs.all.filter((other) => other !== tab);
+    showTabMenu([
+      { id: 'close', action: () => void closeTab(tab) },
+      { id: 'closeOthers', enabled: others().length > 0, action: () => void closeTabs(others()) },
+      { id: 'closeAll', action: () => void closeTabs([...tabs.all]) },
+    ]).catch((error: unknown) => statusBar.error(errorText(error)));
+  },
   onContentChange: () => {
     statusBar.clear();
     updateStatus();
@@ -790,13 +798,23 @@ async function changeEncoding(encoding: Encoding): Promise<void> {
   tab.chosenEncoding = tab.encoding;
 }
 
-async function closeTab(tab: FileTab): Promise<void> {
+/** Returns false when the user wants to keep the tab. */
+async function closeTab(tab: FileTab): Promise<boolean> {
   if (mustConfirm(tab)) {
     const choice = await confirmCloseTab(tab.title);
-    if (choice === 'cancel') return;
-    if (choice === 'save' && !(await saveTab(tab, false))) return;
+    if (choice === 'cancel') return false;
+    if (choice === 'save' && !(await saveTab(tab, false))) return false;
   }
   tabs.remove(tab);
+  return true;
+}
+
+/** Asks for each tab with unsaved text. Cancelling one keeps it and all that come after it. */
+async function closeTabs(closing: FileTab[]): Promise<void> {
+  // Otherwise every closed tab would show its neighbour for a moment.
+  const kept = tabs.all.find((tab) => !closing.includes(tab));
+  if (kept && closing.includes(tabs.active)) tabs.activate(kept);
+  for (const tab of closing) if (!(await closeTab(tab))) return;
 }
 
 // --- Settings ----------------------------------------------------------------------------------
@@ -1026,6 +1044,8 @@ const ACTIONS: Record<CommandId, () => unknown> = {
   new: newTab,
   open: async () => openPaths(await pickFiles()),
   close: () => (comparison ? closeComparison() : closeTab(tabs.active)),
+  closeOthers: () => closeTabs(tabs.all.filter((tab) => tab !== tabs.active)),
+  closeAll: () => closeTabs([...tabs.all]),
   save: () => (comparison ? saveCompared() : saveTab(tabs.active, false)),
   saveAs: () => saveTab(tabs.active, true),
   settings: changeSettings,

@@ -40,7 +40,7 @@ export async function installMenu(
   const recent = await Submenu.new({ text: t('Zuletzt geöffnet', 'Open Recent'), enabled: false });
   const menus = [
     await submenu(t('Ablage', 'File'), [
-      'new', 'open', recent, '-', 'close', 'save', 'saveAs', 'reload',
+      'new', 'open', recent, '-', 'close', 'closeOthers', 'closeAll', '-', 'save', 'saveAs', 'reload',
       ...(isMac ? [] : (['-', 'settings', '-', 'quit'] as const)),
     ]),
     await submenu(t('Bearbeiten', 'Edit'), ['undo', 'redo', ...clipboard, '-', 'find', 'replace', '-', 'format', 'minify']),
@@ -92,4 +92,10 @@ export async function installMenu(
     // One after the other, so that two updates do not mix their entries.
     show: (files) => (update = update.catch(() => undefined).then(() => fill(files))),
   };
+}
+
+/** The context menu of a tab. */
+export async function showTabMenu(entries: ReadonlyArray<{ id: CommandId; enabled?: boolean; action: () => void }>): Promise<void> {
+  const menu = await Menu.new({ items: entries.map(({ id, enabled = true, action }) => ({ text: COMMANDS[id].label, enabled, action })) });
+  await menu.popup();
 }

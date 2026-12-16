@@ -10,6 +10,8 @@ const mock = {
   recent: [] as string[],
   /** Entries of the menu "Zuletzt geöffnet" with their actions. */
   recentMenu: [] as Array<{ text?: string; handler?: { onmessage: (id: string) => void } }>,
+  /** Entries of the menu created last, for example the context menu of a tab. */
+  lastMenu: [] as unknown[],
   clipboard: '',
   /** Answers for the next dialogs, in order. */
   answers: [] as unknown[],
@@ -89,6 +91,7 @@ mockIPC(
       case 'take_open_requests':
         return mock.openRequests.splice(0);
       case 'plugin:menu|new':
+        if (args.kind === 'Menu') mock.lastMenu = args.options?.items ?? [];
         return [Math.floor(Math.random() * 1e9), args.options?.id ?? 'x'];
       default:
         return null;

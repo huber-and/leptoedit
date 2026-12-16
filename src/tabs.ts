@@ -97,6 +97,7 @@ export class Tabs {
     private readonly handlers: {
       onActivate: (tab: FileTab, previous: FileTab | undefined) => void;
       onClose: (tab: FileTab) => void;
+      onMenu: (tab: FileTab) => void;
       onRemoved: (tab: FileTab) => void;
       onContentChange: (tab: FileTab) => void;
       /** Whether closing the tab has to be confirmed. */
@@ -287,6 +288,10 @@ export class Tabs {
       item.append(...typeMark(tab), element('span', 'tab-title', tab.title), close);
       item.addEventListener('mousedown', (event) => {
         if (event.button === 0 && event.target !== close) this.activate(tab);
+      });
+      item.addEventListener('contextmenu', (event) => {
+        event.preventDefault();
+        this.handlers.onMenu(tab);
       });
       item.addEventListener('auxclick', (event) => {
         if (event.button === 1) this.handlers.onClose(tab);

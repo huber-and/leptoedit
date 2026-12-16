@@ -1,7 +1,7 @@
 import { t } from './i18n';
 
 export type CommandId =
-  | 'new' | 'open' | 'close' | 'save' | 'saveAs' | 'settings' | 'quit'
+  | 'new' | 'open' | 'close' | 'closeOthers' | 'closeAll' | 'save' | 'saveAs' | 'settings' | 'quit'
   | 'undo' | 'redo' | 'find' | 'replace'
   | 'format' | 'minify' | 'sortKeys' | 'convert'
   | 'base64Encode' | 'base64Decode' | 'urlEncode' | 'urlDecode' | 'jwtDecode'
@@ -21,6 +21,8 @@ export const COMMANDS: Record<CommandId, Command> = {
   new: { label: t('Neuer Tab', 'New Tab'), keys: 'CmdOrCtrl+N' },
   open: { label: t('Öffnen …', 'Open …'), keys: 'CmdOrCtrl+O' },
   close: { label: t('Tab schließen', 'Close Tab'), keys: 'CmdOrCtrl+W' },
+  closeOthers: { label: t('Andere Tabs schließen', 'Close Other Tabs') },
+  closeAll: { label: t('Alle Tabs schließen', 'Close All Tabs') },
   save: { label: t('Sichern', 'Save'), keys: 'CmdOrCtrl+S' },
   saveAs: { label: t('Sichern unter …', 'Save As …'), keys: 'CmdOrCtrl+Shift+S' },
   settings: { label: t('Einstellungen …', 'Settings …'), keys: 'CmdOrCtrl+,' },
