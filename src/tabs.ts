@@ -1,6 +1,5 @@
 import { t } from './i18n';
 import { detectLanguage, languageFromFileName, type LanguageId } from './detect';
-import type { Comparison } from './diff';
 import type { FileStamp } from './files';
 import type { Follower } from './follow';
 import type { HexDocument } from './hex-document';
@@ -46,15 +45,6 @@ export interface HexTab extends FileTabBase {
 
 export type FileTab = DocumentTab | HexTab;
 
-export interface ComparisonTab {
-  readonly kind: 'comparison';
-  readonly comparison: Comparison;
-  readonly title: string;
-  viewState: monaco.editor.IDiffEditorViewState | null;
-}
-
-export type Tab = FileTab | ComparisonTab;
-
 /** Matches no version, so the tab counts as changed until it is saved. */
 const NEVER_SAVED = -1;
 
@@ -63,8 +53,7 @@ export function currentVersion(tab: FileTab): number {
 }
 
 /** Text that would be lost if the tab closed now. */
-export function hasUnsavedText(tab: Tab): boolean {
-  if (tab.kind === 'comparison') return tab.comparison.hasUnsavedText();
+export function hasUnsavedText(tab: FileTab): boolean {
   if (tab.savedVersion === undefined) {
     return (tab.kind === 'hex' ? tab.document.length : tab.model.getValueLength()) > 0;
   }
@@ -77,12 +66,11 @@ const TYPE_COLORS: Record<string, string> = {
   json: '#E3B341',
   xml: '#4FB3D4',
   log: '#7BC47F',
-  diff: '#CF8AD3',
 };
 
 /** A wedge in the colour of the file type and its short name. Other types have none. */
-function typeMark(tab: Tab): HTMLElement[] {
-  const type = tab.kind === 'comparison' ? 'diff' : tab.kind === 'document' ? tab.model.getLanguageId() : '';
+function typeMark(tab: FileTab): HTMLElement[] {
+  const type = tab.kind === 'document' ? tab.model.getLanguageId() : '';
   const color = TYPE_COLORS[type];
   if (!color) return [];
   const mark = element('span', 'tab-type');
@@ -92,29 +80,52 @@ function typeMark(tab: Tab): HTMLElement[] {
 }
 
 export class Tabs {
-  readonly all: Tab[] = [];
-  active!: Tab;
+  readonly all: FileTab[] = [];
+  active!: FileTab;
   private unsaved = false;
 
   constructor(
     private readonly bar: HTMLElement,
+    /** Lists all tabs. Only shown when they do not fit next to each other. */
+    private readonly list: HTMLSelectElement,
     private readonly handlers: {
-      onActivate: (tab: Tab, previous: Tab | undefined) => void;
-      onClose: (tab: Tab) => void;
-      onRemoved: (tab: Tab) => void;
+      onActivate: (tab: FileTab, previous: FileTab | undefined) => void;
+      onClose: (tab: FileTab) => void;
+      onRemoved: (tab: FileTab) => void;
       onContentChange: (tab: FileTab) => void;
       /** Whether closing the tab has to be confirmed. */
-      mustConfirm: (tab: Tab) => boolean;
+      mustConfirm: (tab: FileTab) => boolean;
+      /** Unsaved text outside the tabs. */
+      unsavedElsewhere: () => boolean;
       onUnsavedChange: (unsaved: boolean) => void;
     },
-  ) {}
-
-  get documents(): DocumentTab[] {
-    return this.all.filter((tab) => tab.kind === 'document');
+  ) {
+    list.title = t('Alle offenen Tabs', 'All open tabs');
+    list.setAttribute('aria-label', list.title);
+    list.addEventListener('change', () => this.activate(this.all[Number(list.value)]!));
+    // A mouse wheel only scrolls up and down, the tabs lie side by side.
+    bar.addEventListener('wheel', (event) => {
+      if (event.deltaX !== 0 || event.deltaY === 0) return;
+      event.preventDefault();
+      bar.scrollLeft += event.deltaY;
+    }, { passive: false });
+    new ResizeObserver(() => this.updateList()).observe(bar.parentElement!);
   }
 
-  get files(): FileTab[] {
-    return this.all.filter((tab) => tab.kind !== 'comparison');
+  private updateList(): void {
+    this.list.hidden = true;
+    const hidden = this.bar.scrollWidth <= this.bar.clientWidth;
+    this.list.hidden = hidden;
+    if (hidden) return;
+    const titles = this.all.map(({ title }) => title);
+    this.list.replaceChildren(
+      ...this.all.map((tab, index) => {
+        // Files of the same name are told apart by their folder.
+        const folder = titles.filter((title) => title === tab.title).length > 1 && tab.path?.split(/[\\/]/).at(-2);
+        const title = folder ? `${tab.title} (${folder})` : tab.title;
+        return new Option(hasUnsavedText(tab) ? `● ${title}` : title, String(index), false, tab === this.active);
+      }),
+    );
   }
 
   addUntitled(text = ''): DocumentTab {
@@ -122,7 +133,7 @@ export class Tabs {
   }
 
   private nextUntitled(): Required<Pick<FileTabBase, 'title' | 'untitledNumber'>> {
-    const used = new Set(this.files.map((tab) => tab.untitledNumber));
+    const used = new Set(this.all.map((tab) => tab.untitledNumber));
     let number = 1;
     while (used.has(number)) number++;
     return { title: `Untitled ${number}`, untitledNumber: number };
@@ -200,29 +211,17 @@ export class Tabs {
     this.remove(old);
   }
 
-  comparisonsOf(tab: Tab): ComparisonTab[] {
-    if (tab.kind !== 'document') return [];
-    return this.all.filter((other) => other.kind === 'comparison' && other.comparison.uses(tab.model)) as ComparisonTab[];
-  }
-
-  addComparison(comparison: Comparison): ComparisonTab {
-    const tab: ComparisonTab = {
-      kind: 'comparison',
-      comparison,
-      title: `${comparison.left.title} ↔ ${comparison.right.title}`,
-      viewState: null,
-    };
-    this.all.push(tab);
-    return tab;
-  }
-
-  activate(tab: Tab): void {
-    const previous = this.active as Tab | undefined;
+  activate(tab: FileTab): void {
+    const previous = this.active as FileTab | undefined;
     if (previous !== tab) {
       this.active = tab;
       this.handlers.onActivate(tab, previous);
     }
     this.render();
+    this.showActive();
+  }
+
+  private showActive(): void {
     this.bar.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
@@ -231,9 +230,8 @@ export class Tabs {
     this.activate(this.all[(index + offset + this.all.length) % this.all.length]!);
   }
 
-  /** Closes without asking, together with every comparison that shows the tab's text. */
-  remove(tab: Tab): void {
-    for (const comparison of this.comparisonsOf(tab)) this.remove(comparison);
+  /** Closes without asking. */
+  remove(tab: FileTab): void {
     const index = this.all.indexOf(tab);
     if (index < 0) return;
     this.all.splice(index, 1);
@@ -245,7 +243,6 @@ export class Tabs {
       tab.filter?.view?.model.dispose();
       tab.model.dispose();
     }
-    else if (tab.kind === 'comparison') tab.comparison.dispose();
     this.render();
     this.handlers.onRemoved(tab);
   }
@@ -272,7 +269,7 @@ export class Tabs {
       item.classList.toggle('live', tab.kind === 'document' && tab.follower !== undefined);
       item.setAttribute('role', 'tab');
       item.setAttribute('aria-selected', String(isActive));
-      item.title = (tab.kind !== 'comparison' && tab.path) || tab.title;
+      item.title = tab.path || tab.title;
       const close = element('button', 'tab-close');
       close.setAttribute('aria-label', t(`${tab.title} schließen`, `Close ${tab.title}`));
       close.addEventListener('click', (event) => {
@@ -289,8 +286,9 @@ export class Tabs {
       return item;
     });
     this.bar.replaceChildren(...items);
+    this.updateList();
 
-    const unsaved = this.all.some(this.handlers.mustConfirm);
+    const unsaved = this.all.some(this.handlers.mustConfirm) || this.handlers.unsavedElsewhere();
     if (unsaved !== this.unsaved) {
       this.unsaved = unsaved;
       this.handlers.onUnsavedChange(unsaved);

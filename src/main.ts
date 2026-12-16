@@ -6,7 +6,7 @@ import { COMMANDS, Dispatcher, type CommandId } from './commands';
 import { pickTabs } from './compare-picker';
 import { askEncodingUse, confirmCloseTab, confirmDiscard, confirmOverwrite } from './dialogs';
 import { listen } from '@tauri-apps/api/event';
-import { clipboardSource, Comparison, describeFormatError, DiffView, formatBothSides, hexSource, MAX_HEX_COMPARE_BYTES, tabSource } from './diff';
+import { clipboardSource, CompareDialog, Comparison, describeFormatError, formatBothSides, hexSource, MAX_HEX_COMPARE_BYTES, tabSource } from './diff';
 import type { CompareSource } from './diff';
 import { detectLanguage, type LanguageId } from './detect';
 import { HexDocument } from './hex-document';
@@ -25,12 +25,11 @@ import { editSettings } from './settings-dialog';
 import { StatusBar } from './statusbar';
 import { decodeBase64, decodeJwt, decodeUrl, encodeBase64, jsonToYaml, sortKeys, yamlToJson } from './transform';
 import { Toolbar } from './toolbar';
-import { currentVersion, hasUnsavedText, Tabs, type DocumentTab, type FileTab, type HexTab, type Tab } from './tabs';
+import { currentVersion, hasUnsavedText, Tabs, type DocumentTab, type FileTab, type HexTab } from './tabs';
 import { decodeText, encodeText, ENCODINGS, type DecodedText, type Encoding } from './text-codec';
 
 const byId = (id: string) => document.getElementById(id)!;
 const editorPane = byId('editor');
-const diffPane = byId('diff');
 const hexPane = byId('hex');
 
 let settings: Settings = { ...DEFAULT_SETTINGS };
@@ -83,17 +82,22 @@ const editorOptions = {
 } satisfies monaco.editor.IEditorOptions & monaco.editor.IGlobalEditorOptions;
 
 const editor = monaco.editor.create(editorPane, { ...editorOptions, model: null });
-const diffView = new DiffView(diffPane, byId('comparebar'), editorOptions, {
+/** What the comparison dialog shows while it is open. */
+let comparison: Comparison | undefined;
+const compareDialog = new CompareDialog(byId('compare') as HTMLDialogElement, byId('comparebar'), byId('diff'), editorOptions, {
   onCount: (count) => {
-    if (tabs.active.kind === 'comparison') statusBar.showComparison(count);
+    if (comparison) statusBar.showComparison(count);
   },
   onFormat: () => run('formatBoth'),
+  onSave: () => run('save'),
+  onClose: () => run('close'),
+  onHint: (text) => statusBar.info(text),
 });
 
 const hexView = new HexView(hexPane, byId('hexbar'), {
   onCommand: (id) => dispatcher.fromKey(id),
   onStatus: () => {
-    if (tabs.active.kind === 'hex') statusBar.showHex(hexView.describe());
+    if (tabs.active.kind === 'hex' && !comparison) statusBar.showHex(hexView.describe());
   },
   onMessage: (text) => statusBar.info(text),
 });
@@ -107,7 +111,7 @@ const filterBar = new FilterBar(byId('filterbar'), {
   },
 });
 
-const tabs = new Tabs(byId('tabbar'), {
+const tabs = new Tabs(byId('tabbar'), byId('tablist') as HTMLSelectElement, {
   onActivate: activateTab,
   onClose: (tab) => void closeTab(tab),
   onContentChange: () => {
@@ -115,11 +119,12 @@ const tabs = new Tabs(byId('tabbar'), {
     updateStatus();
   },
   onRemoved: (tab) => {
-    if (tab.kind === 'comparison' || !tab.path) return;
+    if (!tab.path) return;
     // Lets `nabuedit --wait` return, unless the file only moved to the other view.
-    if (!tabs.files.some(({ path }) => path === tab.path)) void invoke('release_waiters', { path: tab.path });
+    if (!tabs.all.some(({ path }) => path === tab.path)) void invoke('release_waiters', { path: tab.path });
   },
   mustConfirm,
+  unsavedElsewhere: () => comparison?.hasUnsavedText() ?? false,
   onUnsavedChange: (unsaved) => void invoke('set_unsaved', { unsaved }),
 });
 
@@ -129,24 +134,21 @@ function newTab(): void {
   tabs.activate(tab);
 }
 
-function activateTab(tab: Tab, previous: Tab | undefined): void {
+function activateTab(tab: FileTab, previous: FileTab | undefined): void {
   if (previous?.kind === 'document') {
     previous.viewState = editor.saveViewState();
     previous.leftAtEnd = isLog(previous) && isAtEnd();
   }
-  else if (previous?.kind === 'comparison') previous.viewState = diffView.editor.saveViewState();
   statusBar.clear();
 
   editorPane.hidden = tab.kind !== 'document';
-  diffPane.hidden = tab.kind !== 'comparison';
   hexPane.hidden = tab.kind !== 'hex';
-  if (tab.kind !== 'comparison') diffView.hide();
   if (tab.kind !== 'hex') hexView.hide();
   if (tab.kind !== 'document' || !tab.filter) filterBar.hide();
   if (tab.kind === 'hex') {
     editor.setModel(null);
     hexView.show(tab);
-  } else if (tab.kind === 'document') {
+  } else {
     showDocument(tab);
     if (tab.filter) filterBar.show(tab);
     if (tab.viewState) {
@@ -162,10 +164,6 @@ function activateTab(tab: Tab, previous: Tab | undefined): void {
       if (tab.tracesFolded) void foldTraces(true).then(() => startsAtEnd && tab === tabs.active && scrollToEnd());
     }
     editor.focus();
-  } else {
-    editor.setModel(null);
-    statusBar.showComparison(undefined);
-    diffView.show(tab);
   }
   updateStatus();
 }
@@ -185,21 +183,20 @@ function updateStatus(): void {
   const tab = tabs.active;
   const language = tab.kind === 'document' ? (tab.model.getLanguageId() as LanguageId) : undefined;
   toolbar.setEnabled({
-    save: tab.kind !== 'comparison',
-    format: tab.kind === 'comparison' || (language !== undefined && canFormat(language)),
-    hex: tab.kind !== 'comparison',
+    format: language !== undefined && canFormat(language),
     minify: language === 'json',
     sortKeys: language === 'json' || language === 'yaml',
     filter: language !== undefined,
     foldTraces: language === 'log',
     follow: tab.kind === 'document' && tab.path !== undefined,
-    compareTabs: tabs.files.length > 1,
+    compareTabs: tabs.all.length > 1,
     compareClipboard: language !== undefined,
   });
   toolbar.setPressed('hex', tab.kind === 'hex');
   toolbar.setPressed('filter', tab.kind === 'document' && tab.filter !== undefined);
   toolbar.setPressed('foldTraces', language === 'log' && tab.kind === 'document' && tab.tracesFolded === true);
   toolbar.setPressed('follow', tab.kind === 'document' && tab.follower !== undefined);
+  if (comparison) return;
   if (tab.kind === 'hex') statusBar.showHex(hexView.describe());
   if (tab.kind !== 'document') return;
   const position = editor.getPosition() ?? { lineNumber: 1, column: 1 };
@@ -212,6 +209,8 @@ function updateStatus(): void {
   });
 }
 
+// A context menu of the comparison lies in this editor and leaves the focus here when it closes.
+editor.onDidFocusEditorText(() => comparison && compareDialog.focus());
 editor.onDidChangeCursorPosition(updateStatus);
 editor.onDidChangeModelLanguage(updateStatus);
 editor.onDidPaste(({ range }) => {
@@ -225,7 +224,7 @@ editor.onDidPaste(({ range }) => {
 // --- Files -------------------------------------------------------------------------------------
 
 async function openPath(path: string): Promise<void> {
-  const existing = tabs.files.find((tab) => tab.path === path);
+  const existing = tabs.all.find((tab) => tab.path === path);
   if (existing) {
     tabs.activate(existing);
     return rememberFile(path);
@@ -242,10 +241,14 @@ async function openPath(path: string): Promise<void> {
   const opened = decoded
     ? tabs.addFile(path, file.name, decoded.text, decoded.encoding, file.stamp)
     : tabs.addHexFile(path, file.name, new HexDocument(file.bytes), file.stamp);
-  if (opened.kind === 'document' && opened.model.getLanguageId() === 'log') opened.tracesFolded = settings.foldTraces;
+  if (opened.kind === 'document' && isLog(opened)) {
+    opened.tracesFolded = settings.foldTraces;
+    if (settings.followLogs) startFollowing(opened);
+  }
   tabs.activate(opened);
   rememberFile(path);
-  const isBlank = replaced.kind !== 'comparison' && replaced.path === undefined && !hasUnsavedText(replaced);
+  const isCompared = replaced.kind === 'document' && comparison?.uses(replaced.model);
+  const isBlank = replaced.path === undefined && !hasUnsavedText(replaced) && !isCompared;
   if (isBlank) tabs.remove(replaced);
   if (notText) statusBar.info(t(`${notText} Sie wird als Hex angezeigt.`, `${notText} It is shown as hex.`));
   if (decoded?.encoding === 'windows-1252') {
@@ -266,6 +269,8 @@ async function openRecent(path: string): Promise<void> {
 }
 
 async function openPaths(paths: string[]): Promise<void> {
+  // A file from the Finder or Explorer would open unseen behind the comparison.
+  if (paths.length && comparison) await closeComparison();
   const problems: string[] = [];
   for (const path of paths) {
     try {
@@ -408,7 +413,7 @@ async function checkFiles(): Promise<void> {
   if (checkingFiles) return;
   checkingFiles = true;
   try {
-    for (const tab of tabs.files) {
+    for (const tab of tabs.all) {
       if ((tab.kind === 'document' && tab.follower) || !(await changedOnDisk(tab)) || !tabs.all.includes(tab)) continue;
       if (hasUnsavedText(tab)) {
         statusBar.error(t(`„${tab.title}“ wurde von einem anderen Programm geändert. Beim Sichern wird nachgefragt.`, `“${tab.title}” was changed by another program. Saving will ask first.`));
@@ -426,7 +431,7 @@ async function checkFiles(): Promise<void> {
 
 async function reloadActive(): Promise<void> {
   const tab = tabs.active;
-  if (tab.kind === 'comparison' || !tab.path) return statusBar.info(t('Dieser Tab gehört zu keiner Datei.', 'This tab does not belong to a file.'));
+  if (!tab.path) return statusBar.info(t('Dieser Tab gehört zu keiner Datei.', 'This tab does not belong to a file.'));
   if (tab.kind === 'document' && tab.follower) return;
   const text = t(`Die Änderungen in „${tab.title}“ gehen verloren.`, `The changes in “${tab.title}” will be lost.`);
   if (hasUnsavedText(tab) && !(await confirmDiscard(t('Neu laden', 'Reload'), text))) return;
@@ -556,17 +561,23 @@ function toggleTraces(): void {
   tab.tracesFolded = !tab.tracesFolded;
   void foldTraces(tab.tracesFolded);
   updateStatus();
+  remember({ foldTraces: tab.tracesFolded });
 }
 
 function toggleFollow(): void {
   const tab = tabs.active;
   if (tab.kind !== 'document') return;
-  if (tab.follower) return stopFollowing(tab);
+  if (tab.follower) {
+    stopFollowing(tab);
+    if (isLog(tab)) remember({ followLogs: false });
+    return;
+  }
   if (!tab.path || !tab.stamp) return statusBar.info(t('Mitlesen geht nur bei Dateien.', 'Only files can be followed.'));
   if (hasUnsavedText(tab)) return statusBar.info(t('Bitte zuerst sichern oder neu laden.', 'Please save or reload first.'));
   startFollowing(tab);
   followChanged(tab);
   scrollToEnd();
+  if (isLog(tab)) remember({ followLogs: true });
   statusBar.info(t('Neue Zeilen erscheinen automatisch.', 'New lines appear automatically.'));
 }
 
@@ -705,18 +716,14 @@ async function showJwt(): Promise<void> {
 
 // --- Closing -----------------------------------------------------------------------------------
 
-function mustConfirm(tab: Tab): boolean {
-  if (tab.kind !== 'comparison' && tab.path === undefined && settings.confirmClose === 'files') return false;
+function mustConfirm(tab: FileTab): boolean {
+  if (tab.path === undefined && settings.confirmClose === 'files') return false;
   return hasUnsavedText(tab);
 }
 
 /** Switches the active tab between text and bytes. */
 function toggleHex(): void {
   const tab = tabs.active;
-  if (tab.kind === 'comparison') return;
-  if (tabs.comparisonsOf(tab).length) {
-    return statusBar.info(t('Der Tab wird gerade verglichen. Bitte zuerst den Vergleich schließen.', 'The tab is being compared. Please close the comparison first.'));
-  }
   if (tab.kind === 'document' && !editableDocument()) return;
   if (tab.kind === 'document') return tabs.convertToHex(tab, new HexDocument(contentBytes(tab)));
   showAsText(tab, tab.chosenEncoding);
@@ -734,7 +741,6 @@ function showAsText(tab: HexTab, wanted: Encoding | undefined): void {
 
 async function changeEncoding(encoding: Encoding): Promise<void> {
   const tab = tabs.active;
-  if (tab.kind === 'comparison') return;
   if (tab.kind === 'hex') {
     tab.chosenEncoding = encoding;
     return showAsText(tab, encoding);
@@ -752,20 +758,11 @@ async function changeEncoding(encoding: Encoding): Promise<void> {
   tab.chosenEncoding = tab.encoding;
 }
 
-async function closeTab(tab: Tab): Promise<void> {
-  if (tabs.comparisonsOf(tab).some(mustConfirm)) {
-    const text = t('Ein Vergleich mit diesem Tab enthält geänderten Text aus der Zwischenablage. Er geht verloren.', 'A comparison with this tab contains changed text from the clipboard. It will be lost.');
-    if (!(await confirmDiscard(t('Tab schließen', 'Close Tab'), text))) return;
-  }
+async function closeTab(tab: FileTab): Promise<void> {
   if (mustConfirm(tab)) {
-    if (tab.kind === 'comparison') {
-      const text = t('Der geänderte Text aus der Zwischenablage geht verloren.', 'The changed text from the clipboard will be lost.');
-      if (!(await confirmDiscard(t('Vergleich schließen', 'Close Comparison'), text))) return;
-    } else {
-      const choice = await confirmCloseTab(tab.title);
-      if (choice === 'cancel') return;
-      if (choice === 'save' && !(await saveTab(tab, false))) return;
-    }
+    const choice = await confirmCloseTab(tab.title);
+    if (choice === 'cancel') return;
+    if (choice === 'save' && !(await saveTab(tab, false))) return;
   }
   tabs.remove(tab);
 }
@@ -782,6 +779,12 @@ async function loadSettings(): Promise<void> {
   } catch (error) {
     statusBar.error(t(`Einstellungen nicht lesbar: ${errorText(error)}`, `Settings cannot be read: ${errorText(error)}`));
   }
+}
+
+/** A switch in the toolbar also holds for the logs opened next. */
+function remember(change: Partial<Settings>): void {
+  settings = { ...settings, ...change };
+  writeSettings(settings).catch((error: unknown) => statusBar.error(errorText(error)));
 }
 
 async function changeSettings(): Promise<void> {
@@ -821,10 +824,10 @@ function applySettings(next: Settings): void {
     rulers: next.ruler ? [next.wrapColumn] : [],
   };
   editor.updateOptions(common);
-  diffView.editor.updateOptions({ ...common, hideUnchangedRegions: { enabled: next.diffCollapse } });
-  diffView.setLayout(next.diffLayout === 'side');
-  diffView.setIgnoreTrim(next.diffIgnoreTrim);
-  diffView.editor.updateOptions({ lineNumbers: next.lineNumbers ? 'on' : 'off' });
+  compareDialog.editor.updateOptions({ ...common, hideUnchangedRegions: { enabled: next.diffCollapse } });
+  compareDialog.setLayout(next.diffLayout === 'side');
+  compareDialog.setIgnoreTrim(next.diffIgnoreTrim);
+  compareDialog.editor.updateOptions({ lineNumbers: next.lineNumbers ? 'on' : 'off' });
   if (tabs.active.kind === 'document') showDocument(tabs.active);
   tabs.render();
 }
@@ -837,7 +840,7 @@ function fontFamily(): string {
 function setFontSize(size: number): void {
   fontSize = Math.min(40, Math.max(8, size));
   editor.updateOptions({ fontSize });
-  diffView.editor.updateOptions({ fontSize });
+  compareDialog.editor.updateOptions({ fontSize });
   hexView.configure(Number(settings.hexColumns), fontSize, fontFamily());
 }
 
@@ -849,7 +852,7 @@ function setWrap(next: Settings['wordWrap']): void {
   const options = { wordWrap: WRAP_MODES[next], wordWrapColumn: settings.wrapColumn };
   editor.updateOptions(options);
   // In the comparison only `inherit` passes the mode and the column through to both sides.
-  diffView.editor.updateOptions({ ...options, diffWordWrap: 'inherit' });
+  compareDialog.editor.updateOptions({ ...options, diffWordWrap: 'inherit' });
 }
 
 /** Switches for this session only: off, or back to the configured kind of wrapping. */
@@ -861,7 +864,6 @@ function toggleWrap(): void {
 
 async function formatActive(): Promise<void> {
   const tab = tabs.active;
-  if (tab.kind === 'comparison') return formatComparison();
   statusBar.clear();
   if (tab.kind === 'document' && !editableDocument()) return;
   if (tab.kind === 'hex' || !canFormat(tab.model.getLanguageId() as LanguageId)) {
@@ -884,16 +886,14 @@ function minifyActive(): void {
 }
 
 async function formatComparison(): Promise<void> {
-  const tab = tabs.active;
-  if (tab.kind !== 'comparison' || tab.comparison.left.readOnly) return;
-  const problems = await formatBothSides(tab.comparison, formatOptions());
+  if (!comparison) return;
+  const problems = await formatBothSides(comparison, formatOptions());
   if (problems.length) statusBar.error(problems.join(' · '));
 }
 
 async function compareTabs(): Promise<void> {
-  const { files, active } = tabs;
-  if (files.length < 2) return statusBar.info(t('Zum Vergleichen werden zwei offene Tabs benötigt.', 'Comparing needs two open tabs.'));
-  const picked = await pickTabs(files, active.kind === 'comparison' ? undefined : active);
+  if (tabs.all.length < 2) return statusBar.info(t('Zum Vergleichen werden zwei offene Tabs benötigt.', 'Comparing needs two open tabs.'));
+  const picked = await pickTabs(tabs.all, tabs.active);
   if (!picked) return;
   const [left, right] = picked;
   if (left.kind === 'document' && right.kind === 'document') return openComparison(tabSource(left), tabSource(right));
@@ -921,7 +921,51 @@ function openComparison(left: CompareSource, right: CompareSource): void {
     for (const source of [left, right]) if (source.ownedByComparison) source.model.dispose();
     return statusBar.info(t('Vergleichen ist nur bis 50 MB je Seite möglich.', 'Comparing is only possible up to 50 MB per side.'));
   }
-  tabs.activate(tabs.addComparison(new Comparison(left, right)));
+  comparison = new Comparison(left, right);
+  for (const { model, ownedByComparison } of comparison.sources) {
+    // Quitting has to know about text that exists in the comparison only.
+    if (ownedByComparison) model.onDidChangeContent(() => tabs.render());
+  }
+  for (const part of PAGE) part.inert = true;
+  byId('compare').append(byId('statusbar'));
+  statusBar.clear();
+  statusBar.showComparison(undefined);
+  compareDialog.show(comparison);
+}
+
+/**
+ * What is behind the dialog. The status bar moves into it. The content only ignores the mouse, because
+ * Monaco puts the context menus of all editors into the first one, and they need the focus.
+ */
+const PAGE = ['toolbar', 'tabs', 'hexbar', 'filterbar'].map(byId);
+
+/** Returns false when the user wants to keep the comparison. */
+async function closeComparison(): Promise<boolean> {
+  const closing = comparison;
+  if (!closing) return true;
+  if (closing.hasUnsavedText()) {
+    const text = t('Der geänderte Text aus der Zwischenablage geht verloren.', 'The changed text from the clipboard will be lost.');
+    if (!(await confirmDiscard(t('Vergleich schließen', 'Close Comparison'), text))) return false;
+    if (comparison !== closing) return true;
+  }
+  comparison = undefined;
+  compareDialog.hide();
+  closing.dispose();
+  document.body.append(byId('statusbar'));
+  for (const part of PAGE) part.inert = false;
+  statusBar.clear();
+  tabs.render();
+  updateStatus();
+  if (tabs.active.kind === 'hex') hexView.focus();
+  else editor.focus();
+  return true;
+}
+
+/** Saves what the comparison changed in files. Texts without a file stay open in their tabs. */
+async function saveCompared(): Promise<void> {
+  const changed = tabs.all.filter((tab) => tab.kind === 'document' && tab.path && comparison!.uses(tab.model) && hasUnsavedText(tab));
+  if (changed.length === 0) return statusBar.info(t('Keine Datei wurde geändert.', 'No file was changed.'));
+  for (const tab of changed) if (!(await saveTab(tab, false))) return;
 }
 
 // --- Commands ----------------------------------------------------------------------------------
@@ -929,15 +973,13 @@ function openComparison(left: CompareSource, right: CompareSource): void {
 /** Undo and redo belong to a focused text field, for example in the find widget. */
 function undoRedo(command: 'undo' | 'redo'): void {
   const focused = document.activeElement;
-  if (focused?.closest('.find-widget, .quick-input-widget, dialog, #hexbar, #filterbar')) document.execCommand(command);
-  else if (tabs.active.kind === 'hex') hexView[command]();
+  if (focused?.closest('.find-widget, .quick-input-widget, dialog form, #hexbar, #filterbar')) document.execCommand(command);
+  else if (tabs.active.kind === 'hex' && !comparison) hexView[command]();
   else focusedEditor().trigger('menu', command, null);
 }
 
 function focusedEditor(): monaco.editor.ICodeEditor {
-  if (tabs.active.kind === 'document') return editor;
-  const original = diffView.editor.getOriginalEditor();
-  return original.hasWidgetFocus() ? original : diffView.editor.getModifiedEditor();
+  return comparison ? compareDialog.sideEditor(compareDialog.focusedSide) : editor;
 }
 
 function editorAction(id: string): void {
@@ -949,16 +991,16 @@ function editorAction(id: string): void {
 const ACTIONS: Record<CommandId, () => unknown> = {
   new: newTab,
   open: async () => openPaths(await pickFiles()),
-  close: () => closeTab(tabs.active),
-  save: () => (tabs.active.kind !== 'comparison' ? saveTab(tabs.active, false) : undefined),
-  saveAs: () => (tabs.active.kind !== 'comparison' ? saveTab(tabs.active, true) : undefined),
+  close: () => (comparison ? closeComparison() : closeTab(tabs.active)),
+  save: () => (comparison ? saveCompared() : saveTab(tabs.active, false)),
+  saveAs: () => saveTab(tabs.active, true),
   settings: changeSettings,
   quit: () => getCurrentWindow().close(),
   undo: () => undoRedo('undo'),
   redo: () => undoRedo('redo'),
-  find: () => (tabs.active.kind === 'hex' ? hexView.focusSearch() : editorAction('actions.find')),
-  replace: () => tabs.active.kind !== 'hex' && editorAction('editor.action.startFindReplaceAction'),
-  format: formatActive,
+  find: () => (tabs.active.kind === 'hex' && !comparison ? hexView.focusSearch() : editorAction('actions.find')),
+  replace: () => (comparison || tabs.active.kind !== 'hex') && editorAction('editor.action.startFindReplaceAction'),
+  format: () => (comparison ? formatComparison() : formatActive()),
   minify: minifyActive,
   sortKeys: sortActive,
   convert: convertActive,
@@ -974,9 +1016,9 @@ const ACTIONS: Record<CommandId, () => unknown> = {
   compareTabs,
   compareClipboard,
   formatBoth: formatComparison,
-  toggleLayout: () => tabs.active.kind === 'comparison' && diffView.toggleLayout(),
-  nextDiff: () => tabs.active.kind === 'comparison' && diffView.go('next'),
-  previousDiff: () => tabs.active.kind === 'comparison' && diffView.go('previous'),
+  toggleLayout: () => comparison && compareDialog.toggleLayout(),
+  nextDiff: () => comparison && compareDialog.go('next'),
+  previousDiff: () => comparison && compareDialog.go('previous'),
   nextTab: () => tabs.step(1),
   previousTab: () => tabs.step(-1),
   toggleWrap: toggleWrap,
@@ -984,12 +1026,18 @@ const ACTIONS: Record<CommandId, () => unknown> = {
   zoomIn: () => setFontSize(fontSize + 1),
   zoomOut: () => setFontSize(fontSize - 1),
   zoomReset: () => setFontSize(settings.fontSize),
-  palette: () => tabs.active.kind !== 'hex' && editorAction('editor.action.quickCommand'),
+  palette: () => (comparison || tabs.active.kind !== 'hex') && editorAction('editor.action.quickCommand'),
 };
+
+const IN_COMPARISON: ReadonlySet<CommandId> = new Set([
+  'close', 'save', 'undo', 'redo', 'find', 'replace', 'format', 'formatBoth', 'toggleLayout', 'nextDiff', 'previousDiff',
+  'toggleWrap', 'zoomIn', 'zoomOut', 'zoomReset', 'palette',
+]);
 
 function run(id: CommandId): void {
   // Commands must not act on the page behind an open dialog.
-  if (document.querySelector('dialog[open]') && id !== 'quit') return;
+  if (id !== 'quit' && document.querySelector('dialog[open]:not(#compare)')) return;
+  if (id !== 'quit' && comparison && !IN_COMPARISON.has(id)) return;
   Promise.resolve()
     .then(ACTIONS[id])
     .catch((error: unknown) => statusBar.error(errorText(error)));
@@ -1012,7 +1060,8 @@ const dispatcher = new Dispatcher(run);
 const appWindow = getCurrentWindow();
 let askingToQuit = false;
 await appWindow.onCloseRequested(async (event) => {
-  const unsaved = tabs.all.filter(mustConfirm);
+  const unsaved = tabs.all.filter(mustConfirm).map(({ title }) => title);
+  if (comparison?.hasUnsavedText()) unsaved.push(t('Zwischenablage', 'Clipboard'));
   if (unsaved.length === 0) return;
   event.preventDefault();
   if (askingToQuit) return;
@@ -1020,7 +1069,7 @@ await appWindow.onCloseRequested(async (event) => {
   try {
     const text =
       unsaved.length === 1
-        ? t(`„${unsaved[0]!.title}“ enthält nicht gesicherten Text. Verwerfen?`, `“${unsaved[0]!.title}” contains unsaved text. Discard it?`)
+        ? t(`„${unsaved[0]}“ enthält nicht gesicherten Text. Verwerfen?`, `“${unsaved[0]}” contains unsaved text. Discard it?`)
         : t(`${unsaved.length} Tabs enthalten nicht gesicherten Text. Alle verwerfen?`, `${unsaved.length} tabs contain unsaved text. Discard all?`);
     if (await confirmDiscard(t('NabuEdit beenden', 'Quit NabuEdit'), text)) await appWindow.destroy();
   } finally {

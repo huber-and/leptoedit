@@ -6,18 +6,24 @@
     <title>NabuEdit</title>
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
-  <body>
+  <!-- The class gives the context menus, which Monaco adds to the body, their colours. -->
+  <body class="monaco-component">
     <div id="toolbar"></div>
-    <div id="tabbar" role="tablist"></div>
-    <div id="comparebar" hidden></div>
+    <div id="tabs">
+      <div id="tabbar" role="tablist"></div>
+      <select id="tablist" hidden></select>
+    </div>
     <div id="hexbar" hidden></div>
     <div id="filterbar" hidden></div>
     <main id="content">
       <div id="editor"></div>
-      <div id="diff" hidden></div>
       <div id="hex" hidden></div>
     </main>
     <footer id="statusbar"></footer>
+    <dialog id="compare">
+      <div id="comparebar"></div>
+      <div id="diff"></div>
+    </dialog>
     <script type="module" src="/src/start.ts"></script>
   </body>
 </html>

@@ -75,6 +75,7 @@ export const SETTING_GROUPS = {
   },
   log: {
     foldTraces: boolean(t('Stacktraces beim Öffnen einklappen', 'Fold stack traces on open'), false),
+    followLogs: boolean(t('Logs beim Öffnen live mitlesen', 'Follow logs on open'), false),
   },
   hex: {
     hexColumns: choice(t('Bytes pro Zeile', 'Bytes per line'), '16', { '8': '8', '16': '16', '24': '24', '32': '32' }),

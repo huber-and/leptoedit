@@ -4,8 +4,9 @@ import { detectLanguage, type LanguageId } from './detect';
 import { hexDump } from './hex-document';
 import { canFormat, FormatError, formatText, type FormatOptions } from './format';
 import { modelText, monaco, replaceText } from './monaco-setup';
+import { copyBlock, type LineBlock } from './copy-change';
 import { element } from './statusbar';
-import type { ComparisonTab, FileTab } from './tabs';
+import type { FileTab } from './tabs';
 
 /**
  * One side of a comparison. A tab lends its model. Any other origin (the clipboard today,
@@ -27,7 +28,7 @@ export function hexSource(title: string, bytes: Uint8Array): CompareSource {
 }
 
 export function tabSource(tab: FileTab & { kind: 'document' }): CompareSource {
-  return { title: tab.title, model: tab.model, ownedByComparison: false };
+  return { title: tab.title, model: tab.model, ownedByComparison: false, readOnly: tab.follower !== undefined };
 }
 
 export async function clipboardSource(): Promise<CompareSource | undefined> {
@@ -75,58 +76,129 @@ export class Comparison {
   }
 }
 
-export class DiffView {
+type Side = 'left' | 'right';
+
+/** The dialog that shows a comparison. The page behind it stays visible but cannot be used. */
+export class CompareDialog {
   readonly editor: monaco.editor.IStandaloneDiffEditor;
-  private readonly titles = element('span', 'compare-titles');
+  private comparison?: Comparison;
+  private readonly titles = element('h2', 'compare-titles');
   private readonly layoutButton = element('button');
   private readonly formatButton: HTMLButtonElement;
+  private readonly copyButtons: Record<Side, HTMLButtonElement>;
   private readonly trim = element('input');
+  private readonly marks: Record<Side, monaco.editor.IEditorDecorationsCollection>;
   private sideBySide = true;
+  private atFirstDifference = false;
+  /** The side the user worked in last. */
+  focusedSide: Side = 'right';
 
   constructor(
+    private readonly dialog: HTMLDialogElement,
+    toolbar: HTMLElement,
     container: HTMLElement,
-    private readonly toolbar: HTMLElement,
     options: monaco.editor.IDiffEditorConstructionOptions,
-    handlers: { onCount: (count: number | undefined) => void; onFormat: () => void },
+    handlers: {
+      onCount: (count: number | undefined) => void;
+      onFormat: () => void;
+      onSave: () => void;
+      onClose: () => void;
+      onHint: (text: string) => void;
+    },
   ) {
     this.editor = monaco.editor.createDiffEditor(container, {
       ...options,
       originalEditable: true,
       useInlineViewWhenSpaceIsLimited: false,
+      glyphMargin: true,
+      // Monaco only copies from left to right. Arrows on both sides replace its own one.
+      renderMarginRevertIcon: false,
+      renderGutterMenu: false,
     });
-    this.editor.onDidUpdateDiff(() => handlers.onCount(this.editor.getLineChanges()?.length));
+    this.marks = {
+      left: this.editor.getOriginalEditor().createDecorationsCollection(),
+      right: this.editor.getModifiedEditor().createDecorationsCollection(),
+    };
+    for (const side of ['left', 'right'] as const) {
+      this.sideEditor(side).onDidFocusEditorWidget(() => (this.focusedSide = side));
+      this.sideEditor(side).onMouseDown(({ target, event }) => {
+        if (!event.leftButton || target.type !== monaco.editor.MouseTargetType.GUTTER_GLYPH_MARGIN) return;
+        const change = this.changeAt(side, target.position.lineNumber);
+        if (change) this.copy(side, change);
+      });
+    }
+    this.editor.onDidUpdateDiff(() => {
+      handlers.onCount(this.editor.getLineChanges()?.length);
+      this.markChanges();
+    });
 
     this.trim.type = 'checkbox';
     this.trim.addEventListener('change', () => this.setIgnoreTrim(this.trim.checked));
     const trimLabel = element('label', '', t('Leerraum am Zeilenrand ignorieren', 'Ignore leading and trailing whitespace'));
     trimLabel.prepend(this.trim);
 
+    const copyCurrent = (from: Side) => () => {
+      const focused = this.focusedSide;
+      const change = this.changeAt(focused, this.sideEditor(focused).getPosition()?.lineNumber ?? 1);
+      if (change) this.copy(from, change);
+      else if (this.editor.getLineChanges()?.length) {
+        this.go('next');
+        handlers.onHint(t('Der Cursor stand in keinem Unterschied und ist jetzt beim nächsten.', 'The cursor was not in a difference and is now at the next one.'));
+      }
+    };
+    this.copyButtons = {
+      right: button(t('← Nach links', '← To the left'), copyCurrent('right'), t('Diesen Unterschied von rechts nach links kopieren', 'Copy this difference from right to left')),
+      left: button(t('Nach rechts →', 'To the right →'), copyCurrent('left'), t('Diesen Unterschied von links nach rechts kopieren', 'Copy this difference from left to right')),
+    };
     this.formatButton = button(t('Beide Seiten formatieren', 'Format both sides'), handlers.onFormat);
     this.layoutButton.addEventListener('click', () => this.toggleLayout());
+    // Keeps the focus on the side the user is working in.
+    toolbar.addEventListener('mousedown', (event) => {
+      if ((event.target as Element).closest('button')) event.preventDefault();
+    });
     toolbar.append(
       this.titles,
+      button('×', handlers.onClose, t('Vergleich schließen (Esc)', 'Close comparison (Esc)')),
+      element('span', 'compare-break'),
       trimLabel,
+      element('span', 'toolbar-space'),
       this.layoutButton,
       this.formatButton,
       button('↑', () => this.go('previous'), t('Vorheriger Unterschied', 'Previous difference')),
       button('↓', () => this.go('next'), t('Nächster Unterschied', 'Next difference')),
+      this.copyButtons.right,
+      this.copyButtons.left,
+      button(t('Sichern', 'Save'), handlers.onSave, t('Geänderte Dateien beider Seiten sichern', 'Save the changed files of both sides')),
     );
+    // The editors use the key first, for example to close their search.
+    dialog.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      handlers.onClose();
+    });
   }
 
-  show(tab: ComparisonTab): void {
-    const { left, right } = tab.comparison;
-    this.titles.textContent = tab.title;
+  show(comparison: Comparison): void {
+    const { left, right } = comparison;
+    this.comparison = comparison;
+    this.titles.textContent = `${left.title} ↔ ${right.title}`;
+    this.titles.title = this.titles.textContent;
     this.editor.updateOptions({ readOnly: right.readOnly ?? false, originalEditable: !left.readOnly });
-    this.formatButton.disabled = left.readOnly ?? false;
+    this.formatButton.disabled = Boolean(left.readOnly && right.readOnly);
+    this.copyButtons.right.disabled = left.readOnly ?? false;
+    this.copyButtons.left.disabled = right.readOnly ?? false;
+    // Not modal for the browser: Monaco and the native questions need to work above it.
+    this.dialog.show();
+    this.atFirstDifference = false;
     this.editor.setModel({ original: left.model, modified: right.model });
-    if (tab.viewState) this.editor.restoreViewState(tab.viewState);
-    this.toolbar.hidden = false;
-    this.editor.getModifiedEditor().focus();
+    this.focusedSide = 'right';
+    this.focus();
   }
 
   hide(): void {
     this.editor.setModel(null);
-    this.toolbar.hidden = true;
+    this.comparison = undefined;
+    this.dialog.close();
   }
 
   setIgnoreTrim(ignore: boolean): void {
@@ -140,23 +212,83 @@ export class DiffView {
 
   setLayout(sideBySide: boolean): void {
     this.sideBySide = sideBySide;
-    this.editor.updateOptions({ renderSideBySide: this.sideBySide });
-    this.updateLayoutButton();
+    this.editor.updateOptions({ renderSideBySide: sideBySide });
+    this.layoutButton.textContent = sideBySide ? t('Inline anzeigen', 'Show inline') : t('Nebeneinander anzeigen', 'Show side by side');
   }
 
   go(direction: 'next' | 'previous'): void {
     this.editor.goToDiff(direction);
   }
 
-  private updateLayoutButton(): void {
-    this.layoutButton.textContent = this.sideBySide ? t('Inline anzeigen', 'Show inline') : t('Nebeneinander anzeigen', 'Show side by side');
+  focus(): void {
+    this.sideEditor(this.focusedSide).focus();
   }
+
+  sideEditor(side: Side): monaco.editor.ICodeEditor {
+    return side === 'left' ? this.editor.getOriginalEditor() : this.editor.getModifiedEditor();
+  }
+
+  private changeAt(side: Side, line: number): monaco.editor.ILineChange | undefined {
+    return this.editor.getLineChanges()?.find((change) => {
+      const { start, count } = blockOf(change, side);
+      // Lines that only the other side has are marked at the line before them.
+      return count === 0 ? line === Math.max(1, start) : line >= start && line < start + count;
+    });
+  }
+
+  private copy(from: Side, change: monaco.editor.ILineChange): void {
+    const to = from === 'left' ? 'right' : 'left';
+    if (this.comparison?.[to].readOnly) return;
+    const target = this.sideEditor(to);
+    const edit = copyBlock(this.comparison![from].model, blockOf(change, from), this.comparison![to].model, blockOf(change, to));
+    target.pushUndoStop();
+    target.executeEdits('compare', [edit]);
+    target.pushUndoStop();
+    // Undo then acts on the changed side. A click on an arrow first gives the focus to its own side.
+    window.setTimeout(() => target.focus());
+  }
+
+  private markChanges(): void {
+    const changes = this.editor.getLineChanges() ?? [];
+    for (const side of ['left', 'right'] as const) {
+      const to = side === 'left' ? 'right' : 'left';
+      const hover = side === 'left' ? t('Nach rechts kopieren', 'Copy to the right') : t('Nach links kopieren', 'Copy to the left');
+      this.marks[side].set(
+        this.comparison?.[to].readOnly ? [] : changes.map((change) => {
+          const line = Math.max(1, blockOf(change, side).start);
+          return {
+            range: new monaco.Range(line, 1, line, 1),
+            options: {
+              glyphMarginClassName: `copy-arrow codicon codicon-arrow-${to}`,
+              glyphMarginHoverMessage: { value: hover },
+            },
+          };
+        }),
+      );
+    }
+    if (this.atFirstDifference || !this.comparison || !changes[0]) return;
+    this.atFirstDifference = true;
+    const modified = this.editor.getModifiedEditor();
+    const lineNumber = Math.max(1, blockOf(changes[0], 'right').start);
+    modified.setPosition({ lineNumber, column: 1 });
+    modified.revealLineInCenterIfOutsideViewport(lineNumber);
+  }
+}
+
+/** Monaco marks a side without lines by the end line 0. */
+function blockOf(change: monaco.editor.ILineChange, side: Side): LineBlock {
+  const [start, end] =
+    side === 'left'
+      ? [change.originalStartLineNumber, change.originalEndLineNumber]
+      : [change.modifiedStartLineNumber, change.modifiedEndLineNumber];
+  return { start, count: end === 0 ? 0 : end - start + 1 };
 }
 
 /** Formats each side on its own. A side that fails stays untouched and is reported. */
 export async function formatBothSides(comparison: Comparison, options: FormatOptions): Promise<string[]> {
   const problems: string[] = [];
-  for (const { title, model } of comparison.sources) {
+  for (const { title, model, readOnly } of comparison.sources) {
+    if (readOnly) continue;
     const language = model.getLanguageId() as LanguageId;
     if (!canFormat(language)) {
       problems.push(t(`${title}: Formatieren für diese Sprache nicht verfügbar`, `${title}: formatting is not available for this language`));

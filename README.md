@@ -1,7 +1,4 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/icon-dark.svg">
-  <img src="docs/icon-light.svg" width="96" alt="NabuEdit logo: an N made of cuneiform wedges">
-</picture>
+<img src="docs/icon.svg" width="96" alt="NabuEdit logo: an N made of cuneiform wedges">
 
 # NabuEdit
 
@@ -10,8 +7,8 @@ A slim text editor for macOS and Windows. It does a few things well:
 - **Format** JSON, YAML and XML, and minify JSON.
 - **Convert.** Sort the keys of JSON and YAML, turn one into the other, encode and decode Base64 and
   URLs, read a JWT.
-- **Compare** two tabs, or a tab with the clipboard. Both sides stay editable. Binary files are compared
-  byte by byte.
+- **Compare** two tabs, or a tab with the clipboard, in a dialog of its own. Both sides stay editable, and
+  arrows copy a difference to either side. Binary files are compared byte by byte.
 - **Logs.** Filter by level or text, with stack traces kept whole, fold all stack
   traces at once, and follow a growing file. German Java level names are understood too.
 - **Hex.** View and edit any file as bytes, and switch a text between both forms.
@@ -94,6 +91,7 @@ logs when they open, and the hex view. The values are stored in `settings.json` 
 - When another program changes an open file, the tab reloads if it has no unsaved text. Otherwise saving
   asks first.
 - Logs open at their end. New lines only move the view when it already shows the end.
+- Following a log and folding its stack traces are remembered: logs opened later start the same way.
 - Following a file makes its tab read-only until you stop. A filter only hides lines, saving always
   writes the complete text.
 - YAML to JSON drops comments, so the result opens in a new tab. YAML with anchors cannot be sorted.
@@ -111,6 +109,9 @@ logs when they open, and the hex view. The values are stored in `settings.json` 
 Download the installer from the [releases](https://github.com/huber-and/nabuedit/releases).
 For Windows, take `x64` for Intel and AMD processors and `arm64` for ARM devices, including Windows in a
 virtual machine on a Mac with Apple silicon.
+
+The Windows setup (`…-setup.exe`) asks which file types NabuEdit should open. Where you have picked another
+program before, Windows only allows the change in its settings; the setup offers to open them.
 
 The builds are not notarised or signed with a certificate, so the system warns on first start:
 
