@@ -11,7 +11,8 @@ An editor must be able to open any file. If the page had general access, a flaw 
 
 == Decision
 
-The fixed permissions cover *only the settings file*. Every other file is added to the scope while the app runs, and only if the user chose it: in a dialog (by the dialog plugin), by dropping it (by Tauri), or by opening it through the system or the terminal (by the backend). The *list of recent files lives in the backend*, because an entry grants access after a restart. A file gets onto it only if the page may already access it.
+The fixed permissions cover *only the settings file*. Writing has a single way, the command `save_file`, which checks the
+same scope. Every other file is added to the scope while the app runs, and only if the user chose it: in a dialog (by the dialog plugin), by dropping it (by Tauri), or by opening it through the system or the terminal (by the backend). The *list of recent files lives in the backend*, because an entry grants access after a restart. A file gets onto it only if the page may already access it.
 
 == Justification
 

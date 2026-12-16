@@ -53,7 +53,8 @@ Dependabot and CodeQL watch the repository.
 
 == Testing
 
-* *Unit tests* (Vitest) cover the modules that work on text and bytes. The Rust list of recent files has tests of its own.
+* *Unit tests* (Vitest) cover the modules that work on text and bytes. Saving and the list of recent files have tests in Rust,
+which run on macOS and Windows.
 * *In the browser:* `npm run dev` serves the page with a stand-in for the backend (`dev/mock-tauri.ts`). Files,
 answers to dialogs and the clipboard can be set from the console.
 * *By hand:* shortcuts, menus, the setup and updates need the real app on both systems.

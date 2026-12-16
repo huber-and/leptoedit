@@ -15,8 +15,9 @@ README explains the way around it. A certificate can be added later.
 versions, and a look at the bundle after every upgrade.
 | The app adds a method to Tauri's macOS delegate | A new Tauri version may bring its own. | `macos_quit.rs` is small and
 can go once https://github.com/tauri-apps/tauri/issues/9198[tauri#9198] is solved.
-| A save is interrupted | Files are written in place, so a crash or a full disk during the write can leave a damaged
-file. | The text is still in the tab unless the app itself crashed. Writing to a temporary file first would cure it.
+| A file cannot be exchanged | Files with several hard links, with a foreign owner, or in a folder without write access are
+written in place. There an interrupted save can still damage them. | Rare, and the text is still in the tab unless
+the app itself crashed.
 |===
 
 == Technical debt

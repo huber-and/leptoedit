@@ -1,7 +1,7 @@
 [[section-design-decisions]]
 = 9. Architecture Decisions
 
-The records were written on 2026-12-16, after the fact. The date is the day of the decision.
+The records 001 to 010 were written on 2026-12-16, after the fact. The date is the day of the decision.
 
 Refer to a record by its full id, such as `ADR-NABUEDIT-003`. A decision that no longer holds is marked as superseded and
 gets a new record. File names never change.
@@ -20,4 +20,5 @@ gets a new record. File names never change.
 | xref:008_settings_and_languages.adoc[ADR-NABUEDIT-008] | One Description per Setting, Both Languages in the Code | ✅ Accepted | 2026-12-15
 | xref:009_unsigned_builds.adoc[ADR-NABUEDIT-009] | Builds without a Paid Certificate | ✅ Accepted | 2026-12-15
 | xref:010_updates.adoc[ADR-NABUEDIT-010] | Signed Updates from GitHub Releases | ✅ Accepted | 2026-12-16
+| xref:011_safe_saving.adoc[ADR-NABUEDIT-011] | Saving Exchanges the File | ✅ Accepted | 2026-12-16
 |===

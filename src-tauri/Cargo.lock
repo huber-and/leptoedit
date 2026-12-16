@@ -2140,6 +2140,7 @@ version = "0.1.0"
 dependencies = [
  "fontdb",
  "objc2",
+ "percent-encoding",
  "serde_json",
  "tauri",
  "tauri-build",
@@ -2149,6 +2150,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tauri-plugin-window-state",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

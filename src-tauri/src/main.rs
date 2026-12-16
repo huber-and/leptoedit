@@ -4,6 +4,7 @@ mod cli;
 #[cfg(target_os = "macos")]
 mod macos_quit;
 mod recent;
+mod save;
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -105,6 +106,7 @@ fn main() {
             release_waiters,
             font_families,
             restart,
+            save::save_file,
             recent::recent_files,
             recent::remember_file,
             recent::clear_recent,

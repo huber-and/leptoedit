@@ -55,6 +55,7 @@ and `i18n`, and the labels of `recent`.
 | Module | Responsibility
 
 | `main.rs` | Starts the app, registers plugins and commands, passes on files the system wants opened.
+| `save.rs` | Writes files: first beside the original, then in its place.
 | `recent.rs` | The list of recent files. Lives here because an entry grants access to its file.
 | `cli.rs` | The terminal command, and the lock and marker files it uses to wait.
 | `macos_quit.rs` | Asks about unsaved text when macOS ends the app from the Dock or at logout, which Tauri does not

@@ -1,0 +1,51 @@
+[[adr-nabuedit-011]]
+= ADR-NABUEDIT-011: Saving Exchanges the File
+
+* *Status:* ✅ Accepted
+* *Date:* 2026-12-16
+* *Context:* An interrupted save must not damage a file.
+
+== Context and Problem Statement
+
+Files were emptied and then written. A crash or a full disk in between left a damaged file, and the old content was gone.
+
+== Decision
+
+The backend writes the new content to a *temporary file in the same folder*, flushes it, and lets it *take the place of the
+original*. On macOS the temporary file starts as a copy of the original, so permissions, tags, access lists and the creation
+date stay. Windows does the exchange with `ReplaceFileW`, which keeps attributes and access rights.
+
+The file is *written in place* as before if it has several hard links, if its owner cannot be kept, or if its folder allows
+no new files. A write-protected file is refused.
+
+== Justification
+
+Renaming within a folder happens completely or not at all. At any moment the file has either the old or the new content.
+
+== Alternatives
+
+[cols="1,2,2"]
+|===
+| Alternative | For it | Against it
+
+| *Write in place*
+| Simple, keeps every property of the file
+| An interruption damages the file
+
+| *Keep a backup beside the file*
+| Easy to understand
+| Leaves files behind, and old secrets with them
+|===
+
+== Consequences
+
+=== Positive
+
+* A full disk or a crash does not cost the old content
+* Writing has one way for documents, settings and the list of recent files
+
+=== Negative / Risks
+
+* For a moment the folder holds a second file, which other programs may notice
+* A crash at the wrong time leaves a hidden `.nabuedit-….tmp`
+* Programs that hold the file open keep seeing the old content

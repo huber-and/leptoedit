@@ -14,6 +14,7 @@ end
 Page -> Page : clean-ups the user switched on
 Page -> Page : encode in pieces
 note right : stops if the encoding\nlacks a character
-Page -> Backend : write the bytes
+Page -> Backend : save_file
+Backend -> Backend : write beside the original,\nthen exchange
 Page -> Page : remember version, size and time
 @enduml

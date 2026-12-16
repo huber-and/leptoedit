@@ -113,7 +113,7 @@ mockIPC(
 const internals = (window as any).__TAURI_INTERNALS__;
 const invoke = internals.invoke;
 internals.invoke = (cmd: string, args: unknown, options?: { headers?: Record<string, string> }) => {
-  if (cmd !== 'plugin:fs|write_file') return invoke(cmd, args, options);
+  if (cmd !== 'save_file') return invoke(cmd, args, options);
   const path = decodeURIComponent(new Headers(options?.headers).get('path')!);
   mock.files.set(path, args as Uint8Array);
   return Promise.resolve(null);

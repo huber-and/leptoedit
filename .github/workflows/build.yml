@@ -54,6 +54,9 @@ jobs:
         if: runner.os == 'macOS'
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - run: npm ci
+      # Saving depends on the system, so it is tested on each of them.
+      - run: npm run build && cargo test --manifest-path src-tauri/Cargo.toml
+        shell: bash
       - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -93,7 +93,7 @@ fn store(file: &Path, list: &[PathBuf]) -> std::io::Result<()> {
     if let Some(directory) = file.parent() {
         fs::create_dir_all(directory)?;
     }
-    fs::write(file, serde_json::to_vec_pretty(list)?)
+    crate::save::write(file, &serde_json::to_vec_pretty(list)?)
 }
 
 fn add(list: &mut Vec<PathBuf>, path: PathBuf) {

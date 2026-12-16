@@ -9,3 +9,4 @@
 ** xref:008_settings_and_languages.adoc[ADR-NABUEDIT-008]
 ** xref:009_unsigned_builds.adoc[ADR-NABUEDIT-009]
 ** xref:010_updates.adoc[ADR-NABUEDIT-010]
+** xref:011_safe_saving.adoc[ADR-NABUEDIT-011]

@@ -20,6 +20,11 @@ include::example$save_file.puml[]
 Size and modification time tell whether another program changed the file. The same check runs every two seconds
 for all open tabs: a changed one is marked and can be reloaded. Nothing is reloaded by itself, except for a followed log.
 
+Writing happens in the backend. The bytes go to a hidden temporary file in the same folder and are flushed to the disk,
+then the file takes the place of the original. Permissions, tags and links stay. If saving fails, for example
+because the disk is full, the original is untouched. See
+xref:09:011_safe_saving.adoc[ADR-NABUEDIT-011].
+
 == Following a log
 
 Only the active tab is followed. Another one catches up when it is shown.

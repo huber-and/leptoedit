@@ -33,14 +33,6 @@
       ]
     },
     {
-      "identifier": "fs:allow-write-file",
-      "allow": [
-        {
-          "path": "$APPCONFIG/settings.json"
-        }
-      ]
-    },
-    {
       "identifier": "fs:allow-exists",
       "allow": [
         {

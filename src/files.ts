@@ -1,7 +1,8 @@
 import { t } from './i18n';
+import { invoke } from '@tauri-apps/api/core';
 import { appConfigDir, basename, join } from '@tauri-apps/api/path';
 import { open, save } from '@tauri-apps/plugin-dialog';
-import { exists, mkdir, readFile, stat, writeFile } from '@tauri-apps/plugin-fs';
+import { exists, mkdir, readFile, stat } from '@tauri-apps/plugin-fs';
 import { LANGUAGES, type LanguageId } from './detect';
 import { serializeSettings, type Settings } from './settings';
 import { decodeText, encodeText } from './text-codec';
@@ -54,8 +55,13 @@ export async function loadFile(path: string): Promise<LoadedFile> {
   return { path, name: await basename(path), bytes, stamp: { size: bytes.length, modified } };
 }
 
+/** The backend exchanges the file only once the new content is complete. */
+async function writeBytes(path: string, bytes: Uint8Array): Promise<void> {
+  await invoke('save_file', bytes, { headers: { path: encodeURIComponent(path) } });
+}
+
 export async function saveFile(path: string, bytes: Uint8Array): Promise<string> {
-  await writeFile(path, bytes);
+  await writeBytes(path, bytes);
   return basename(path);
 }
 
@@ -71,5 +77,5 @@ export async function readSettingsText(): Promise<string | undefined> {
 
 export async function writeSettings(settings: Settings): Promise<void> {
   await mkdir(await appConfigDir(), { recursive: true });
-  await writeFile(await settingsPath(), encodeText([serializeSettings(settings)], 'utf-8'));
+  await writeBytes(await settingsPath(), encodeText([serializeSettings(settings)], 'utf-8'));
 }

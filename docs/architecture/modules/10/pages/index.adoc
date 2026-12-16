@@ -10,6 +10,7 @@ and column.
 | No damage | A number has more digits than JavaScript can represent. | Formatting, minifying and sorting keep it.
 | No damage | Another program changed the file before the user saves. | The app asks before it overwrites.
 | No damage | The user closes a tab, quits, logs out or updates with unsaved text. | The app asks first.
+| No damage | The disk is full while the user saves. | The file keeps its old content, and the app reports the error.
 | Forgetting | The user pastes a secret and closes the app without saving. | The secret is in no file of the app or its
 WebView.
 | Forgetting | `kubectl edit` opens a temporary file. | It does not appear among the recent files.
