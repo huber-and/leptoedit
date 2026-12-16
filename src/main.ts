@@ -20,7 +20,7 @@ import { FilterBar } from './log-view';
 import { Kube } from './kube';
 import { createKubeEdit } from './kube-edit';
 import { createKubeTabs } from './kube-tabs';
-import { createLogs, isLog } from './logs';
+import { canFollow, createLogs, isLog } from './logs';
 import { installMenu, showTabMenu } from './menu';
 import { modelText, monaco, setupMonaco } from './monaco-setup';
 import { RecentFiles } from './recent';
@@ -141,9 +141,9 @@ const tabs = new Tabs(byId('tabbar'), byId('tablist') as HTMLSelectElement, {
 
 const app: App = { settings: { ...DEFAULT_SETTINGS }, editor, statusBar, tabs, updateStatus, remember };
 const view = createDocumentView(app);
-const logs = createLogs(app, view, filterBar, (tab) => documents.reloadTab(tab));
-const textActions = createTextActions(app, formatOptions);
 const kube = new Kube(() => app.settings);
+const logs = createLogs(app, view, filterBar, kube, (tab) => documents.reloadTab(tab));
+const textActions = createTextActions(app, formatOptions);
 const documents: Documents = createDocuments(app, { logs, textActions, hexView, view, kube, recentFiles: () => recentFiles, comparing: () => comparing });
 const comparing = createComparing(app, { dialog: compareDialog, logs, documents, hexView, formatOptions });
 const kubeEdit = createKubeEdit(app, { kube, documents, view, bar: byId('clusterbar') });
@@ -185,7 +185,7 @@ function activateTab(tab: FileTab, previous: FileTab | undefined): void {
       atEnd = tab.leftAtEnd;
       if (atEnd) view.scrollToEnd();
     } else {
-      atEnd = isLog(tab) && tab.path !== undefined;
+      atEnd = isLog(tab) && (tab.path !== undefined || tab.origin !== undefined);
       if (atEnd) view.goToEnd();
     }
     // At the end, traces that came in meanwhile may still be open. Elsewhere the ones opened by hand stay open.
@@ -209,7 +209,7 @@ function updateStatus(): void {
     sortKeys: (language === 'json' || language === 'yaml') && !locked,
     filter: language !== undefined,
     foldTraces: language === 'log',
-    follow: tab.kind === 'document' && tab.path !== undefined,
+    follow: tab.kind === 'document' && canFollow(tab),
     compareTabs: tabs.all.length > 1,
     compareClipboard: language !== undefined,
   });

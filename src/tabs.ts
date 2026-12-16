@@ -1,11 +1,12 @@
 import { t } from './i18n';
 import { detectLanguage, languageFromFileName, type LanguageId } from './detect';
 import type { FileStamp } from './files';
-import type { Follower } from './follow';
 import type { HexDocument } from './hex-document';
 import { initialHexState, type HexViewState } from './hex-view';
 import type { FilteredView, FilterInput } from './log-view';
-import { describeObject, type KubeRef } from './kube-text';
+import type { KubeContent } from './kube';
+import { describeObject, titleOf, type KubeSource } from './kube-text';
+import type { LogPosition } from './pod-log';
 import { monaco } from './monaco-setup';
 import { element } from './statusbar';
 import type { Encoding } from './text-codec';
@@ -32,11 +33,15 @@ export interface DocumentTab extends FileTabBase {
   savedEncoding: Encoding;
   languageIsManual: boolean;
   /** Read from a cluster. Locked until the user asks to edit a single entry, and saved only as a file of its own. */
-  origin?: KubeRef;
+  origin?: KubeSource;
+  /** How far the log of a pod has been read. */
+  position?: LogPosition;
+  /** Old lines of a long log were dropped. */
+  trimmed?: boolean;
   /** Set while an entry is edited: the text in the cluster that the changes are based on. */
   editing?: { readonly text: string };
   /** Runs only while the tab is active. */
-  follower?: Follower;
+  follower?: { stop(): void };
   /** Switched on for a file that is not a log. For logs the setting decides. */
   followed?: boolean;
   /** Whether the traces were folded when the tab was last shown. The setting may have changed since. */
@@ -158,11 +163,13 @@ export class Tabs {
     return this.addDocument(text, { title, path, encoding, stamp });
   }
 
-  addObject(origin: KubeRef, text: string): DocumentTab {
-    const { name, key, context, namespace } = origin;
-    const tab = this.addDocument(text, { title: `${key === undefined ? '' : `${key} · `}${name} (${context} / ${namespace})` });
+  addObject(origin: KubeSource, { text, position }: KubeContent): DocumentTab {
+    const { kind, key } = origin;
+    const tab = this.addDocument(text, { title: titleOf(origin) });
     tab.origin = origin;
-    this.setLanguage(tab, key === undefined ? 'yaml' : (languageFromFileName(key) ?? detectLanguage(text)), true);
+    tab.position = position;
+    const language = kind === 'Pod' ? 'log' : key === undefined ? 'yaml' : (languageFromFileName(key) ?? detectLanguage(text));
+    this.setLanguage(tab, language, true);
     this.markSaved(tab, currentVersion(tab));
     return tab;
   }

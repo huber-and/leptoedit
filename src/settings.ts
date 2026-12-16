@@ -94,6 +94,7 @@ export const SETTING_GROUPS = {
   log: {
     foldTraces: boolean(t('Stacktraces einklappen', 'Fold stack traces'), false),
     followLogs: boolean(t('Logs live mitlesen', 'Follow logs'), false),
+    podLogLines: number(t('Pods: so viele der letzten Zeilen laden', 'Pods: load this many of the last lines'), 5000, 100, 200_000),
   },
   hex: {
     hexColumns: choice(t('Bytes pro Zeile', 'Bytes per line'), '16', { '8': '8', '16': '16', '24': '24', '32': '32' }),

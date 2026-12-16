@@ -50,6 +50,8 @@ interface Mock {
   clipboard: string;
   answers: unknown[];
   log: string[];
+  podLogs: Record<string, string>;
+  follows: Map<number, { send: (event: unknown) => void; request: Record<string, unknown> }>;
   backups: unknown[];
   kube: Record<string, Record<string, Array<{ kind: string; data?: Record<string, string> }>>>;
 }

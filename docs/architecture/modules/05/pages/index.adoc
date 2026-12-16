@@ -41,6 +41,7 @@ and reacts to events. The other modules do not know it. What the parts share is 
 | `monaco-setup.ts`, `asciidoc.ts`, `config-languages.ts`, `log.ts` | Monaco with its workers, themes and extra languages.
 | `format.ts`, `transform.ts`, `sort-orders.ts` | Formatting, minifying, sorting and converting.
 | `diff.ts`, `copy-change.ts`, `compare-picker.ts` | The comparison, its dialog and the choice of its sides.
+| `pod-log.ts`, `pod-follower.ts` | The log of a container: the times of its lines, and new lines as they come.
 | `kube-edit.ts`, `kube-write.ts`, `kube-backups.ts` | Changing an entry of a cluster: unlock the tab, confirm and write, restore a backup.
 | `kube.ts`, `kube-picker.ts`, `tree.ts`, `kube-tabs.ts`, `kube-text.ts` | Objects of a cluster: ask the backend for them, choose
 them in a tree, open them as tabs, and bring them into a form to compare.
@@ -68,6 +69,7 @@ still have to be checked in a browser.
 | `save.rs` | Writes files: first beside the original, then in its place.
 | `recent.rs` | The list of recent files. Lives here because an entry grants access to its file.
 | `kube.rs` | Runs `kubectl` to read contexts, ConfigMaps and Secrets, and to change single entries.
+| `kube_logs.rs` | Lists pods, reads their logs and follows them. Stops `kubectl` when the app ends.
 | `kube_backups.rs` | Keeps the objects from before a change until the user has them deleted.
 | `cli.rs` | The terminal command, and the lock and marker files it uses to wait.
 | `macos_quit.rs` | Asks about unsaved text when macOS ends the app from the Dock or at logout, which Tauri does not

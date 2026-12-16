@@ -8,7 +8,7 @@ import type { DocumentView } from './document-view';
 import { HexDocument } from './hex-document';
 import type { HexView } from './hex-view';
 import { t } from './i18n';
-import type { Kube } from './kube';
+import type { Kube, KubeContent } from './kube';
 import type { Logs } from './logs';
 import { modelText, monaco, textChunks } from './monaco-setup';
 import type { RecentFiles } from './recent';
@@ -132,6 +132,8 @@ export function createDocuments(app: App, parts: {
     const language = tab.kind === 'document' ? (tab.model.getLanguageId() as LanguageId) : undefined;
     const path = (!askForPath && tab.path) || (await pickSavePath(origin?.key ?? origin?.name ?? tab.title, language, tab.path));
     if (!path) return false;
+    // The log of a pod goes on in the cluster. The file gets what there is.
+    if (tab.kind === 'document' && tab.follower && origin) logs.stopFollowing(tab);
     if (tab.kind === 'document' && tab.follower) {
       statusBar.info(t('Während des Mitlesens wird nicht gesichert.', 'Saving is off while the file is being followed.'));
       return false;
@@ -158,6 +160,8 @@ export function createDocuments(app: App, parts: {
       // From now on the tab belongs to the file.
       tab.origin = undefined;
       tab.editing = undefined;
+      tab.position = undefined;
+      logs.updateGrowingFilter(tab);
       if (tab === tabs.active) view.showDocument(tab);
     }
     tabs.markSaved(tab, version);
@@ -175,7 +179,7 @@ export function createDocuments(app: App, parts: {
 
   /** Replaces the tab's content with the file's. Throws when the file does not fit the view any more. */
   async function reloadTab(tab: FileTab, encoding = tab.chosenEncoding): Promise<void> {
-    if (tab.kind === 'document' && tab.origin) return showObject(tab, await kube.text(tab.origin));
+    if (tab.kind === 'document' && tab.origin) return showObject(tab, await kube.read(tab.origin));
     const file = await loadFile(tab.path!);
     if (tab.kind === 'hex') {
       tab.document.reset(file.bytes);
@@ -222,7 +226,8 @@ export function createDocuments(app: App, parts: {
   }
 
   /** The state of the cluster, which further changes are then based on. */
-  function showObject(tab: DocumentTab, text: string): void {
+  function showObject(tab: DocumentTab, { text, position }: KubeContent): void {
+    tab.position = position;
     replaceText(tab, text);
     if (tab.editing) tab.editing = { text };
   }

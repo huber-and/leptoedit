@@ -1,18 +1,18 @@
 import { errorText } from './app';
 import { t } from './i18n';
-import type { Kube, KubeContexts, KubeRef } from './kube';
+import type { Kube, KubeContexts, KubePod, KubeRef, KubeSource, PodLogRef } from './kube';
 import { KUBE_KINDS, type KubeKind } from './kube-text';
 import { element } from './statusbar';
 import { Tree, type TreeChildren, type TreeNode } from './tree';
 
 /** Where the last object came from, for this session only. The names of a cluster are not written down anywhere. */
-let last: KubeRef | undefined;
+let last: KubeSource | undefined;
 
 /**
  * Asks for objects of a cluster and loads them. The dialog stays until that has worked, so a failure can be
  * corrected right there. Resolves to undefined when cancelled.
  */
-export function pickKubeObjects<T>(kube: Kube, config: KubeContexts, load: (refs: KubeRef[]) => Promise<T>): Promise<T | undefined> {
+export function pickKubeObjects<T>(kube: Kube, config: KubeContexts, load: (refs: KubeSource[]) => Promise<T>): Promise<T | undefined> {
   const dialog = element('dialog', 'kube-picker');
   const form = element('form');
   form.method = 'dialog';
@@ -32,7 +32,7 @@ export function pickKubeObjects<T>(kube: Kube, config: KubeContexts, load: (refs
     status.textContent = '';
   };
   const title = t('Aus Kubernetes öffnen', 'Open from Kubernetes');
-  const tree = new Tree<KubeRef>(title, contexts(kube, config), {
+  const tree = new Tree<KubeSource>(title, contexts(kube, config), {
     onChange: update,
     onSubmit: () => !submit.disabled && form.requestSubmit(submit),
   });
@@ -78,10 +78,10 @@ export function pickKubeObjects<T>(kube: Kube, config: KubeContexts, load: (refs
   });
 }
 
-const groupLabel = (kind: KubeKind) => `${kind}s`;
+const groupLabel = (kind: KubeKind | 'Pod') => `${kind}s`;
 
-/** Contexts with their namespaces, kinds, names and entries. */
-function contexts(kube: Kube, config: KubeContexts): TreeNode<KubeRef>[] {
+/** Contexts with their namespaces, kinds and names, and below these the entries or containers. */
+function contexts(kube: Kube, config: KubeContexts): TreeNode<KubeSource>[] {
   const object = (ref: KubeRef): TreeNode<KubeRef> => ({
     label: ref.name,
     value: ref,
@@ -92,15 +92,20 @@ function contexts(kube: Kube, config: KubeContexts): TreeNode<KubeRef>[] {
     icon: place.kind === 'Secret' ? 'lock' : 'settings',
     load: async () => ({ nodes: (await kube.names(place)).map((name) => object({ ...place, name })) }),
   });
-  const namespace = (context: string, name: string): TreeNode<KubeRef> => ({
+  const pods = (context: string, namespace: string): TreeNode<KubeSource> => ({
+    label: groupLabel('Pod'),
+    icon: 'package',
+    load: async () => ({ nodes: (await kube.pods(context, namespace)).map((pod) => podNode({ context, namespace }, pod)) }),
+  });
+  const namespace = (context: string, name: string): TreeNode<KubeSource> => ({
     label: name,
     icon: 'symbol-namespace',
-    load: () => Promise.resolve({ nodes: KUBE_KINDS.map((kind) => group({ context, namespace: name, kind })) }),
+    load: () => Promise.resolve({ nodes: [...KUBE_KINDS.map((kind) => group({ context, namespace: name, kind })), pods(context, name)] }),
   });
   return config.contexts.map(({ name: context, namespace: usual }) => ({
     label: context,
     icon: 'server',
-    load: async (): Promise<TreeChildren<KubeRef>> => {
+    load: async (): Promise<TreeChildren<KubeSource>> => {
       try {
         return { nodes: (await kube.namespaces(context)).map((name) => namespace(context, name)) };
       } catch (error) {
@@ -113,4 +118,22 @@ function contexts(kube: Kube, config: KubeContexts): TreeNode<KubeRef>[] {
       }
     },
   }));
+}
+
+/** A pod with a single container can be ticked itself. The containers and their earlier runs lie below it. */
+function podNode(place: { context: string; namespace: string }, { name, state, containers }: KubePod): TreeNode<KubeSource> {
+  const log = (container: string, previous = false): PodLogRef => ({ ...place, kind: 'Pod', name, container, previous });
+  const main = containers.filter(({ init }) => !init);
+  const restarts = main.reduce((sum, container) => sum + container.restarts, 0);
+  return {
+    label: name,
+    detail: restarts ? `${state} · ${t(restarts === 1 ? '1 Neustart' : `${restarts} Neustarts`, restarts === 1 ? '1 restart' : `${restarts} restarts`)}` : state,
+    value: main.length === 1 ? log(main[0]!.name) : undefined,
+    load: () => Promise.resolve({
+      nodes: containers.flatMap((container) => [
+        { label: container.name, icon: 'output', detail: container.init ? t('Init-Container', 'init container') : undefined, value: log(container.name) },
+        ...(container.previous ? [{ label: `${container.name}, ${t('vorheriger Lauf', 'previous run')}`, icon: 'history', value: log(container.name, true) }] : []),
+      ]),
+    }),
+  };
 }

@@ -3,7 +3,7 @@ import { askBackups, confirmDiscard } from './dialogs';
 import type { Documents } from './documents';
 import type { DocumentView } from './document-view';
 import { t } from './i18n';
-import type { Kube, KubeBackup, KubeRef } from './kube';
+import type { Kube, KubeBackup, KubeRef, KubeSource } from './kube';
 import { pickBackup } from './kube-backups';
 import { describeObject, sameObject } from './kube-text';
 import { confirmWrite } from './kube-write';
@@ -113,7 +113,7 @@ export function createKubeEdit(app: App, parts: { kube: Kube; documents: Documen
   async function refreshOthers(ref: KubeRef, except?: DocumentTab): Promise<void> {
     const object = { ...ref, key: undefined };
     for (const tab of [...tabs.all]) {
-      if (tab.kind !== 'document' || tab === except || !tab.origin || hasUnsavedText(tab) || !sameObject({ ...tab.origin, key: undefined }, object)) continue;
+      if (tab.kind !== 'document' || tab === except || !tab.origin || hasUnsavedText(tab) || !sameObject({ ...tab.origin, key: undefined } as KubeSource, object)) continue;
       await documents.reloadTab(tab).catch((error: unknown) => statusBar.error(errorText(error)));
     }
   }

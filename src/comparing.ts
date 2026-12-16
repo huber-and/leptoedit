@@ -62,7 +62,7 @@ export function createComparing(app: App, parts: {
 
   async function textSources(left: DocumentTab, right: DocumentTab): Promise<[CompareSource, CompareSource]> {
     // An object of a cluster only shows its content, so a manifest beside it is brought into the same form.
-    const content = async (tab: DocumentTab, other: DocumentTab) => (other.origin && other.origin.key === undefined && !tab.origin ? manifestText(modelText(tab.model)) : undefined);
+    const content = async (tab: DocumentTab, other: DocumentTab) => (other.origin && other.origin.kind !== 'Pod' && other.origin.key === undefined && !tab.origin ? manifestText(modelText(tab.model)) : undefined);
     const texts = [await content(left, right), await content(right, left)];
     const source = (tab: DocumentTab, text: string | undefined) =>
       text === undefined ? lend(tab) : snapshotSource(t(`${tab.title} (Inhalt)`, `${tab.title} (content)`), text);

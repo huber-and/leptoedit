@@ -31,6 +31,20 @@ const mock = {
     },
     restricted: { default: [{ kind: 'ConfigMap', metadata: { name: 'app' }, data: { level: 'WARN' } }] },
   } as Record<string, Record<string, Array<{ kind: string; metadata: { name: string }; type?: string; data?: Record<string, string> }>>>,
+  pods: {
+    default: [
+      { name: 'shop-7d9f-x2k4', state: 'Running', containers: [{ name: 'app', init: false, restarts: 3, previous: true }] },
+      { name: 'web-5c6b-q8zt', state: 'CrashLoopBackOff', containers: [
+        { name: 'nginx', init: false, restarts: 0, previous: false }, { name: 'proxy', init: false, restarts: 0, previous: false }, { name: 'migrate', init: true, restarts: 0, previous: false },
+      ] },
+    ],
+  } as Record<string, unknown[]>,
+  /** Logs by container, with times in front. The key of the earlier run ends with `-previous`. */
+  podLogs: {
+    app: '2026-12-16T10:00:00.1Z 2026-12-16 10:00:00.100 INFO [main] shop.App started\n2026-12-16T10:00:01.5Z 2026-12-16 10:00:01.500 ERROR [http-1] shop.Order failed\n2026-12-16T10:00:01.5Z java.lang.IllegalStateException: no stock\n2026-12-16T10:00:01.5Z \tat shop.Order.place(Order.java:42)\n',
+    'app-previous': '2026-12-16T09:00:00Z 2026-12-16 09:00:00.000 ERROR [main] shop.App out of memory\n',
+  } as Record<string, string>,
+  follows: new Map<number, { send: (event: unknown) => void; request: Record<string, unknown> }>(),
   backups: [] as Array<{ id: string; time: number; place: Record<string, string>; object: unknown }>,
   /** Version the update check finds. */
   newVersion: sessionStorage.getItem('mock-version'),
@@ -111,6 +125,16 @@ mockIPC(
         if (!object || args.name === 'gone') throw `Error from server (NotFound): "${args.name}" not found`;
         return JSON.stringify(object);
       }
+      case 'kube_pods':
+        return mock.pods[args.namespace] ?? [];
+      case 'kube_log':
+        return mock.podLogs[args.request.container + (args.request.previous ? '-previous' : '')] ?? '';
+      case 'kube_follow':
+        mock.follows.set(args.id, { send: (event) => args.channel.onmessage(event), request: args.request });
+        return null;
+      case 'kube_unfollow':
+        mock.follows.delete(args.id);
+        return null;
       case 'kube_write': {
         const { context, namespace, kind, name, key, expected, value } = args.change;
         if (context === 'restricted') throw 'Error from server (Forbidden): configmaps "app" is forbidden';

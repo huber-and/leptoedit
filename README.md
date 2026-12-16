@@ -10,7 +10,7 @@ A slim text editor for macOS and Windows. It does a few things well:
 - **Compare** two tabs, or a tab with the clipboard, in a dialog of its own. Both sides stay editable, and
   arrows copy a difference to either side. Binary files are compared byte by byte.
 - **Kubernetes.** Open ConfigMaps and Secrets of your clusters, or single entries of them, as tabs, Secrets decoded, and compare them with each
-  other or with a manifest. Change a single entry after a look at the difference. All of it goes through your installed `kubectl`.
+  other or with a manifest. Change a single entry after a look at the difference. Read and follow the logs of pods. All of it goes through your installed `kubectl`.
 - **Logs.** Filter by level or text, with stack traces kept whole, fold all stack
   traces at once, and follow a growing file. German Java level names are understood too.
 - **Hex.** View and edit any file as bytes, and switch a text between both forms.
@@ -108,6 +108,9 @@ logs and folding their stack traces, the paths to `kubectl` and the kubeconfig, 
   own, and names it in the status bar. An order can also be limited to file names, and comes first for these. *Sort Keys by …* asks for one instead. Kubernetes manifests are built in.
 - The arrow beside a ConfigMap or Secret shows its entries. An entry opens as it is, for example an
   `application.yaml` with its colours, and compares with the same entry elsewhere or with a local file.
+- The log of a pod opens with its last 5000 lines; the settings change the number. *Follow* shows new lines as they come
+  and goes on after a restart of the container. After a crash, *previous run* below the pod shows the log from before. NabuEdit
+  keeps the last 200,000 lines of a followed log. *Save As* stores what is there.
 - An entry is locked until you press *Edit*. *Write to Cluster* shows the difference and asks. If the entry has been
   changed in the cluster meanwhile, nothing is written. *Save* never writes to a cluster. Pods are not restarted, and Helm
   or GitOps may overwrite the change.

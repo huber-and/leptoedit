@@ -3,6 +3,7 @@
 mod cli;
 mod kube;
 mod kube_backups;
+mod kube_logs;
 #[cfg(target_os = "macos")]
 mod macos_quit;
 mod recent;
@@ -102,6 +103,7 @@ fn main() {
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .manage(OpenRequests::default())
         .manage(recent::RecentFiles::default())
+        .manage(kube_logs::Follows::default())
         .invoke_handler(tauri::generate_handler![
             set_unsaved,
             take_open_requests,
@@ -114,6 +116,10 @@ fn main() {
             kube::kube_names,
             kube::kube_object,
             kube::kube_write,
+            kube_logs::kube_pods,
+            kube_logs::kube_log,
+            kube_logs::kube_follow,
+            kube_logs::kube_unfollow,
             kube_backups::kube_backups,
             kube_backups::kube_backup,
             kube_backups::delete_kube_backups,
@@ -138,11 +144,14 @@ fn main() {
         })
         .build(tauri::generate_context!())
         .expect("error while starting NabuEdit")
-        .run(|_app, _event| {
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                app.state::<kube_logs::Follows>().stop_all();
+            }
             #[cfg(target_os = "macos")]
-            if let tauri::RunEvent::Opened { urls } = _event {
+            if let tauri::RunEvent::Opened { urls } = event {
                 let paths = urls.iter().filter_map(|url| url.to_file_path().ok());
-                request_open(_app, paths.collect());
+                request_open(app, paths.collect());
             }
         });
 }

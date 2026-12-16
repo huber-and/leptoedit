@@ -4,6 +4,8 @@ import { element } from './statusbar';
 
 export interface TreeNode<T> {
   readonly label: string;
+  /** Shown behind the label. */
+  readonly detail?: string;
   readonly icon?: string;
   /** Present on nodes that can be opened. Called once, or again after a failure. */
   readonly load?: () => Promise<TreeChildren<T>>;
@@ -87,6 +89,7 @@ export class Tree<T> {
       check.setAttribute('aria-hidden', 'true');
     }
     row.append(chevron, ...(check ? [check] : []), ...(node.icon ? [element('span', `codicon codicon-${node.icon}`)] : []), label);
+    if (node.detail) row.append(element('span', 'tree-detail', node.detail));
     const li = element('li');
     li.setAttribute('role', 'treeitem');
     li.setAttribute('aria-level', String(level));

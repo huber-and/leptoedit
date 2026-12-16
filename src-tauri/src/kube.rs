@@ -5,7 +5,7 @@ use std::env;
 use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -15,7 +15,7 @@ use tauri::AppHandle;
 use crate::kube_backups;
 
 /// Long enough for a plugin that signs in through the browser.
-const TIMEOUT: Duration = Duration::from_secs(90);
+pub const TIMEOUT: Duration = Duration::from_secs(90);
 
 /// Apps started from the Finder do not get the `PATH` of the shell.
 const USUAL_FOLDERS: [&str; 8] = [
@@ -204,7 +204,7 @@ fn resource(kind: &str) -> Result<&'static str, String> {
     }
 }
 
-fn reading(context: &str, namespace: Option<&str>, what: &str, output: &str) -> Vec<String> {
+pub fn reading(context: &str, namespace: Option<&str>, what: &str, output: &str) -> Vec<String> {
     let mut args = vec!["get".into(), what.into(), output.into()];
     args.push(format!("--context={context}"));
     args.extend(namespace.map(|namespace| format!("--namespace={namespace}")));
@@ -231,45 +231,15 @@ fn first_column(table: &str) -> Vec<String> {
     names.map(String::from).collect()
 }
 
-fn run(
+pub fn run(
     kubectl: &str,
     kubeconfig: &str,
     args: &[String],
     input: Option<String>,
     timeout: Duration,
 ) -> Result<String, String> {
-    let mut folders: Vec<PathBuf> =
-        env::split_paths(&env::var_os("PATH").unwrap_or_default()).collect();
-    if cfg!(unix) {
-        folders.extend(USUAL_FOLDERS.map(expand_home));
-    }
-    let program = find(kubectl.trim(), &folders)?;
-    // Plugins that sign in often lie beside kubectl.
-    folders.extend(program.parent().map(Path::to_path_buf));
-
-    let mut command = Command::new(&program);
-    command
-        .args(args)
-        .stdin(if input.is_some() {
-            Stdio::piped()
-        } else {
-            Stdio::null()
-        })
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .env("PATH", env::join_paths(&folders).unwrap_or_default());
-    if !kubeconfig.trim().is_empty() {
-        command.env("KUBECONFIG", config_paths(kubeconfig.trim())?);
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        // CREATE_NO_WINDOW: a console would flash up for every call.
-        command.creation_flags(0x0800_0000);
-    }
-
+    let (program, mut child) = start(kubectl, kubeconfig, args, input.is_some())?;
     let failed = |error: std::io::Error| format!("{}: {error}", program.display());
-    let mut child = command.spawn().map_err(failed)?;
     if let (Some(mut pipe), Some(input)) = (child.stdin.take(), input) {
         // On the side, because kubectl may answer before it has read everything.
         thread::spawn(move || pipe.write_all(input.as_bytes()));
@@ -298,7 +268,49 @@ fn run(
     }
 }
 
-fn read_all(mut pipe: impl Read + Send + 'static) -> thread::JoinHandle<Vec<u8>> {
+/// Starts kubectl. Also returns where it was found.
+pub fn start(
+    kubectl: &str,
+    kubeconfig: &str,
+    args: &[String],
+    with_input: bool,
+) -> Result<(PathBuf, Child), String> {
+    let mut folders: Vec<PathBuf> =
+        env::split_paths(&env::var_os("PATH").unwrap_or_default()).collect();
+    if cfg!(unix) {
+        folders.extend(USUAL_FOLDERS.map(expand_home));
+    }
+    let program = find(kubectl.trim(), &folders)?;
+    // Plugins that sign in often lie beside kubectl.
+    folders.extend(program.parent().map(Path::to_path_buf));
+
+    let mut command = Command::new(&program);
+    command
+        .args(args)
+        .stdin(if with_input {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .env("PATH", env::join_paths(&folders).unwrap_or_default());
+    if !kubeconfig.trim().is_empty() {
+        command.env("KUBECONFIG", config_paths(kubeconfig.trim())?);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // CREATE_NO_WINDOW: a console would flash up for every call.
+        command.creation_flags(0x0800_0000);
+    }
+    let child = command
+        .spawn()
+        .map_err(|error| format!("{}: {error}", program.display()))?;
+    Ok((program, child))
+}
+
+pub fn read_all(mut pipe: impl Read + Send + 'static) -> thread::JoinHandle<Vec<u8>> {
     thread::spawn(move || {
         let mut bytes = Vec::new();
         let _ = pipe.read_to_end(&mut bytes);
@@ -307,7 +319,7 @@ fn read_all(mut pipe: impl Read + Send + 'static) -> thread::JoinHandle<Vec<u8>>
 }
 
 /// The start of what kubectl reports, without its internal log lines such as `E1216 11:40:00.123 …`.
-fn problem(stderr: &str) -> String {
+pub fn problem(stderr: &str) -> String {
     let is_log = |line: &str| {
         let mut chars = line.chars();
         matches!(chars.next(), Some('E' | 'W' | 'I'))

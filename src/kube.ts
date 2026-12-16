@@ -1,10 +1,26 @@
-import { invoke } from '@tauri-apps/api/core';
+import { Channel, invoke } from '@tauri-apps/api/core';
 import { t } from './i18n';
-import { entryText, entries, isBinary, objectText, type KubeObject, type KubeRef } from './kube-text';
+import { entryText, entries, isBinary, objectText, type KubeObject, type KubeRef, type KubeSource, type PodLogRef } from './kube-text';
+import { PodLogReader, type LogPosition } from './pod-log';
 import type { Settings } from './settings';
 import { encodeBase64 } from './transform';
 
-export type { KubeRef };
+export type { KubeRef, KubeSource, PodLogRef };
+
+/** What a tab shows, and for a log how far it goes. */
+export interface KubeContent {
+  readonly text: string;
+  readonly position?: LogPosition;
+}
+
+export interface KubePod {
+  readonly name: string;
+  readonly state: string;
+  readonly containers: ReadonlyArray<{ readonly name: string; readonly init: boolean; readonly restarts: number; readonly previous: boolean }>;
+}
+
+/** The numbers must not repeat after the page was loaded again. */
+let nextFollow = Math.floor(Math.random() * 2 ** 31);
 
 export interface KubeContexts {
   readonly current: string | null;
@@ -26,9 +42,12 @@ export interface KubeEntry {
   readonly locked?: string;
 }
 
+/** A followed log drops its oldest lines beyond this. */
+export const MAX_LOG_LINES = 200_000;
+
 /** Access to the clusters of the kubeconfig. The only thing the backend changes is a single entry. */
 export class Kube {
-  constructor(private readonly settings: () => Pick<Settings, 'kubectl' | 'kubeconfig'>) {}
+  constructor(private readonly settings: () => Pick<Settings, 'kubectl' | 'kubeconfig' | 'podLogLines'>) {}
 
   contexts(): Promise<KubeContexts> {
     return this.call('kube_contexts');
@@ -40,6 +59,39 @@ export class Kube {
 
   names(place: Omit<KubeRef, 'name' | 'key'>): Promise<string[]> {
     return this.call('kube_names', { ...place });
+  }
+
+  pods(context: string, namespace: string): Promise<KubePod[]> {
+    return this.call('kube_pods', { context, namespace });
+  }
+
+  async read(source: KubeSource): Promise<KubeContent> {
+    if (source.kind !== 'Pod') return { text: await this.text(source) };
+    const reader = new PodLogReader();
+    const text = reader.read(await this.call<string>('kube_log', { request: this.logRequest(source, this.settings().podLogLines) }));
+    return { text, position: reader.position };
+  }
+
+  /** Reports new lines, with times, until the returned function is called. After `onEnd` it has to be called as well. */
+  followLog(ref: PodLogRef, position: LogPosition | undefined, handlers: {
+    onText: (text: string) => void;
+    onEnd: (problem: string | null) => void;
+    onFailed: (error: unknown) => void;
+  }): () => void {
+    const id = nextFollow++;
+    const channel = new Channel<{ text: string } | { end: string | null }>((event) => {
+      if ('text' in event) handlers.onText(event.text);
+      else handlers.onEnd(event.end);
+    });
+    const tail = position ? MAX_LOG_LINES : this.settings().podLogLines;
+    const started = this.call('kube_follow', { request: this.logRequest(ref, tail, position), id, channel });
+    started.catch(handlers.onFailed);
+    // Stopping has to wait for the start, or it would find nothing to stop.
+    return () => void started.then(() => invoke('kube_unfollow', { id })).catch(() => undefined);
+  }
+
+  private logRequest({ context, namespace, name, container, previous }: PodLogRef, tail: number, position?: LogPosition) {
+    return { context, namespace, pod: name, container, previous, tail, since: position?.time ?? null };
   }
 
   /** The keys of the entries of an object. */

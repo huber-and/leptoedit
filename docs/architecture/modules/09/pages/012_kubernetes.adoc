@@ -14,7 +14,7 @@ cloud provider.
 == Decision
 
 The backend runs the *installed `kubectl`*. The page names a context, a namespace, a kind and a name; the backend puts the
-command together. For ConfigMaps and Secrets it reads, and it *replaces single entries*, nothing else.
+command together. It reads ConfigMaps, Secrets, pods and their logs, and it *replaces single entries*, nothing else.
 
 Objects are chosen in a tree and *opened as tabs*. A tab shows the *content without the metadata*, with sorted keys and
 decoded Secrets. It is locked, and _Save_ never writes to a cluster. _Save As_ writes the content to a file, which the tab then belongs to. The usual comparison of two tabs does the rest.
@@ -31,6 +31,11 @@ arguments of a process are visible to others. Immutable objects and binary entri
 Before every change the old object is written to a *backup* in the local data folder of the app, readable only by the user.
 Without a backup nothing is changed. Backups can be restored in the same way as any other change. When the app quits, it asks
 whether to delete them, also those from an earlier run.
+
+The *log of a container* opens as a log tab, with its last lines first. Following it runs `kubectl logs --follow` in the backend,
+for the active tab only, as with files. `kubectl` puts the time in front of each line. The page takes it off and remembers the last one,
+so that a tab goes on where it was after it was hidden, the container was restarted or the connection was lost. A long
+log drops its oldest lines. Logs stay in memory. Of a pod, only names, state and containers reach the page.
 
 A manifest beside a whole object is brought into the same form, any other text is compared as it is.
 
@@ -68,6 +73,10 @@ tabs, objects can also just be looked at, searched and reloaded, and comparing h
 | *`kubectl patch`*
 | Sends only the entry
 | The value would be in the arguments or in a temporary file, and needs a check of its own for changes in between
+
+| *Ask for new log lines every few seconds*
+| No process that has to be stopped
+| Each question starts `kubectl`, which may have to sign in, and lines come late
 
 | *Backups in memory*
 | No Secrets on the disk

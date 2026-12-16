@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { encodeBytes } from './transform';
 
 /** The kinds that can be compared. */
@@ -13,8 +14,34 @@ export interface KubeRef {
   readonly key?: string;
 }
 
-export const describeObject = ({ kind, name, key, context, namespace }: KubeRef) => `${kind} ${name}${key === undefined ? '' : ` › ${key}`} (${context} / ${namespace})`;
-export const sameObject = (a: KubeRef, b: KubeRef) => describeObject(a) === describeObject(b);
+/** Names the log of a container. */
+export interface PodLogRef {
+  readonly context: string;
+  readonly namespace: string;
+  readonly kind: 'Pod';
+  readonly name: string;
+  readonly container: string;
+  /** The run before the last restart. */
+  readonly previous: boolean;
+  readonly key?: undefined;
+}
+
+/** Everything a tab can show from a cluster. */
+export type KubeSource = KubeRef | PodLogRef;
+
+export function describeObject(source: KubeSource): string {
+  const { kind, name, context, namespace } = source;
+  const part = source.kind === 'Pod' ? source.container : source.key;
+  return `${kind} ${name}${part === undefined ? '' : ` › ${part}`}${previousRun(source)} (${context} / ${namespace})`;
+}
+/** The title of a tab, with the part that tells most in front. */
+export function titleOf(source: KubeSource): string {
+  const { name, context, namespace } = source;
+  const part = source.kind === 'Pod' ? source.container : source.key;
+  return `${part === undefined ? '' : `${part} · `}${name}${previousRun(source)} (${context} / ${namespace})`;
+}
+const previousRun = (source: KubeSource) => (source.kind === 'Pod' && source.previous ? `, ${t('vorheriger Lauf', 'previous run')}` : '');
+export const sameObject = (a: KubeSource, b: KubeSource) => describeObject(a) === describeObject(b);
 
 export interface KubeObject {
   kind: KubeKind;
