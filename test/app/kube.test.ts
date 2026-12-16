@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { editor, message, mock, open, read, reset, run, settle, shown, tab, titles, type, write } from './start';
 import { monaco } from '../../src/monaco-setup';
 
@@ -106,6 +106,62 @@ test('can neither be changed nor simply saved', async () => {
   await run('close');
   expect(titles()).toEqual(['*Untitled 1']);
   expect(document.querySelector<HTMLButtonElement>('#toolbar [data-command=save]')!.disabled).toBe(false);
+});
+
+describe('single entries', () => {
+  const openEntry = async (context: string, name: string, key: string) => {
+    await run('openKube');
+    await settle();
+    for (const part of [[], ['default'], ['default', 'ConfigMaps']]) {
+      if (node(context, ...part)!.getAttribute('aria-expanded') !== 'true') await click(context, ...part);
+    }
+    const object = [context, 'default', 'ConfigMaps', name];
+    if (node(...object)!.getAttribute('aria-expanded') !== 'true') node(...object)!.querySelector<HTMLElement>('.tree-chevron')!.click();
+    await settle();
+    // The arrow only opens, it does not tick the object.
+    expect(submit().disabled).toBe(true);
+    node(...object, key)!.querySelector<HTMLElement>('.tree-row')!.click();
+    submit().click();
+    await settle(100);
+  };
+
+  test('open as they are, in their own language, and can be compared', async () => {
+    await openEntry('test', 'app', 'app.properties');
+    await openEntry('prod', 'app', 'app.properties');
+    expect(titles()).toEqual(['app.properties · app (test / default)', '*app.properties · app (prod / default)']);
+    expect(shown()).toBe('url=http://prod\nretries=3\ndebug=false\n');
+    expect(editor.getModel()!.getLanguageId()).toBe('properties');
+    expect(editor.getRawOptions().readOnly).toBe(true);
+    await run('saveAs');
+    expect(mock.log.at(-1)).toContain('"defaultPath":"app.properties"');
+    await compareSuggested();
+    expect([compared().original.getValue(), compared().modified.getValue()].map((text) => text.split('\n')[0]).sort()).toEqual(['url=http://prod', 'url=http://test']);
+    await run('close');
+  });
+
+  test('are reloaded, and say so when they are gone', async () => {
+    const { data } = mock.kube.prod!.default!.find(({ kind }) => kind === 'ConfigMap')!;
+    const before = data!.level!;
+    await openEntry('prod', 'app', 'level');
+    data!.level = 'TRACE';
+    await run('reload');
+    expect(shown()).toBe('TRACE');
+    delete data!.level;
+    await run('reload');
+    expect(message()).toContain('has no entry “level”');
+    expect(shown()).toBe('TRACE');
+    data!.level = before;
+  });
+
+  test('leave a manifest beside them as it is', async () => {
+    const text = 'kind: ConfigMap\nmetadata: {name: x}\ndata:\n  level: INFO\n';
+    write('/d/a.yaml', text);
+    await openEntry('prod', 'app', 'level');
+    await open('/d/a.yaml');
+    await compareSuggested();
+    expect(compared().original.getValue()).toBe(text);
+    await run('close');
+  });
 });
 
 test('becomes an ordinary file with Save As', async () => {

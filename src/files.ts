@@ -3,7 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { appConfigDir, basename, join } from '@tauri-apps/api/path';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { exists, mkdir, readFile, stat } from '@tauri-apps/plugin-fs';
-import { LANGUAGES, type LanguageId } from './detect';
+import { languageFromFileName, LANGUAGES, type LanguageId } from './detect';
 import { serializeSettings, type Settings } from './settings';
 import { decodeText, encodeText } from './text-codec';
 
@@ -39,7 +39,7 @@ export function pickPath(title: string): Promise<string | null> {
 
 export async function pickSavePath(title: string, language: LanguageId | undefined, path?: string): Promise<string | undefined> {
   const { label, extension } = LANGUAGES.find(({ id }) => id === language) ?? { label: t('Binärdatei', 'Binary file'), extension: 'bin' };
-  const defaultPath = path ?? `${title}.${extension}`;
+  const defaultPath = path ?? (languageFromFileName(title) ? title : `${title}.${extension}`);
   return (
     (await save({
       title: t('Sichern unter', 'Save As'),

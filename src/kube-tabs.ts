@@ -5,7 +5,7 @@ import type { Kube, KubeRef } from './kube';
 import { pickKubeObjects } from './kube-picker';
 import { sameObject } from './kube-text';
 
-/** Opens objects of a cluster as tabs. */
+/** Opens objects of a cluster, or single entries of them, as tabs. */
 export function createKubeTabs(app: App, kube: Kube, documents: Documents) {
   const { statusBar, tabs } = app;
   let reading = false;

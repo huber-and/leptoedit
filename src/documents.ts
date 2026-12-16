@@ -126,7 +126,7 @@ export function createDocuments(app: App, parts: {
       return false;
     }
     const language = tab.kind === 'document' ? (tab.model.getLanguageId() as LanguageId) : undefined;
-    const path = (!askForPath && tab.path) || (await pickSavePath(origin?.name ?? tab.title, language, tab.path));
+    const path = (!askForPath && tab.path) || (await pickSavePath(origin?.key ?? origin?.name ?? tab.title, language, tab.path));
     if (!path) return false;
     if (tab.kind === 'document' && tab.follower) {
       statusBar.info(t('Während des Mitlesens wird nicht gesichert.', 'Saving is off while the file is being followed.'));

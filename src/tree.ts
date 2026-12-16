@@ -28,7 +28,7 @@ interface Item<T> {
   opening?: Promise<void>;
 }
 
-/** A tree whose branches are loaded when they are opened and whose leaves can be ticked. Works with mouse and keyboard. */
+/** A tree whose branches are loaded when they are opened and whose nodes with a value can be ticked. Works with mouse and keyboard. */
 export class Tree<T> {
   readonly element = element('ul', 'tree');
   private readonly roots: Item<T>[];
@@ -104,6 +104,15 @@ export class Tree<T> {
     }
     if (node.value !== undefined) li.setAttribute('aria-selected', 'false');
     const item: Item<T> = { node, parent, level, element: li, group, check };
+    if (node.load && node.value !== undefined) {
+      // A click on the row ticks it, so the arrow alone opens and closes.
+      chevron.addEventListener('click', (event) => {
+        event.stopPropagation();
+        this.focusItem(item);
+        this.toggle(item);
+      });
+      chevron.addEventListener('dblclick', (event) => event.stopPropagation());
+    }
     row.addEventListener('click', () => {
       this.focusItem(item);
       this.use(item);
@@ -190,10 +199,14 @@ export class Tree<T> {
     item.element.querySelector('.tree-chevron')!.className = `tree-chevron codicon codicon-chevron-${open ? 'down' : 'right'}`;
   }
 
-  /** What a click does: a leaf is ticked, a branch opens or closes. */
+  /** What a click does: a node with a value is ticked, any other opens or closes. */
   private use(item: Item<T>): void {
     if (item.node.value !== undefined) this.tick(item, !this.selected.has(item));
-    else if (this.isOpen(item)) this.collapse(item);
+    else this.toggle(item);
+  }
+
+  private toggle(item: Item<T>): void {
+    if (this.isOpen(item)) this.collapse(item);
     else void this.expand(item);
   }
 

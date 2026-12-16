@@ -154,9 +154,10 @@ export class Tabs {
   }
 
   addObject(origin: KubeRef, text: string): DocumentTab {
-    const tab = this.addDocument(text, { title: `${origin.name} (${origin.context} / ${origin.namespace})` });
+    const { name, key, context, namespace } = origin;
+    const tab = this.addDocument(text, { title: `${key === undefined ? '' : `${key} · `}${name} (${context} / ${namespace})` });
     tab.origin = origin;
-    this.setLanguage(tab, 'yaml', true);
+    this.setLanguage(tab, key === undefined ? 'yaml' : (languageFromFileName(key) ?? detectLanguage(text)), true);
     this.markSaved(tab, currentVersion(tab));
     return tab;
   }

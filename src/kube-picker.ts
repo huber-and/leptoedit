@@ -73,19 +73,24 @@ export function pickKubeObjects<T>(kube: Kube, config: KubeContexts, load: (refs
     });
     dialog.showModal();
     tree.focus();
-    if (last) void tree.open([last.context, last.namespace, groupLabel(last.kind)]);
+    if (last) void tree.open([last.context, last.namespace, groupLabel(last.kind), ...(last.key === undefined ? [] : [last.name])]);
     else if (config.current) void tree.open([config.current]);
   });
 }
 
 const groupLabel = (kind: KubeKind) => `${kind}s`;
 
-/** Contexts with their namespaces, kinds and names. */
+/** Contexts with their namespaces, kinds, names and entries. */
 function contexts(kube: Kube, config: KubeContexts): TreeNode<KubeRef>[] {
-  const group = (place: Omit<KubeRef, 'name'>): TreeNode<KubeRef> => ({
+  const object = (ref: KubeRef): TreeNode<KubeRef> => ({
+    label: ref.name,
+    value: ref,
+    load: async () => ({ nodes: (await kube.keys(ref)).map((key) => ({ label: key, icon: 'symbol-key', value: { ...ref, key } })) }),
+  });
+  const group = (place: Omit<KubeRef, 'name' | 'key'>): TreeNode<KubeRef> => ({
     label: groupLabel(place.kind),
     icon: place.kind === 'Secret' ? 'lock' : 'settings',
-    load: async () => ({ nodes: (await kube.names(place)).map((name) => ({ label: name, value: { ...place, name } })) }),
+    load: async () => ({ nodes: (await kube.names(place)).map((name) => object({ ...place, name })) }),
   });
   const namespace = (context: string, name: string): TreeNode<KubeRef> => ({
     label: name,

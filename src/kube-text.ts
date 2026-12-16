@@ -1,19 +1,22 @@
+import { encodeBytes } from './transform';
+
 /** The kinds that can be compared. */
 export const KUBE_KINDS = ['ConfigMap', 'Secret'] as const;
 export type KubeKind = (typeof KUBE_KINDS)[number];
 
-/** Names an object of a cluster. */
+/** Names an object of a cluster, or with `key` a single entry of it. */
 export interface KubeRef {
   readonly context: string;
   readonly namespace: string;
   readonly kind: KubeKind;
   readonly name: string;
+  readonly key?: string;
 }
 
-export const describeObject = ({ kind, name, context, namespace }: KubeRef) => `${kind} ${name} (${context} / ${namespace})`;
+export const describeObject = ({ kind, name, key, context, namespace }: KubeRef) => `${kind} ${name}${key === undefined ? '' : ` › ${key}`} (${context} / ${namespace})`;
 export const sameObject = (a: KubeRef, b: KubeRef) => describeObject(a) === describeObject(b);
 
-interface KubeObject {
+export interface KubeObject {
   kind: KubeKind;
   type?: string;
   immutable?: boolean;
@@ -22,21 +25,32 @@ interface KubeObject {
   stringData?: Record<string, string> | null;
 }
 
+/** The entries by key. Secrets are decoded, values that are no text come as bytes. */
+export function entries(object: KubeObject): Map<string, string | Uint8Array> {
+  const data = new Map<string, string | Uint8Array>();
+  for (const [key, value] of Object.entries(object.data ?? {})) data.set(key, object.kind === 'Secret' ? decode(value) : value);
+  for (const [key, value] of Object.entries(object.binaryData ?? {})) data.set(key, decode(value));
+  for (const [key, value] of Object.entries(object.stringData ?? {})) data.set(key, value);
+  return new Map([...data].sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+/** The value of one entry as it is. Bytes that are no text stay Base64. Undefined when there is no such entry. */
+export function entryText(object: KubeObject, key: string): string | undefined {
+  const value = entries(object).get(key);
+  return value instanceof Uint8Array ? encodeBytes(value) : value;
+}
+
 /**
  * What an object holds, in an order and form that differ only where the content does. The metadata is left out:
  * names, ids and times always differ between two objects. Secrets are decoded, bytes that are no text stay Base64.
  */
 export async function objectText(object: KubeObject): Promise<string> {
   const { stringify } = await import('yaml');
-  const data = new Map<string, string | Uint8Array>();
-  for (const [key, value] of Object.entries(object.data ?? {})) data.set(key, object.kind === 'Secret' ? decode(value) : value);
-  for (const [key, value] of Object.entries(object.binaryData ?? {})) data.set(key, decode(value));
-  for (const [key, value] of Object.entries(object.stringData ?? {})) data.set(key, value);
   const content = {
     kind: object.kind,
     ...(object.kind === 'Secret' && { type: object.type ?? 'Opaque' }),
     ...(object.immutable && { immutable: true }),
-    data: new Map([...data].sort(([a], [b]) => (a < b ? -1 : 1))),
+    data: entries(object),
   };
   return stringify(content, { lineWidth: 0, blockQuote: 'literal', customTags: ['binary'] });
 }

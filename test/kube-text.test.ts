@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { manifestText, objectText } from '../src/kube-text';
+import { entryText, manifestText, objectText } from '../src/kube-text';
 
 describe('objectText', () => {
   it('decodes a secret and leaves out the metadata', async () => {
@@ -24,6 +24,12 @@ describe('objectText', () => {
     expect(await objectText({ kind: 'ConfigMap' })).toBe('kind: ConfigMap\ndata: {}\n');
     expect(await objectText({ kind: 'Secret', data: null, immutable: true })).toBe('kind: Secret\ntype: Opaque\nimmutable: true\ndata: {}\n');
   });
+});
+
+it('gives single entries as they are', () => {
+  const secret = { kind: 'Secret', data: { a: btoa('x: 1\n'), b: 'AP8B' }, stringData: { c: '' } } as const;
+  expect(['a', 'b', 'c', 'd'].map((key) => entryText(secret, key))).toEqual(['x: 1\n', 'AP8B', '', undefined]);
+  expect(entryText({ kind: 'ConfigMap', data: { a: 'eA==' } }, 'a')).toBe('eA==');
 });
 
 describe('manifestText', () => {

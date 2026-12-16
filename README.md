@@ -9,7 +9,7 @@ A slim text editor for macOS and Windows. It does a few things well:
   URLs, read a JWT.
 - **Compare** two tabs, or a tab with the clipboard, in a dialog of its own. Both sides stay editable, and
   arrows copy a difference to either side. Binary files are compared byte by byte.
-- **Kubernetes.** Open ConfigMaps and Secrets of your clusters as tabs, Secrets decoded, and compare them with each
+- **Kubernetes.** Open ConfigMaps and Secrets of your clusters, or single entries of them, as tabs, Secrets decoded, and compare them with each
   other or with a manifest. NabuEdit only reads, through your installed `kubectl`.
 - **Logs.** Filter by level or text, with stack traces kept whole, fold all stack
   traces at once, and follow a growing file. German Java level names are understood too.
@@ -106,7 +106,9 @@ logs and folding their stack traces, the paths to `kubectl` and the kubeconfig, 
   other keys, which otherwise come last. Within an entry the keys are sorted by name.
 - Sorting takes the order that shares the most keys with the document, at least two, for each YAML document on its
   own, and names it in the status bar. An order can also be limited to file names, and comes first for these. *Sort Keys by …* asks for one instead. Kubernetes manifests are built in.
-- A tab from Kubernetes shows the data without names, labels and annotations, sorted by key. Values that are
+- The arrow beside a ConfigMap or Secret shows its entries. An entry opens as it is, for example an
+  `application.yaml` with its colours, and compares with the same entry elsewhere or with a local file.
+- A tab with a whole object from Kubernetes shows the data without names, labels and annotations, sorted by key. Values that are
   not text stay Base64. Without a path in the settings, `kubectl` is searched in the `PATH` and the usual folders.
   Several kubeconfig files are separated as in `KUBECONFIG`. The tab cannot be changed or saved back; the
   reload button reads the object again, and *Save As* turns it into a local file.
