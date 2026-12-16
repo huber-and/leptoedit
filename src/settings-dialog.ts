@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS, GROUP_LABELS, SETTING_GROUPS, type Field, type Settin
 import { element, labelled } from './statusbar';
 
 interface Control {
-  readonly node: HTMLInputElement | HTMLSelectElement;
+  readonly node: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
   /** Belongs behind the field. */
   readonly button?: HTMLButtonElement;
   read(): unknown;
@@ -132,6 +132,17 @@ function createControl(field: Field, fonts: readonly string[]): Control {
       node.value = name;
     };
     return { node, read: () => node.value, write };
+  }
+  if (field.type === 'list') {
+    const node = element('textarea');
+    node.rows = 5;
+    node.spellcheck = false;
+    node.placeholder = field.placeholder;
+    return {
+      node,
+      read: () => node.value.split('\n').map((line) => line.trim()).filter(Boolean),
+      write: (value) => (node.value = (value as readonly string[]).join('\n')),
+    };
   }
   const node = element('input');
   if (field.type === 'boolean') {

@@ -268,6 +268,9 @@ dialog form input[type='text'] { padding: 3px 8px; border: 1px solid var(--borde
 .settings-groups input[type='text']:has(+ button) { width: 206px; }
 .settings-groups > .inactive { visibility: hidden; }
 .settings-groups select, .settings-groups input[type='text'] { flex: none; width: 240px; box-sizing: border-box; }
+.settings-groups textarea { flex: none; margin-left: auto; width: 240px; box-sizing: border-box; padding: 3px 8px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg); color: inherit; font: inherit; resize: vertical; }
+.settings-groups textarea::placeholder { color: var(--muted); opacity: 0.7; }
+.settings-groups label:has(textarea) { align-items: flex-start; }
 dialog form label:has(:disabled) { opacity: 0.5; }
 
 #hexbar input, #filterbar input {

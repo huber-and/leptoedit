@@ -24,7 +24,12 @@ interface PathField extends Base<string> {
   /** Shown while the field is empty. */
   readonly placeholder: string;
 }
-export type Field = NumberField | BooleanField | FontField | PathField | ChoiceField;
+interface ListField extends Base<readonly string[]> {
+  readonly type: 'list';
+  /** Shown while the field is empty. */
+  readonly placeholder: string;
+}
+export type Field = NumberField | BooleanField | FontField | PathField | ListField | ChoiceField;
 
 const number = (label: string, value: number, min: number, max: number): NumberField => ({
   type: 'number', label, default: value, min, max,
@@ -34,6 +39,7 @@ const boolean = (label: string, value: boolean): BooleanField => ({ type: 'boole
 const font = (label: string): FontField => ({ type: 'font', label, default: '' });
 /** Empty stands for the usual place. */
 const path = (label: string, placeholder: string): PathField => ({ type: 'path', label, default: '', placeholder });
+const list = (label: string, placeholder: string): ListField => ({ type: 'list', label, default: [], placeholder });
 const choice = <T extends string>(label: string, value: NoInfer<T>, choices: Record<T, string>): ChoiceField<T> => ({
   type: 'choice', label, default: value, choices,
 });
@@ -66,6 +72,10 @@ export const SETTING_GROUPS = {
     useTabs: boolean(t('Mit Tabs statt Leerzeichen einrücken (nicht bei YAML)', 'Indent with tabs instead of spaces (not in YAML)'), false),
     newFileEol: choice(t('Zeilenende neuer Texte', 'Line ending of new texts'), 'lf', { lf: 'LF (macOS, Linux)', crlf: 'CRLF (Windows)' }),
     formatWidth: number(t('Formatieren: Zeilen umbrechen ab Spalte (YAML, XML)', 'Formatting: break lines from column (YAML, XML)'), 120, 40, 500),
+    sortOrder: list(
+      t('Sortieren: Reihenfolge der ersten Ebene (ein Schlüssel pro Zeile, * für alle übrigen)', 'Sorting: order of the first level (one key per line, * for all others)'),
+      'apiVersion\nkind\nmetadata\n*',
+    ),
   },
   files: {
     trimOnSave: boolean(t('Leerraum am Zeilenende beim Sichern entfernen', 'Remove trailing whitespace on save'), false),
@@ -160,6 +170,8 @@ function isValid(field: Field, value: unknown): boolean {
     case 'font':
     case 'path':
       return typeof value === 'string';
+    case 'list':
+      return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
     case 'choice':
       return typeof value === 'string' && Object.hasOwn(field.choices, value);
   }

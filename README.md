@@ -5,7 +5,7 @@
 A slim text editor for macOS and Windows. It does a few things well:
 
 - **Format** JSON, YAML and XML, and minify JSON.
-- **Convert.** Sort the keys of JSON and YAML, turn one into the other, encode and decode Base64 and
+- **Convert.** Sort the keys of JSON and YAML, all or one level, turn one into the other, encode and decode Base64 and
   URLs, read a JWT.
 - **Compare** two tabs, or a tab with the clipboard, in a dialog of its own. Both sides stay editable, and
   arrows copy a difference to either side. Binary files are compared byte by byte.
@@ -80,7 +80,7 @@ exec /Applications/NabuEdit.app/Contents/MacOS/nabuedit --cli "$@"
 ## Settings
 
 The dialog covers the language, appearance, line wrapping (at the window edge or at a column of your choice),
-indentation, the line width for formatting, clean-ups on save, comparing, following
+indentation, the line width for formatting, the order of keys when sorting, clean-ups on save, comparing, following
 logs and folding their stack traces, the paths to `kubectl` and the kubeconfig, and the hex view. The values are stored in `settings.json` in the app's config folder.
 
 ## Good to know
@@ -99,6 +99,10 @@ logs and folding their stack traces, the paths to `kubectl` and the kubeconfig, 
 - Following a file makes its tab read-only until you stop. A filter only hides lines, saving always
   writes the complete text.
 - YAML to JSON drops comments, so the result opens in a new tab. YAML with anchors cannot be sorted.
+- *Sort Keys* sorts every level, *Sort Level at the Cursor* (also in the context menu) only the keys next to the one
+  at the cursor. Both format the whole document. For the first level the settings take an order, one key per line,
+  like the import order of a Java IDE: `apiVersion`, `kind`, `metadata`, `*`. `*` stands for any characters, as in
+  `x-*`, and alone for all other keys. Without it they come last. Within an entry the keys are sorted by name.
 - A tab from Kubernetes shows the data without names, labels and annotations, sorted by key. Values that are
   not text stay Base64. Without a path in the settings, `kubectl` is searched in the `PATH` and the usual folders.
   Several kubeconfig files are separated as in `KUBECONFIG`. The tab cannot be changed or saved back; the

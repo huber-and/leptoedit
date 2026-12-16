@@ -37,6 +37,27 @@ describe('changing text', () => {
     expect(editor.getModel()!.getLanguageId()).toBe('yaml');
   });
 
+  test('sorts the level at the cursor, with the order of the settings', async () => {
+    const settings = run('settings');
+    await settle();
+    const order = document.querySelector<HTMLTextAreaElement>('.settings-dialog textarea')!;
+    order.value = 'kind\n\n * \n';
+    document.querySelector<HTMLButtonElement>('.settings-dialog button.primary')!.click();
+    await settings;
+    await settle();
+    write('/d/a.yaml', 'b:\n  d: 1\n  c: 2\na: 1\nkind: x\n');
+    await open('/d/a.yaml');
+    editor.setPosition({ lineNumber: 2, column: 3 });
+    await run('sortLevel');
+    await settle(100);
+    expect(shown()).toBe('b:\n  c: 2\n  d: 1\na: 1\nkind: x\n');
+    expect(editor.getPosition()).toMatchObject({ lineNumber: 2, column: 3 });
+    editor.setPosition({ lineNumber: 1, column: 1 });
+    await run('sortLevel');
+    await settle(100);
+    expect(shown()).toBe('kind: x\na: 1\nb:\n  c: 2\n  d: 1\n');
+  });
+
   test('encodes and decodes the whole text without a selection', async () => {
     type('grüße');
     await run('base64Encode');

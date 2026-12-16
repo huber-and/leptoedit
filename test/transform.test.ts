@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import {
-  decodeBase64, decodeJwt, decodeUrl, encodeBase64, jsonToYaml, sortKeys, yamlToJson,
+  decodeBase64, decodeJwt, decodeUrl, encodeBase64, jsonToYaml, keyOrder, sortKeys, yamlToJson,
 } from '../src/transform';
 
 const OPTIONS = { tabSize: 2, useTabs: false, width: 120 };
@@ -27,6 +27,48 @@ it('leaves the spelling of YAML values alone while sorting', async () => {
   const text = 'a:\nb: ~\nc: 1.10\nd: 1e3\ne: TRUE\nf: \'x\'\ng: |\n  l1\n  l2\nh: !!str 5\ni: ""\n';
   const reversed = `j: 1\n${text}`;
   expect(await sortKeys('yaml', reversed, OPTIONS)).toBe(`${text.replace("'x'", '"x"')}j: 1\n`);
+});
+
+it('keeps comments and blank lines at their keys while sorting', async () => {
+  const text = '# head\n\n# about z\nz: 1\n\n# about m\nm:\n  # about q\n  q: 1\n  # about c\n  c: 2\nl:\n  # item\n  - y: 1\n    b: 2\n';
+  expect(await sortKeys('yaml', text, OPTIONS)).toBe(
+    '# head\n\nl:\n  # item\n  - b: 2\n    y: 1\n\n# about m\nm:\n  # about c\n  c: 2\n  # about q\n  q: 1\n# about z\nz: 1\n',
+  );
+});
+
+it('orders keys by a list with placeholders', () => {
+  const sorted = (order: string[]) => ['b', 'x-b', 'kind', 'a', 'x-a', 'x-special'].sort(keyOrder(order)).join(' ');
+  expect(sorted([])).toBe('a b kind x-a x-b x-special');
+  expect(sorted(['kind', '*', 'x-*'])).toBe('kind a b x-a x-b x-special');
+  expect(sorted(['x-*', 'x-special', 'b'])).toBe('x-a x-b x-special b a kind');
+  expect(['a+b', 'aab', '.'].sort(keyOrder(['a+b', '.'])).join(' ')).toBe('a+b . aab');
+});
+
+it('uses the order for the first level only, in every document', async () => {
+  const order = ['kind', '*', 'a'];
+  expect(await sortKeys('yaml', 'a: 1\nb:\n  kind: 1\n  a: 2\nkind: x\n---\na: 1\nkind: y\n', OPTIONS, { order })).toBe(
+    'kind: x\nb:\n  a: 2\n  kind: 1\na: 1\n---\nkind: y\na: 1\n',
+  );
+  expect(await compact(sortKeys('json', '{"a":1,"b":{"kind":1,"a":2},"kind":3}', OPTIONS, { order }))).toBe('{"kind":3,"b":{"a":2,"kind":1},"a":1}');
+});
+
+it('sorts only the level at a place', async () => {
+  const text = 'z:\n  y: 1\n  x:\n    d: 1\n    c: 2\nl:\n  - n: 1\n    m: 2\n  - n: 3\n    m: 4\na: 1\n';
+  const at = (line: number, column = 1) => sortKeys('yaml', text, OPTIONS, { at: { line, column } });
+  const root = 'a: 1\nl:\n  - n: 1\n    m: 2\n  - n: 3\n    m: 4\nz:\n  y: 1\n  x:\n    d: 1\n    c: 2\n';
+  const inner = text.replace('    d: 1\n    c: 2\n', '    c: 2\n    d: 1\n');
+  expect(await at(1)).toBe(root);
+  expect(await at(1, 3)).toBe(root);
+  expect(await at(11)).toBe(root);
+  expect(await at(4)).toBe(inner);
+  expect(await at(5, 9)).toBe(inner);
+  expect(await at(3)).toBe(text.replace('  y: 1\n  x:\n    d: 1\n    c: 2\n', '  x:\n    d: 1\n    c: 2\n  y: 1\n'));
+  expect(await at(9)).toBe(text.replace('n: 3\n    m: 4', 'm: 4\n    n: 3'));
+
+  const json = '{\n  "z": {\n    "b": 1,\n    "a": 2\n  },\n  "c": 1\n}';
+  const jsonAt = (line: number, column: number) => compact(sortKeys('json', json, OPTIONS, { at: { line, column } }));
+  expect(await jsonAt(2, 1)).toBe('{"c":1,"z":{"b":1,"a":2}}');
+  expect(await jsonAt(3, 1)).toBe('{"z":{"a":2,"b":1},"c":1}');
 });
 
 it('converts JSON to YAML that YAML 1.1 readers understand', async () => {

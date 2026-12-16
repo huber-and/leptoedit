@@ -312,7 +312,8 @@ const ACTIONS: Record<CommandId, () => unknown> = {
   replace: () => (comparing.current || tabs.active.kind !== 'hex') && editorAction('editor.action.startFindReplaceAction'),
   format: () => (comparing.current ? comparing.formatComparison() : textActions.formatActive()),
   minify: textActions.minifyActive,
-  sortKeys: textActions.sortActive,
+  sortKeys: () => textActions.sortActive(),
+  sortLevel: () => textActions.sortActive(editor.getPosition() ?? undefined),
   convert: textActions.convertActive,
   base64Encode: () => textActions.replaceSelection(encodeBase64),
   base64Decode: () => textActions.replaceSelection(decodeBase64),
@@ -361,7 +362,12 @@ newTab();
 
 const MONACO_OWN: ReadonlySet<CommandId> = new Set(['undo', 'redo', 'find', 'replace', 'format', 'palette']);
 for (const [id, { label }] of Object.entries(COMMANDS) as [CommandId, { label: string }][]) {
-  if (!MONACO_OWN.has(id)) editor.addAction({ id: `nabuedit.${id}`, label, run: () => run(id) });
+  if (MONACO_OWN.has(id)) continue;
+  const inContextMenu = id === 'sortLevel' && {
+    contextMenuGroupId: '1_modification',
+    precondition: '!editorReadonly && (editorLangId == json || editorLangId == yaml)',
+  };
+  editor.addAction({ id: `nabuedit.${id}`, label, run: () => run(id), ...inContextMenu });
 }
 
 const dispatcher = new Dispatcher(run);

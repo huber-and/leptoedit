@@ -1,45 +1,141 @@
 import { t } from './i18n';
-import { parseTree, type Node } from 'jsonc-parser';
-import type { Document, ParsedNode } from 'yaml';
+import { parseTree, type Node as JsonNode } from 'jsonc-parser';
+import type { Document, Node, ParsedNode, YAMLMap } from 'yaml';
 import type { LanguageId } from './detect';
 import { assertJson, FormatError, formatText, type FormatOptions } from './format';
 
+export interface SortOptions {
+  /** Keys of the first level in the wanted order, see `keyOrder`. */
+  readonly order?: readonly string[];
+  /** Sorts only the level that this place belongs to, counted from 1. */
+  readonly at?: { readonly line: number; readonly column: number };
+}
+
+type Compare = (a: string, b: string) => number;
+
 /** Sorts the keys of every object, so that two documents compare regardless of their order. */
-export async function sortKeys(language: LanguageId, text: string, options: FormatOptions): Promise<string> {
+export async function sortKeys(language: LanguageId, text: string, options: FormatOptions, { order = [], at }: SortOptions = {}): Promise<string> {
   if (text.trim() === '') return text;
+  const offset = at && offsetOf(text, at);
+  const compareFirst = keyOrder(order);
   if (language === 'json') {
     assertJson(text);
-    return formatText('json', sortedJson(text, parseTree(text)!), options);
+    const root = parseTree(text)!;
+    return formatText('json', sortedJson(text, root, compareFirst, offset === undefined ? undefined : objectAt(root, offset)), options);
   }
   if (language === 'yaml') {
     // The failsafe schema reads every scalar as text, so values keep their exact spelling.
     const documents = await parseYaml(text, 'failsafe');
-    const { visit } = await import('yaml');
+    const { isPair, visit } = await import('yaml');
+    const found: Array<{ map: YAMLMap; root: boolean; document: Document; value: boolean }> = [];
     for (const document of documents) {
       visit(document, {
         Alias: () => {
           // Sorting could move an alias in front of its anchor, which breaks the document.
           throw new FormatError(t('Sortieren geht nicht bei YAML mit Ankern und Verweisen (& und *)', 'YAML with anchors and aliases (& and *) cannot be sorted'));
         },
-        Map: (_key, map) => {
-          map.items.sort((a, b) => compareKeys(keyText(a.key), keyText(b.key)));
+        Map: (_key, map, path) => {
+          found.push({ map, root: map === document.contents, document, value: isPair(path.at(-1)) });
         },
       });
+    }
+    const only = offset === undefined ? undefined : mapAt(found.map(({ map }) => map), offset);
+    if (offset !== undefined && !only) return text;
+    for (const { map, root, document, value } of found) {
+      if (only && map !== only) continue;
+      sortMap(map, root ? compareFirst : compareKeys, root ? document : undefined, value);
     }
     return formatText('yaml', documents.map(String).join(''), options);
   }
   throw new FormatError(t('Sortieren ist nur für JSON und YAML verfügbar', 'Sorting is only available for JSON and YAML'));
 }
 
-/** Works on the source text of the values, so numbers and escapes keep their exact spelling. */
-function sortedJson(text: string, node: Node): string {
-  if (node.type === 'array') return `[${(node.children ?? []).map((child) => sortedJson(text, child)).join(',')}]`;
+/** Comments and blank lines belong to a key and must not end up at another one. */
+function sortMap(map: YAMLMap, compare: Compare, document: Document | undefined, isValue: boolean): void {
+  const first = map.items[0]?.key as Node | undefined;
+  if (!first || typeof first !== 'object') return;
+  if (isValue && map.commentBefore) {
+    // The parser gives the comment of the first key to the map.
+    first.commentBefore = map.commentBefore;
+    map.commentBefore = undefined;
+  }
+  // What a blank line separates from the first key is the head of the document.
+  const head = document ? (first.commentBefore?.lastIndexOf('\n\n') ?? -1) : -1;
+  if (head >= 0) {
+    document!.commentBefore = [document!.commentBefore, first.commentBefore!.slice(0, head)].filter(Boolean).join('\n\n');
+    first.commentBefore = first.commentBefore!.slice(head + 2);
+  }
+  map.items.sort((a, b) => compare(keyText(a.key), keyText(b.key)));
+  const newFirst = map.items[0]!.key as Node | null;
+  if (newFirst !== first && newFirst?.spaceBefore) {
+    newFirst.spaceBefore = false;
+    first.spaceBefore = true;
+  }
+}
+
+/** A place in the indentation or after a dash counts as the key behind it. */
+function offsetOf(text: string, { line, column }: NonNullable<SortOptions['at']>): number {
+  const lines = text.split('\n');
+  const before = lines.slice(0, line - 1).reduce((sum, { length }) => sum + length + 1, 0);
+  const indent = /^[ \t]*(?:- +)*/.exec(lines[line - 1] ?? '')![0].length;
+  return before + Math.max(indent, column - 1);
+}
+
+/** The map of the last key that starts at or before the offset. */
+function mapAt(maps: readonly YAMLMap[], offset: number): YAMLMap | undefined {
+  let result = maps[0];
+  let last = -1;
+  for (const map of maps) {
+    for (const { key } of map.items) {
+      const start = (key as Node | null)?.range?.[0];
+      if (start === undefined || start > offset || start < last) continue;
+      last = start;
+      result = map;
+    }
+  }
+  return result;
+}
+
+/** The innermost object around the offset. */
+function objectAt(root: JsonNode, offset: number): JsonNode {
+  let result = root;
+  const search = (node: JsonNode) => {
+    if (offset <= node.offset || offset >= node.offset + node.length) return;
+    if (node.type === 'object') result = node;
+    node.children?.forEach(search);
+  };
+  search(root);
+  return result;
+}
+
+/**
+ * Works on the source text of the values, so numbers and escapes keep their exact spelling.
+ * With `only`, all other objects keep their order.
+ */
+function sortedJson(text: string, node: JsonNode, compare: Compare, only?: JsonNode): string {
+  if (node.type === 'array') return `[${(node.children ?? []).map((child) => sortedJson(text, child, compareKeys, only)).join(',')}]`;
   if (node.type !== 'object') return text.slice(node.offset, node.offset + node.length);
   const properties = (node.children ?? []).map(({ children }) => ({ key: children![0]!, value: children![1]! }));
-  properties.sort((a, b) => compareKeys(a.key.value as string, b.key.value as string));
+  if (!only || node === only) properties.sort((a, b) => compare(a.key.value as string, b.key.value as string));
   return `{${properties
-    .map(({ key, value }) => `${text.slice(key.offset, key.offset + key.length)}:${sortedJson(text, value)}`)
+    .map(({ key, value }) => `${text.slice(key.offset, key.offset + key.length)}:${sortedJson(text, value, compareKeys, only)}`)
     .join(',')}}`;
+}
+
+/**
+ * Sorts by a list of keys, like the import order of a Java IDE. `*` stands for any characters, the longest
+ * entry that fits a key wins, and keys without an entry come where `*` is, otherwise at the end.
+ */
+export function keyOrder(order: readonly string[]): Compare {
+  const entries = order.map((entry, rank) => ({
+    rank,
+    exact: !entry.includes('*'),
+    length: entry.length,
+    pattern: new RegExp(`^${entry.split('*').map((part) => part.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('.*')}$`, 's'),
+  }));
+  entries.sort((a, b) => Number(b.exact) - Number(a.exact) || b.length - a.length);
+  const rank = (key: string) => entries.find(({ pattern }) => pattern.test(key))?.rank ?? order.length;
+  return (a, b) => rank(a) - rank(b) || compareKeys(a, b);
 }
 
 /** By code unit, so the result does not depend on the system language. */

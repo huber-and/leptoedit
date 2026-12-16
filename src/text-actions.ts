@@ -51,13 +51,20 @@ export function createTextActions(app: App, formatOptions: () => FormatOptions) 
     }
   }
 
-  async function sortActive(): Promise<void> {
+  /** Sorts every level, or only the one at the given position. */
+  async function sortActive(position?: { lineNumber: number; column: number }): Promise<void> {
     const tab = editableDocument();
     if (!tab) return;
     try {
       const version = tab.model.getVersionId();
-      const sorted = await sortKeys(tab.model.getLanguageId() as LanguageId, modelText(tab.model), formatOptions());
-      if (!tab.model.isDisposed() && tab.model.getVersionId() === version) replaceText(tab.model, sorted);
+      const sorted = await sortKeys(tab.model.getLanguageId() as LanguageId, modelText(tab.model), formatOptions(), {
+        order: app.settings.sortOrder,
+        at: position && { line: position.lineNumber, column: position.column },
+      });
+      if (tab.model.isDisposed() || tab.model.getVersionId() !== version) return;
+      const viewState = tab === tabs.active ? editor.saveViewState() : null;
+      replaceText(tab.model, sorted);
+      editor.restoreViewState(viewState);
     } catch (error) {
       reportFormatError(error);
     }

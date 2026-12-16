@@ -3,7 +3,7 @@ import { t } from './i18n';
 export type CommandId =
   | 'new' | 'open' | 'openKube' | 'close' | 'closeOthers' | 'closeAll' | 'save' | 'saveAs' | 'settings' | 'checkUpdates' | 'quit'
   | 'undo' | 'redo' | 'find' | 'replace'
-  | 'format' | 'minify' | 'sortKeys' | 'convert'
+  | 'format' | 'minify' | 'sortKeys' | 'sortLevel' | 'convert'
   | 'base64Encode' | 'base64Decode' | 'urlEncode' | 'urlDecode' | 'jwtDecode'
   | 'filter' | 'foldTraces' | 'follow' | 'reload'
   | 'compareTabs' | 'compareClipboard' | 'formatBoth' | 'toggleLayout' | 'nextDiff' | 'previousDiff'
@@ -36,6 +36,7 @@ export const COMMANDS: Record<CommandId, Command> = {
   format: { label: t('Dokument formatieren', 'Format Document'), keys: 'Shift+Alt+F' },
   minify: { label: t('JSON minifizieren', 'Minify JSON') },
   sortKeys: { label: t('Schlüssel sortieren (JSON, YAML)', 'Sort Keys (JSON, YAML)') },
+  sortLevel: { label: t('Ebene am Cursor sortieren (JSON, YAML)', 'Sort Level at the Cursor (JSON, YAML)') },
   convert: { label: t('JSON ↔ YAML umwandeln', 'Convert JSON ↔ YAML') },
   base64Encode: { label: t('Base64 kodieren', 'Encode Base64') },
   base64Decode: { label: t('Base64 dekodieren', 'Decode Base64') },
