@@ -37,7 +37,7 @@ export function setupMonaco(formatOptions: () => FormatOptions, onFormatError: (
 
   for (const language of ['json', 'yaml', 'xml', 'log'] satisfies LanguageId[]) {
     monaco.languages.registerDocumentFormattingEditProvider(language, {
-      displayName: 'Leptoedit',
+      displayName: 'NabuEdit',
       async provideDocumentFormattingEdits(model) {
         try {
           const text = await formatText(language, modelText(model), formatOptions());
@@ -64,7 +64,7 @@ export function setTheme(next: Settings['theme']): void {
 function applyTheme(): void {
   const dark = theme === 'system' ? systemDark.matches : theme === 'dark';
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  monaco.editor.setTheme(dark ? 'leptoedit-dark' : 'leptoedit-light');
+  monaco.editor.setTheme(dark ? 'nabuedit-dark' : 'nabuedit-light');
 }
 
 /** Text with LF line endings, whatever the model uses. */

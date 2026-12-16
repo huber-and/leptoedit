@@ -59,7 +59,7 @@ jobs:
           # Without a tag name the action neither creates nor changes a release.
           tagName: ${{ github.ref_type == 'tag' && 'v__VERSION__' || '' }}
           uploadWorkflowArtifacts: ${{ github.ref_type != 'tag' }}
-          releaseName: Leptoedit v__VERSION__
+          releaseName: NabuEdit v__VERSION__
           releaseBody: Unsigned builds. See the README for the warning on first start.
           releaseDraft: true
           args: ${{ matrix.args }}

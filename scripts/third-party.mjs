@@ -66,7 +66,7 @@ const line = '='.repeat(80);
 writeFileSync(
   'THIRD-PARTY-NOTICES.txt',
   [
-    'Leptoedit contains the following third-party software. The source code of each package is',
+    'NabuEdit contains the following third-party software. The source code of each package is',
     'available at the address next to it. The licence texts follow below.',
     '',
     ...packages.map(({ name, version, licence, url }) => `${name} ${version} (${licence}) ${url}`),

@@ -24,7 +24,7 @@ export const COMMANDS: Record<CommandId, Command> = {
   save: { label: t('Sichern', 'Save'), keys: 'CmdOrCtrl+S' },
   saveAs: { label: t('Sichern unter …', 'Save As …'), keys: 'CmdOrCtrl+Shift+S' },
   settings: { label: t('Einstellungen …', 'Settings …'), keys: 'CmdOrCtrl+,' },
-  quit: { label: t('Leptoedit beenden', 'Quit Leptoedit'), keys: 'CmdOrCtrl+Q' },
+  quit: { label: t('NabuEdit beenden', 'Quit NabuEdit'), keys: 'CmdOrCtrl+Q' },
   undo: { label: t('Rückgängig', 'Undo'), keys: 'CmdOrCtrl+Z', nativeKeys: true },
   redo: { label: t('Wiederholen', 'Redo'), keys: 'CmdOrCtrl+Shift+Z', nativeKeys: true },
   find: { label: t('Suchen …', 'Find …'), keys: 'CmdOrCtrl+F', nativeKeys: true },

@@ -1,4 +1,4 @@
-Leptoedit contains the following third-party software. The source code of each package is
+NabuEdit contains the following third-party software. The source code of each package is
 available at the address next to it. The licence texts follow below.
 
 @prettier/plugin-xml 3.4.2 (MIT) https://www.npmjs.com/package/@prettier/plugin-xml

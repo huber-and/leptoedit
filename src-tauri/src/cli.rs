@@ -1,4 +1,4 @@
-//! The `leptoedit` terminal command: `leptoedit --cli [--wait] [files]`.
+//! The `nabuedit` terminal command: `nabuedit --cli [--wait] [files]`.
 //!
 //! It hands the files to the app and, with `--wait`, returns once their tabs are closed. For that it
 //! leaves a small file per path that the app deletes. The app holds a lock while it runs, so the
@@ -10,11 +10,11 @@ use std::process::Command;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-const USAGE: &str = "Usage: leptoedit [--wait] [file ...]\n\n  -w, --wait   return only after the files are closed in Leptoedit";
+const USAGE: &str = "Usage: nabuedit [--wait] [file ...]\n\n  -w, --wait   return only after the files are closed in NabuEdit";
 const START_TIMEOUT: Duration = Duration::from_secs(20);
 
 fn exchange_dir() -> PathBuf {
-    std::env::temp_dir().join("leptoedit-cli")
+    std::env::temp_dir().join("nabuedit-cli")
 }
 
 fn lock_file() -> std::io::Result<File> {
@@ -73,13 +73,13 @@ pub fn run(args: impl Iterator<Item = String>) -> i32 {
                 return 0;
             }
             option if option.starts_with('-') && !only_files => {
-                eprintln!("leptoedit: unknown option {option}\n{USAGE}");
+                eprintln!("nabuedit: unknown option {option}\n{USAGE}");
                 return 2;
             }
             file => match std::path::absolute(file) {
                 Ok(path) if path.is_file() => files.push(path),
                 _ => {
-                    eprintln!("leptoedit: {file}: no such file");
+                    eprintln!("nabuedit: {file}: no such file");
                     return 1;
                 }
             },
@@ -88,7 +88,7 @@ pub fn run(args: impl Iterator<Item = String>) -> i32 {
     match open(&files, wait) {
         Ok(()) => 0,
         Err(error) => {
-            eprintln!("leptoedit: {error}");
+            eprintln!("nabuedit: {error}");
             1
         }
     }

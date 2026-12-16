@@ -1,6 +1,11 @@
-# Leptoedit
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/icon-dark.svg">
+  <img src="docs/icon-light.svg" width="96" alt="NabuEdit logo: an N made of cuneiform wedges">
+</picture>
 
-A slim text editor for macOS and Windows (Greek *leptós*: thin, slender). It does a few things well:
+# NabuEdit
+
+A slim text editor for macOS and Windows. It does a few things well:
 
 - **Format** JSON, YAML and XML, and minify JSON.
 - **Convert.** Sort the keys of JSON and YAML, turn one into the other, encode and decode Base64 and
@@ -20,6 +25,27 @@ The user interface is in German or English. It follows the system unless the set
 takes effect at the next start.
 
 ![A log with its stack traces folded](docs/screenshot.png)
+
+## Where the name comes from
+
+**NabuEdit** is named after **Nabu**, the Mesopotamian god of writing, scribes and wisdom. In Babylonia and
+Assyria he was the scribe of the gods, who recorded on the Tablet of Destinies what was to happen. His main
+temple, the Ezida, stood in Borsippa near Babylon.
+
+Nabu's symbol was the **stylus**, the tool that pressed cuneiform into clay tablets. The design of NabuEdit
+follows from it:
+
+- **The wedge N:** the logo is made of two cuneiform wedges, joined by a diagonal to form an N.
+- **The wedge cursor:** the text cursor is an upright wedge, a digital stylus.
+- **The file type marks:** wedges in different colours tell the formats apart.
+
+The name fits the purpose: as Nabu's scribes kept knowledge on clay tablets, NabuEdit writes, reads and
+compares configuration files, logs and Kubernetes manifests today.
+
+## Made with Claude Code
+
+This app was written entirely with [Claude Code](https://claude.com/claude-code), Anthropic's coding agent:
+the code, the tests, the build and this documentation.
 
 ## Shortcuts
 
@@ -41,15 +67,15 @@ Tip: format both sides before comparing. The comparison has a button for it.
 
 ## From the terminal
 
-On macOS, save this as `leptoedit` in a folder on your `PATH` and make it executable:
+On macOS, save this as `nabuedit` in a folder on your `PATH` and make it executable:
 
 ```sh
 #!/bin/sh
-exec /Applications/Leptoedit.app/Contents/MacOS/leptoedit --cli "$@"
+exec /Applications/NabuEdit.app/Contents/MacOS/nabuedit --cli "$@"
 ```
 
-`leptoedit file.yaml` opens a file. With `--wait` the command returns once the file's tab is closed, so
-`KUBE_EDITOR="leptoedit --wait" kubectl edit …` works.
+`nabuedit file.yaml` opens a file. With `--wait` the command returns once the file's tab is closed, so
+`KUBE_EDITOR="nabuedit --wait" kubectl edit …` works.
 
 ## Settings
 
@@ -82,7 +108,7 @@ logs when they open, and the hex view. The values are stored in `settings.json` 
 
 ## Installing
 
-Download the installer from the [releases](https://github.com/huber-and/leptoedit/releases).
+Download the installer from the [releases](https://github.com/huber-and/nabuedit/releases).
 
 The builds are not notarised or signed with a certificate, so the system warns on first start:
 

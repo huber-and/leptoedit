@@ -116,7 +116,7 @@ const tabs = new Tabs(byId('tabbar'), {
   },
   onRemoved: (tab) => {
     if (tab.kind === 'comparison' || !tab.path) return;
-    // Lets `leptoedit --wait` return, unless the file only moved to the other view.
+    // Lets `nabuedit --wait` return, unless the file only moved to the other view.
     if (!tabs.files.some(({ path }) => path === tab.path)) void invoke('release_waiters', { path: tab.path });
   },
   mustConfirm,
@@ -1005,7 +1005,7 @@ newTab();
 
 const MONACO_OWN: ReadonlySet<CommandId> = new Set(['undo', 'redo', 'find', 'replace', 'format', 'palette']);
 for (const [id, { label }] of Object.entries(COMMANDS) as [CommandId, { label: string }][]) {
-  if (!MONACO_OWN.has(id)) editor.addAction({ id: `leptoedit.${id}`, label, run: () => run(id) });
+  if (!MONACO_OWN.has(id)) editor.addAction({ id: `nabuedit.${id}`, label, run: () => run(id) });
 }
 
 const dispatcher = new Dispatcher(run);
@@ -1022,7 +1022,7 @@ await appWindow.onCloseRequested(async (event) => {
       unsaved.length === 1
         ? t(`„${unsaved[0]!.title}“ enthält nicht gesicherten Text. Verwerfen?`, `“${unsaved[0]!.title}” contains unsaved text. Discard it?`)
         : t(`${unsaved.length} Tabs enthalten nicht gesicherten Text. Alle verwerfen?`, `${unsaved.length} tabs contain unsaved text. Discard all?`);
-    if (await confirmDiscard(t('Leptoedit beenden', 'Quit Leptoedit'), text)) await appWindow.destroy();
+    if (await confirmDiscard(t('NabuEdit beenden', 'Quit NabuEdit'), text)) await appWindow.destroy();
   } finally {
     askingToQuit = false;
   }

@@ -25,7 +25,7 @@ export async function installMenu(
   type Predefined = NonNullable<Parameters<typeof PredefinedMenuItem.new>[0]>['item'];
   const predefined = (item: Predefined, text: string) => PredefinedMenuItem.new({ item, text });
 
-  const about = await predefined({ About: { name: 'Leptoedit' } }, t('Über Leptoedit', 'About Leptoedit'));
+  const about = await predefined({ About: { name: 'NabuEdit' } }, t('Über NabuEdit', 'About NabuEdit'));
   const clipboard: Entry[] = isMac
     ? // The WebView only receives these shortcuts on macOS when the menu carries them.
       [
@@ -60,9 +60,9 @@ export async function installMenu(
   if (isMac) {
     // The predefined Quit item ends the app without a close request, so the app brings its own.
     menus.unshift(
-      await submenu('Leptoedit', [
+      await submenu('NabuEdit', [
         about, '-', 'settings', '-',
-        await predefined('Hide', t('Leptoedit ausblenden', 'Hide Leptoedit')),
+        await predefined('Hide', t('NabuEdit ausblenden', 'Hide NabuEdit')),
         await predefined('HideOthers', t('Andere ausblenden', 'Hide Others')),
         await predefined('ShowAll', t('Alle einblenden', 'Show All')),
         '-', 'quit',

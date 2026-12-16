@@ -72,6 +72,25 @@ export function hasUnsavedText(tab: Tab): boolean {
   return currentVersion(tab) !== tab.savedVersion;
 }
 
+const TYPE_COLORS: Record<string, string> = {
+  yaml: '#E07A4E',
+  json: '#E3B341',
+  xml: '#4FB3D4',
+  log: '#7BC47F',
+  diff: '#CF8AD3',
+};
+
+/** A wedge in the colour of the file type and its short name. Other types have none. */
+function typeMark(tab: Tab): HTMLElement[] {
+  const type = tab.kind === 'comparison' ? 'diff' : tab.kind === 'document' ? tab.model.getLanguageId() : '';
+  const color = TYPE_COLORS[type];
+  if (!color) return [];
+  const mark = element('span', 'tab-type');
+  mark.innerHTML = `<svg viewBox="0 0 12 20" aria-hidden="true"><path fill="${color}" transform="translate(6,0)" d="M-6,0 L6,0 Q1,0.6 0.9,6 L0.9,14 Q1,19.4 6,20 L-6,20 Q-1,19.4 -0.9,14 L-0.9,6 Q-1,0.6 -6,0 Z"/></svg>`;
+  mark.append(type.toUpperCase());
+  return [mark];
+}
+
 export class Tabs {
   readonly all: Tab[] = [];
   active!: Tab;
@@ -235,6 +254,7 @@ export class Tabs {
     if (manual) tab.languageIsManual = true;
     else if (tab.languageIsManual) return;
     monaco.editor.setModelLanguage(tab.model, language);
+    this.render();
   }
 
   markSaved(tab: FileTab, version: number): void {
@@ -259,7 +279,7 @@ export class Tabs {
         event.stopPropagation();
         this.handlers.onClose(tab);
       });
-      item.append(element('span', 'tab-title', tab.title), close);
+      item.append(...typeMark(tab), element('span', 'tab-title', tab.title), close);
       item.addEventListener('mousedown', (event) => {
         if (event.button === 0 && event.target !== close) this.activate(tab);
       });
