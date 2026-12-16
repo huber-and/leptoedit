@@ -114,6 +114,18 @@ describe('filter', () => {
     expect(shown()).not.toContain('ok');
   });
 
+  test('holds back a last line that is still being written', async () => {
+    write('/d/a.log', `${INFO}2026-12-16 10:00:02.000 ERROR half`);
+    await open('/d/a.log');
+    await run('filter');
+    await filter('half');
+    expect(shown()).toContain('half');
+    await run('follow');
+    expect(shown()).toBe('');
+    await run('follow');
+    expect(shown()).toContain('half');
+  });
+
   test('reports a broken expression', async () => {
     write('/d/a.log', INFO);
     await open('/d/a.log');

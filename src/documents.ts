@@ -1,0 +1,272 @@
+import { invoke } from '@tauri-apps/api/core';
+import { errorText, type App } from './app';
+import type { Comparing } from './comparing';
+import type { LanguageId } from './detect';
+import { askEncodingUse, confirmCloseTab, confirmDiscard, confirmOverwrite } from './dialogs';
+import { loadFile, pickSavePath, readStamp, sameStamp, saveFile } from './files';
+import { HexDocument } from './hex-document';
+import type { HexView } from './hex-view';
+import { t } from './i18n';
+import type { Logs } from './logs';
+import { modelText, monaco, textChunks } from './monaco-setup';
+import type { RecentFiles } from './recent';
+import { currentVersion, hasUnsavedText, type DocumentTab, type FileTab, type HexTab } from './tabs';
+import type { TextActions } from './text-actions';
+import { decodeText, encodeText, ENCODINGS, type DecodedText, type Encoding } from './text-codec';
+
+/** Opening, saving, reloading and closing. */
+export function createDocuments(app: App, parts: {
+  logs: Logs;
+  textActions: TextActions;
+  hexView: HexView;
+  recentFiles: () => RecentFiles;
+  comparing: () => Comparing;
+}) {
+  const { editor, statusBar, tabs, updateStatus } = app;
+  const { logs, textActions, hexView } = parts;
+  let checkingFiles = false;
+
+  async function openPath(path: string): Promise<void> {
+    const existing = tabs.all.find((tab) => tab.path === path);
+    if (existing) {
+      tabs.activate(existing);
+      return rememberFile(path);
+    }
+    const file = await loadFile(path);
+    const replaced = tabs.active;
+    let decoded: DecodedText | undefined;
+    let notText = '';
+    try {
+      decoded = decodeText(file.bytes);
+    } catch (error) {
+      notText = errorText(error);
+    }
+    const opened = decoded
+      ? tabs.addFile(path, file.name, decoded.text, decoded.encoding, file.stamp)
+      : tabs.addHexFile(path, file.name, new HexDocument(file.bytes), file.stamp);
+    tabs.activate(opened);
+    rememberFile(path);
+    const isCompared = replaced.kind === 'document' && parts.comparing().current?.uses(replaced.model);
+    const isBlank = replaced.path === undefined && !hasUnsavedText(replaced) && !isCompared;
+    if (isBlank) tabs.remove(replaced);
+    if (notText) statusBar.info(t(`${notText} Sie wird als Hex angezeigt.`, `${notText} It is shown as hex.`));
+    if (decoded?.encoding === 'windows-1252') {
+      statusBar.info(t('Die Datei ist nicht UTF-8 und wird als Windows-1252 gelesen. Die Kodierung lässt sich hier unten ändern.', 'The file is not UTF-8 and is read as Windows-1252. You can change the encoding down here.'));
+    }
+    if (decoded?.mixedEol) statusBar.info(t('Gemischte Zeilenenden werden beim Sichern vereinheitlicht.', 'Mixed line endings will be unified on save.'));
+  }
+
+  /** Runs on the side: a problem with the list must not get in the way of the file itself. */
+  function rememberFile(path: string): void {
+    parts.recentFiles().remember(path).catch((error: unknown) => console.warn('recent files', error));
+  }
+
+  async function openRecent(path: string): Promise<void> {
+    if (document.querySelector('dialog[open]')) return;
+    if (await parts.recentFiles().allow(path)) return openPath(path);
+    statusBar.error(t(`Die Datei gibt es nicht mehr: ${path}`, `The file no longer exists: ${path}`));
+  }
+
+  async function openPaths(paths: string[]): Promise<void> {
+    // A file from the Finder or Explorer would open unseen behind the comparison.
+    if (paths.length) await parts.comparing().closeComparison();
+    const problems: string[] = [];
+    for (const path of paths) {
+      try {
+        await openPath(path);
+      } catch (error) {
+        problems.push(`${path}: ${errorText(error)}`);
+      }
+    }
+    if (problems.length) statusBar.error(`${t('Öffnen fehlgeschlagen.', 'Opening failed.')} ${problems.join(' ')}`);
+  }
+
+  /** Files handed over by the Finder, the Dock or the terminal command. */
+  async function openRequests(): Promise<void> {
+    await openPaths(await invoke<string[]>('take_open_requests'));
+  }
+
+  function contentBytes(tab: FileTab): Uint8Array {
+    return tab.kind === 'hex' ? tab.document.bytes : encodeText(textChunks(tab.model), tab.encoding);
+  }
+
+  /** The clean-ups the user may have switched on. Each is one undoable edit. */
+  function tidyBeforeSave({ model }: DocumentTab): void {
+    const edits: monaco.editor.IIdentifiedSingleEditOperation[] = [];
+    if (app.settings.trimOnSave) {
+      const matches = model.findMatches('[ \\t]+$', false, true, false, null, false, Number.MAX_SAFE_INTEGER);
+      edits.push(...matches.map(({ range }) => ({ range, text: '' })));
+    }
+    const last = model.getLineCount();
+    const end = model.getLineMaxColumn(last);
+    const endsBlank = model.getLineContent(last).trim() === '';
+    if (app.settings.finalNewline && end > 1 && !(app.settings.trimOnSave && endsBlank)) {
+      edits.push({ range: new monaco.Range(last, end, last, end), text: model.getEOL() });
+    }
+    if (edits.length === 0) return;
+    model.pushStackElement();
+    model.pushEditOperations(editor.getSelections(), edits, () => null);
+    model.pushStackElement();
+  }
+
+  /** Returns false when the user cancelled or writing failed. */
+  async function saveTab(tab: FileTab, askForPath: boolean): Promise<boolean> {
+    const language = tab.kind === 'document' ? (tab.model.getLanguageId() as LanguageId) : undefined;
+    const path = (!askForPath && tab.path) || (await pickSavePath(tab.title, language, tab.path));
+    if (!path) return false;
+    if (tab.kind === 'document' && tab.follower) {
+      statusBar.info(t('Während des Mitlesens wird nicht gesichert.', 'Saving is off while the file is being followed.'));
+      return false;
+    }
+    if (path === tab.path && (await changedOnDisk(tab))) {
+      const choice = await confirmOverwrite(tab.title);
+      if (choice === 'reload') await reloadTab(tab);
+      if (choice !== 'overwrite') return false;
+    }
+    if (tab.kind === 'document') tidyBeforeSave(tab);
+    const version = currentVersion(tab);
+    try {
+      tab.title = await saveFile(path, contentBytes(tab));
+    } catch (error) {
+      statusBar.error(t(`Sichern fehlgeschlagen: ${errorText(error)}`, `Saving failed: ${errorText(error)}`));
+      return false;
+    }
+    if (path !== tab.path) rememberFile(path);
+    tab.path = path;
+    tab.stamp = await readStamp(path).catch(() => undefined);
+    tab.outdated = false;
+    tab.untitledNumber = undefined;
+    tabs.markSaved(tab, version);
+    statusBar.info(t('Gesichert', 'Saved'));
+    return true;
+  }
+
+  /** A file that cannot be read any more, for example because it was deleted, counts as unchanged. */
+  async function changedOnDisk(tab: FileTab): Promise<boolean> {
+    if (!tab.path || !tab.stamp) return false;
+    const current = await readStamp(tab.path).catch(() => undefined);
+    return current !== undefined && !sameStamp(current, tab.stamp);
+  }
+
+  /** Replaces the tab's content with the file's. Throws when the file does not fit the view any more. */
+  async function reloadTab(tab: FileTab, encoding = tab.chosenEncoding): Promise<void> {
+    const file = await loadFile(tab.path!);
+    if (tab.kind === 'hex') {
+      tab.document.reset(file.bytes);
+      hexView.render();
+    } else {
+      const decoded = decodeText(file.bytes, encoding);
+      const added = tab.encoding === decoded.encoding ? appendedText(tab.model, decoded.text) : undefined;
+      tab.encoding = decoded.encoding;
+      if (added === undefined) logs.replaceContent(tab, decoded.text);
+      else logs.appendLines(tab, added, false);
+    }
+    tab.stamp = file.stamp;
+    tab.outdated = false;
+    tabs.markSaved(tab, currentVersion(tab));
+    if (tab === tabs.active) updateStatus();
+  }
+
+  /** Marks the tabs whose files other programs have changed. Reloading them is up to the user. */
+  async function checkFiles(): Promise<void> {
+    if (checkingFiles) return;
+    checkingFiles = true;
+    try {
+      for (const tab of [...tabs.all]) {
+        if (tab.kind === 'document' && tab.follower) continue;
+        const outdated = await changedOnDisk(tab);
+        // The tab may have been closed or followed while the file was looked at.
+        if (outdated === (tab.outdated ?? false) || !tabs.all.includes(tab) || (tab.kind === 'document' && tab.follower)) continue;
+        tab.outdated = outdated;
+        tabs.render();
+        if (tab !== tabs.active) continue;
+        updateStatus();
+        if (outdated) statusBar.info(t('Die Datei wurde von einem anderen Programm geändert. „Neu laden“ zeigt den neuen Stand.', 'Another program has changed the file. “Reload” shows the new state.'));
+      }
+    } finally {
+      checkingFiles = false;
+    }
+  }
+
+  async function reloadActive(): Promise<void> {
+    const tab = tabs.active;
+    if (!tab.path) return statusBar.info(t('Dieser Tab gehört zu keiner Datei.', 'This tab does not belong to a file.'));
+    if (tab.kind === 'document' && tab.follower) return;
+    const text = t(`Die Änderungen in „${tab.title}“ gehen verloren.`, `The changes in “${tab.title}” will be lost.`);
+    if (hasUnsavedText(tab) && !(await confirmDiscard(t('Neu laden', 'Reload'), text))) return;
+    await reloadTab(tab);
+    statusBar.info(t('Neu geladen', 'Reloaded'));
+  }
+
+  function mustConfirm(tab: FileTab): boolean {
+    if (tab.path === undefined && app.settings.confirmClose === 'files') return false;
+    return hasUnsavedText(tab);
+  }
+
+  /** Switches the active tab between text and bytes. */
+  function toggleHex(): void {
+    const tab = tabs.active;
+    if (tab.kind === 'document' && !textActions.editableDocument()) return;
+    if (tab.kind === 'document') return tabs.convertToHex(tab, new HexDocument(contentBytes(tab)));
+    showAsText(tab, tab.chosenEncoding);
+  }
+
+  function showAsText(tab: HexTab, wanted: Encoding | undefined): void {
+    try {
+      const { text, encoding, mixedEol } = decodeText(tab.document.bytes, wanted);
+      tabs.convertToText(tab, text, encoding);
+      if (mixedEol) statusBar.info(t('Gemischte Zeilenenden werden beim Sichern vereinheitlicht.', 'Mixed line endings will be unified on save.'));
+    } catch (error) {
+      statusBar.error(t(`Keine Textansicht möglich. ${errorText(error)}`, `No text view possible. ${errorText(error)}`));
+    }
+  }
+
+  async function changeEncoding(encoding: Encoding): Promise<void> {
+    const tab = tabs.active;
+    if (tab.kind === 'hex') {
+      tab.chosenEncoding = encoding;
+      return showAsText(tab, encoding);
+    }
+    if (tab.follower) return statusBar.info(t('Bitte zuerst das Mitlesen beenden.', 'Please stop following first.'));
+    const use = tab.path ? await askEncodingUse(tab.title, ENCODINGS[encoding].label, hasUnsavedText(tab)) : 'convert';
+    if (use === 'cancel' || !tabs.all.includes(tab)) return;
+    if (use === 'reread') await reloadTab(tab, encoding);
+    else {
+      // Fails right here, and not only on saving, when the encoding lacks a character.
+      encodeText(textChunks(tab.model), encoding);
+      tab.encoding = encoding;
+      tabs.render();
+    }
+    tab.chosenEncoding = tab.encoding;
+  }
+
+  /** Returns false when the user wants to keep the tab. */
+  async function closeTab(tab: FileTab): Promise<boolean> {
+    if (mustConfirm(tab)) {
+      const choice = await confirmCloseTab(tab.title);
+      if (choice === 'cancel') return false;
+      if (choice === 'save' && !(await saveTab(tab, false))) return false;
+    }
+    tabs.remove(tab);
+    return true;
+  }
+
+  /** Asks for each tab with unsaved text. Cancelling one keeps it and all that come after it. */
+  async function closeTabs(closing: FileTab[]): Promise<void> {
+    // Otherwise every closed tab would show its neighbour for a moment.
+    const kept = tabs.all.find((tab) => !closing.includes(tab));
+    if (kept && closing.includes(tabs.active)) tabs.activate(kept);
+    for (const tab of closing) if (!(await closeTab(tab))) return;
+  }
+
+  return { openPath, rememberFile, openRecent, openPaths, openRequests, contentBytes, tidyBeforeSave, saveTab, changedOnDisk, reloadTab, checkFiles, reloadActive, mustConfirm, toggleHex, showAsText, changeEncoding, closeTab, closeTabs };
+}
+
+/** What was added at the end, or undefined when anything else changed. */
+function appendedText(model: monaco.editor.ITextModel, text: string): string | undefined {
+  const old = modelText(model);
+  const next = text.replace(/\r\n?/g, '\n');
+  return next.startsWith(old) ? next.slice(old.length) : undefined;
+}
+
+export type Documents = ReturnType<typeof createDocuments>;

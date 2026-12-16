@@ -1,0 +1,128 @@
+import { errorText, type App } from './app';
+import type { LanguageId } from './detect';
+import { describeFormatError } from './diff';
+import { canFormat, FormatError, minifyJson, type FormatOptions } from './format';
+import { HexDocument } from './hex-document';
+import { t } from './i18n';
+import { modelText, replaceText } from './monaco-setup';
+import type { DocumentTab } from './tabs';
+import { decodeText } from './text-codec';
+import { decodeJwt, jsonToYaml, sortKeys, yamlToJson } from './transform';
+
+/** Commands that change or convert the text of the active tab. */
+export function createTextActions(app: App, formatOptions: () => FormatOptions) {
+  const { editor, statusBar, tabs } = app;
+
+  /** The tab whose whole text a command may change, or a hint why not. */
+  function editableDocument(): DocumentTab | undefined {
+    const tab = tabs.active;
+    if (tab.kind !== 'document') statusBar.info(t('Das geht nur in einem Text-Tab.', 'This only works in a text tab.'));
+    else if (tab.filter?.view) statusBar.info(t('Bitte zuerst den Filter ausschalten.', 'Please turn the filter off first.'));
+    else if (tab.follower) statusBar.info(t('Bitte zuerst das Mitlesen beenden.', 'Please stop following first.'));
+    else return tab;
+    return undefined;
+  }
+
+  function reportFormatError(error: unknown): void {
+    statusBar.error(error instanceof FormatError ? describeFormatError(error) : errorText(error));
+  }
+
+  async function formatActive(): Promise<void> {
+    const tab = tabs.active;
+    statusBar.clear();
+    if (tab.kind === 'document' && !editableDocument()) return;
+    if (tab.kind === 'hex' || !canFormat(tab.model.getLanguageId() as LanguageId)) {
+      return statusBar.info(t('Formatieren ist für diese Sprache nicht verfügbar.', 'Formatting is not available for this language.'));
+    }
+    await editor.getAction('editor.action.formatDocument')?.run();
+  }
+
+  function minifyActive(): void {
+    const tab = tabs.active;
+    if (tab.kind !== 'document' || tab.model.getLanguageId() !== 'json') {
+      return statusBar.info(t('Minifizieren ist nur für JSON verfügbar.', 'Minifying is only available for JSON.'));
+    }
+    if (!editableDocument()) return;
+    try {
+      replaceText(tab.model, minifyJson(modelText(tab.model)));
+    } catch (error) {
+      statusBar.error(describeFormatError(error as FormatError));
+    }
+  }
+
+  async function sortActive(): Promise<void> {
+    const tab = editableDocument();
+    if (!tab) return;
+    try {
+      const version = tab.model.getVersionId();
+      const sorted = await sortKeys(tab.model.getLanguageId() as LanguageId, modelText(tab.model), formatOptions());
+      if (!tab.model.isDisposed() && tab.model.getVersionId() === version) replaceText(tab.model, sorted);
+    } catch (error) {
+      reportFormatError(error);
+    }
+  }
+
+  /** Opens the result as a new tab, because the conversion drops comments. */
+  async function convertActive(): Promise<void> {
+    const tab = editableDocument();
+    if (!tab) return;
+    const language = tab.model.getLanguageId();
+    if (language !== 'json' && language !== 'yaml') return statusBar.info(t('Umwandeln ist nur für JSON und YAML verfügbar.', 'Converting is only available for JSON and YAML.'));
+    try {
+      const text = modelText(tab.model);
+      if (language === 'json') openResult(await jsonToYaml(text, formatOptions()), 'yaml');
+      else openResult(await yamlToJson(text, formatOptions()), 'json');
+    } catch (error) {
+      reportFormatError(error);
+    }
+  }
+
+  function openResult(text: string, language: LanguageId): void {
+    const tab = tabs.addUntitled(text);
+    tabs.setLanguage(tab, language, true);
+    tabs.activate(tab);
+  }
+
+  /** Changes the selection, or the whole text when nothing is selected. */
+  function replaceSelection(convert: (text: string) => string | Uint8Array): void {
+    const tab = editableDocument();
+    if (!tab) return;
+    const selection = editor.getSelection();
+    const range = selection && !selection.isEmpty() ? selection : tab.model.getFullModelRange();
+    try {
+      const result = convert(tab.model.getValueInRange(range));
+      let text: string;
+      if (typeof result === 'string') text = result;
+      else {
+        try {
+          text = decodeText(result, 'utf-8').text;
+        } catch {
+          tabs.activate(tabs.addUntitledHex(new HexDocument(result)));
+          return statusBar.info(t('Das Ergebnis ist kein Text und wird deshalb als Hex angezeigt.', 'The result is not text, so it is shown as hex.'));
+        }
+      }
+      editor.pushUndoStop();
+      editor.executeEdits('convert', [{ range, text }]);
+      editor.pushUndoStop();
+    } catch (error) {
+      reportFormatError(error);
+    }
+  }
+
+  async function showJwt(): Promise<void> {
+    const tab = tabs.active;
+    if (tab.kind !== 'document') return statusBar.info(t('Das geht nur in einem Text-Tab.', 'This only works in a text tab.'));
+    const selection = editor.getSelection();
+    const text = selection && !selection.isEmpty() ? editor.getModel()!.getValueInRange(selection) : modelText(tab.model);
+    try {
+      openResult(await decodeJwt(text, formatOptions()), 'json');
+      statusBar.info(t('Die Signatur wurde nicht geprüft.', 'The signature was not checked.'));
+    } catch (error) {
+      reportFormatError(error);
+    }
+  }
+
+  return { editableDocument, reportFormatError, formatActive, minifyActive, sortActive, convertActive, openResult, replaceSelection, showJwt };
+}
+
+export type TextActions = ReturnType<typeof createTextActions>;

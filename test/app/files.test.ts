@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
+import { emit } from '@tauri-apps/api/event';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { editor, message, mock, open, read, reset, run, select, shown, tab, titles, type, write } from './start';
+import { editor, message, mock, open, read, reset, run, select, settle, shown, tab, titles, type, write } from './start';
 
 beforeEach(reset);
 const questions = () => mock.log.filter((entry) => entry.startsWith('{"message"')).length;
@@ -151,4 +152,16 @@ test('switches between text and bytes without changing the content', async () =>
   await run('hex');
   expect(shown()).toBe('ä\r\n');
   expect(tab('a.txt').classList.contains('dirty')).toBe(false);
+});
+
+test.each([
+  ['Cancel', false],
+  ['Ok', true],
+])('asks before quitting with unsaved text: %s', async (answer, quits) => {
+  type('draft');
+  mock.log.length = 0;
+  mock.answers.push(answer);
+  await emit('tauri://close-requested');
+  await settle();
+  expect(mock.log.includes('plugin:window|destroy')).toBe(quits);
 });

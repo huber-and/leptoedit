@@ -1,5 +1,5 @@
 // Runs the whole page in a simulated browser, with the stand-in for the backend that `npm run dev` uses.
-import { readFileSync } from 'node:fs';
+import html from '../../index.html?raw';
 
 /** What jsdom lacks. Nothing is laid out there, so elements get a fixed size. */
 class NoObserver {
@@ -37,7 +37,6 @@ document.addEventListener('submit', (event) => {
   dialog.close();
 });
 
-const html = readFileSync('index.html', 'utf8');
 document.body.innerHTML = /<body[^>]*>([\s\S]*)<script/.exec(html)![1]!;
 
 await import('../../src/start');

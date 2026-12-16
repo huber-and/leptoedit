@@ -24,8 +24,8 @@ include::example$containers.puml[]
 include::example$page.puml[]
 ....
 
-`main.ts` wires everything together: it owns the editor, maps every command to an action and reacts to events. The
-other modules do not know it.
+`main.ts` wires everything together: it creates the editor and the parts of the page, maps every command to an action
+and reacts to events. The other modules do not know it. What the parts share is passed to them as `App`.
 
 [cols="1,3"]
 |===
@@ -33,6 +33,9 @@ other modules do not know it.
 
 | `start.ts`, `i18n.ts` | Pick the language before anything else is loaded.
 | `commands.ts`, `menu.ts`, `toolbar.ts` | The list of commands with labels and shortcuts, and two ways to reach them.
+| `documents.ts` | Open, save, reload and close files, and notice changes by other programs.
+| `document-view.ts`, `appearance.ts` | What the editor shows of a tab, and how the settings change its look.
+| `logs.ts`, `text-actions.ts`, `comparing.ts` | The commands for logs, for changing text and for comparing.
 | `tabs.ts` | The open files with their models, their unsaved state and the tab bar.
 | `files.ts`, `text-codec.ts`, `detect.ts` | Read and write files, decode and encode text, tell the language.
 | `monaco-setup.ts`, `asciidoc.ts`, `config-languages.ts`, `log.ts` | Monaco with its workers, themes and extra languages.
@@ -47,6 +50,10 @@ other modules do not know it.
 Modules that only work on text or bytes import neither Monaco nor Tauri. These are the ones with unit tests:
 `detect`, `format`, `transform`, `text-codec`, `log-filter`, `log-folding`, `hex-document`, `copy-change`, `settings`
 and `i18n`, and the labels of `recent`.
+
+The tests in `test/app` run the whole page in jsdom, with the same stand-in for the backend that `npm run dev` uses.
+Nothing is drawn there and no worker runs, so scrolling, colours, formatting through Monaco and computed differences
+still have to be checked in a browser.
 
 == Level 2: The backend
 

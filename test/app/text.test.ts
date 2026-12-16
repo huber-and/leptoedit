@@ -62,11 +62,13 @@ describe('comparison', () => {
     await openTwo();
     expect(dialog()).not.toBeNull();
     expect(document.querySelector('#compare #statusbar')).not.toBeNull();
+    expect(document.getElementById('tabs')!.inert).toBe(true);
     await run('new');
     expect(titles()).toHaveLength(2);
     await run('close');
     expect(dialog()).toBeNull();
     expect(document.querySelector('#compare #statusbar')).toBeNull();
+    expect(document.getElementById('tabs')!.inert).toBe(false);
     expect(titles()).toHaveLength(2);
   });
 
