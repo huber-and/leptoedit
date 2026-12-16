@@ -1,4 +1,5 @@
 import { t } from './i18n';
+import { DEFAULT_SORT_ORDERS, isSortOrder, type SortOrder } from './sort-orders';
 
 interface Base<T> {
   readonly label: string;
@@ -24,12 +25,10 @@ interface PathField extends Base<string> {
   /** Shown while the field is empty. */
   readonly placeholder: string;
 }
-interface ListField extends Base<readonly string[]> {
-  readonly type: 'list';
-  /** Shown while the field is empty. */
-  readonly placeholder: string;
+interface SortOrdersField extends Base<readonly SortOrder[]> {
+  readonly type: 'sortOrders';
 }
-export type Field = NumberField | BooleanField | FontField | PathField | ListField | ChoiceField;
+export type Field = NumberField | BooleanField | FontField | PathField | SortOrdersField | ChoiceField;
 
 const number = (label: string, value: number, min: number, max: number): NumberField => ({
   type: 'number', label, default: value, min, max,
@@ -39,7 +38,6 @@ const boolean = (label: string, value: boolean): BooleanField => ({ type: 'boole
 const font = (label: string): FontField => ({ type: 'font', label, default: '' });
 /** Empty stands for the usual place. */
 const path = (label: string, placeholder: string): PathField => ({ type: 'path', label, default: '', placeholder });
-const list = (label: string, placeholder: string): ListField => ({ type: 'list', label, default: [], placeholder });
 const choice = <T extends string>(label: string, value: NoInfer<T>, choices: Record<T, string>): ChoiceField<T> => ({
   type: 'choice', label, default: value, choices,
 });
@@ -72,10 +70,9 @@ export const SETTING_GROUPS = {
     useTabs: boolean(t('Mit Tabs statt Leerzeichen einrücken (nicht bei YAML)', 'Indent with tabs instead of spaces (not in YAML)'), false),
     newFileEol: choice(t('Zeilenende neuer Texte', 'Line ending of new texts'), 'lf', { lf: 'LF (macOS, Linux)', crlf: 'CRLF (Windows)' }),
     formatWidth: number(t('Formatieren: Zeilen umbrechen ab Spalte (YAML, XML)', 'Formatting: break lines from column (YAML, XML)'), 120, 40, 500),
-    sortOrder: list(
-      t('Sortieren: Reihenfolge der ersten Ebene (ein Schlüssel pro Zeile, * für alle übrigen)', 'Sorting: order of the first level (one key per line, * for all others)'),
-      'apiVersion\nkind\nmetadata\n*',
-    ),
+  },
+  sorting: {
+    sortOrders: { type: 'sortOrders', label: t('Sortierungen', 'Sort orders'), default: DEFAULT_SORT_ORDERS } as SortOrdersField,
   },
   files: {
     trimOnSave: boolean(t('Leerraum am Zeilenende beim Sichern entfernen', 'Remove trailing whitespace on save'), false),
@@ -112,6 +109,7 @@ export const GROUP_LABELS: Readonly<Record<keyof typeof SETTING_GROUPS, string>>
   view: t('Darstellung', 'View'),
   wrapping: t('Zeilenumbruch', 'Wrapping'),
   editing: t('Bearbeiten', 'Editing'),
+  sorting: t('Sortieren', 'Sorting'),
   files: t('Dateien', 'Files'),
   compare: t('Vergleichen', 'Compare'),
   kubernetes: 'Kubernetes',
@@ -170,8 +168,8 @@ function isValid(field: Field, value: unknown): boolean {
     case 'font':
     case 'path':
       return typeof value === 'string';
-    case 'list':
-      return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+    case 'sortOrders':
+      return Array.isArray(value) && value.every(isSortOrder);
     case 'choice':
       return typeof value === 'string' && Object.hasOwn(field.choices, value);
   }

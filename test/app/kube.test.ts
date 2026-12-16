@@ -83,7 +83,7 @@ test('can neither be changed nor simply saved', async () => {
   await openObjects(PROD_APP);
   const before = shown();
   const eol = editor.getModel()!.getEOL();
-  for (const command of ['sortKeys', 'sortLevel', 'minify', 'base64Encode', 'urlEncode', 'hex']) await run(command);
+  for (const command of ['sortKeys', 'sortKeysBy', 'sortLevel', 'minify', 'base64Encode', 'urlEncode', 'hex']) await run(command);
   editor.focus();
   editor.trigger('keyboard', 'type', { text: 'x' });
   editor.trigger('keyboard', 'paste', { text: 'x' });

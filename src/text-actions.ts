@@ -5,6 +5,8 @@ import { canFormat, FormatError, minifyJson, type FormatOptions } from './format
 import { HexDocument } from './hex-document';
 import { t } from './i18n';
 import { modelText, replaceText } from './monaco-setup';
+import { findSortOrder, type SortOrder } from './sort-orders';
+import { pickSortOrder } from './sort-picker';
 import type { DocumentTab } from './tabs';
 import { decodeText } from './text-codec';
 import { decodeJwt, jsonToYaml, sortKeys, yamlToJson } from './transform';
@@ -51,23 +53,42 @@ export function createTextActions(app: App, formatOptions: () => FormatOptions) 
     }
   }
 
-  /** Sorts every level, or only the one at the given position. */
-  async function sortActive(position?: { lineNumber: number; column: number }): Promise<void> {
+  /**
+   * Sorts every level, or only the one at the given position. Without a chosen order, the first level
+   * follows the one that fits the document.
+   */
+  async function sortActive({ position, chosen }: { position?: { lineNumber: number; column: number }; chosen?: SortOrder } = {}): Promise<void> {
     const tab = editableDocument();
     if (!tab) return;
     try {
       const version = tab.model.getVersionId();
+      const fileName = tab.path?.split(/[\\/]/).pop() ?? '';
+      const used = new Set<string>();
       const sorted = await sortKeys(tab.model.getLanguageId() as LanguageId, modelText(tab.model), formatOptions(), {
-        order: app.settings.sortOrder,
+        order: (keys) => {
+          const order = chosen ?? findSortOrder(app.settings.sortOrders, keys, fileName);
+          if (order) used.add(order.name);
+          return order?.order ?? [];
+        },
         at: position && { line: position.lineNumber, column: position.column },
       });
       if (tab.model.isDisposed() || tab.model.getVersionId() !== version) return;
       const viewState = tab === tabs.active ? editor.saveViewState() : null;
       replaceText(tab.model, sorted);
       editor.restoreViewState(viewState);
+      if (used.size) statusBar.info(`${t('Sortierung', 'Sort order')}: ${[...used].join(', ')}`);
     } catch (error) {
       reportFormatError(error);
     }
+  }
+
+  async function sortBy(): Promise<void> {
+    const tab = editableDocument();
+    if (!tab) return;
+    if (!['json', 'yaml'].includes(tab.model.getLanguageId())) return statusBar.info(t('Sortieren ist nur für JSON und YAML verfügbar', 'Sorting is only available for JSON and YAML'));
+    const chosen = await pickSortOrder(app.settings.sortOrders);
+    if (chosen) await sortActive({ chosen });
+    editor.focus();
   }
 
   /** Opens the result as a new tab, because the conversion drops comments. */
@@ -130,7 +151,7 @@ export function createTextActions(app: App, formatOptions: () => FormatOptions) 
     }
   }
 
-  return { editableDocument, reportFormatError, formatActive, minifyActive, sortActive, convertActive, openResult, replaceSelection, showJwt };
+  return { editableDocument, reportFormatError, formatActive, minifyActive, sortActive, sortBy, convertActive, openResult, replaceSelection, showJwt };
 }
 
 export type TextActions = ReturnType<typeof createTextActions>;

@@ -1,10 +1,12 @@
 import { pickPath } from './files';
 import { t } from './i18n';
 import { DEFAULT_SETTINGS, GROUP_LABELS, SETTING_GROUPS, type Field, type Settings } from './settings';
+import { createSortOrderEditor } from './sort-order-editor';
+import type { SortOrder } from './sort-orders';
 import { element, labelled } from './statusbar';
 
 interface Control {
-  readonly node: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+  readonly node: HTMLElement;
   /** Belongs behind the field. */
   readonly button?: HTMLButtonElement;
   read(): unknown;
@@ -50,6 +52,11 @@ export function editSettings(current: Settings, fonts: readonly string[]): Promi
       const control = createControl(field, fonts);
       control.write(current[key]);
       controls.set(key, control);
+      if (field.type === 'sortOrders') {
+        // Fills its tab and brings its own labels.
+        group.append(control.node);
+        continue;
+      }
       const label = labelled(field.label, control.node);
       if (control.button) label.append(control.button);
       group.append(label);
@@ -78,7 +85,7 @@ export function editSettings(current: Settings, fonts: readonly string[]): Promi
   const wrap = controls.get('wordWrap')!;
   const updateWrapColumn = () => {
     const ruler = (controls.get('ruler')!.node as HTMLInputElement).checked;
-    controls.get('wrapColumn')!.node.disabled = !ruler && !['column', 'bounded'].includes(String(wrap.read()));
+    (controls.get('wrapColumn')!.node as HTMLInputElement).disabled = !ruler && !['column', 'bounded'].includes(String(wrap.read()));
   };
   form.addEventListener('change', updateWrapColumn);
   updateWrapColumn();
@@ -121,6 +128,10 @@ function createControl(field: Field, fonts: readonly string[]): Control {
     for (const [value, label] of Object.entries(field.choices)) node.add(new Option(label, value));
     return { node, read: () => node.value, write: (value) => (node.value = String(value)) };
   }
+  if (field.type === 'sortOrders') {
+    const orders = createSortOrderEditor();
+    return { node: orders.node, read: orders.read, write: (value) => orders.write(value as readonly SortOrder[]) };
+  }
   if (field.type === 'font') {
     const node = element('select');
     node.add(new Option(t('Standard', 'Default'), ''));
@@ -132,17 +143,6 @@ function createControl(field: Field, fonts: readonly string[]): Control {
       node.value = name;
     };
     return { node, read: () => node.value, write };
-  }
-  if (field.type === 'list') {
-    const node = element('textarea');
-    node.rows = 5;
-    node.spellcheck = false;
-    node.placeholder = field.placeholder;
-    return {
-      node,
-      read: () => node.value.split('\n').map((line) => line.trim()).filter(Boolean),
-      write: (value) => (node.value = (value as readonly string[]).join('\n')),
-    };
   }
   const node = element('input');
   if (field.type === 'boolean') {

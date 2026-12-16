@@ -3,10 +3,11 @@ import { parseTree, type Node as JsonNode } from 'jsonc-parser';
 import type { Document, Node, ParsedNode, YAMLMap } from 'yaml';
 import type { LanguageId } from './detect';
 import { assertJson, FormatError, formatText, type FormatOptions } from './format';
+import { compareKeys, keyOrder } from './sort-orders';
 
 export interface SortOptions {
-  /** Keys of the first level in the wanted order, see `keyOrder`. */
-  readonly order?: readonly string[];
+  /** Gets the keys of the first level and returns the wanted order, see `keyOrder`. Asked once per document. */
+  readonly order?: (keys: readonly string[]) => readonly string[];
   /** Sorts only the level that this place belongs to, counted from 1. */
   readonly at?: { readonly line: number; readonly column: number };
 }
@@ -14,14 +15,16 @@ export interface SortOptions {
 type Compare = (a: string, b: string) => number;
 
 /** Sorts the keys of every object, so that two documents compare regardless of their order. */
-export async function sortKeys(language: LanguageId, text: string, options: FormatOptions, { order = [], at }: SortOptions = {}): Promise<string> {
+export async function sortKeys(language: LanguageId, text: string, options: FormatOptions, { order = () => [], at }: SortOptions = {}): Promise<string> {
   if (text.trim() === '') return text;
   const offset = at && offsetOf(text, at);
-  const compareFirst = keyOrder(order);
   if (language === 'json') {
     assertJson(text);
     const root = parseTree(text)!;
-    return formatText('json', sortedJson(text, root, compareFirst, offset === undefined ? undefined : objectAt(root, offset)), options);
+    const only = offset === undefined ? undefined : objectAt(root, offset);
+    const sortsFirst = root.type === 'object' && (!only || only === root);
+    const compareFirst = sortsFirst ? keyOrder(order((root.children ?? []).map(({ children }) => children![0]!.value as string))) : compareKeys;
+    return formatText('json', sortedJson(text, root, compareFirst, only), options);
   }
   if (language === 'yaml') {
     // The failsafe schema reads every scalar as text, so values keep their exact spelling.
@@ -43,7 +46,7 @@ export async function sortKeys(language: LanguageId, text: string, options: Form
     if (offset !== undefined && !only) return text;
     for (const { map, root, document, value } of found) {
       if (only && map !== only) continue;
-      sortMap(map, root ? compareFirst : compareKeys, root ? document : undefined, value);
+      sortMap(map, root ? keyOrder(order(map.items.map(({ key }) => keyText(key)))) : compareKeys, root ? document : undefined, value);
     }
     return formatText('yaml', documents.map(String).join(''), options);
   }
@@ -120,27 +123,6 @@ function sortedJson(text: string, node: JsonNode, compare: Compare, only?: JsonN
   return `{${properties
     .map(({ key, value }) => `${text.slice(key.offset, key.offset + key.length)}:${sortedJson(text, value, compareKeys, only)}`)
     .join(',')}}`;
-}
-
-/**
- * Sorts by a list of keys, like the import order of a Java IDE. `*` stands for any characters, the longest
- * entry that fits a key wins, and keys without an entry come where `*` is, otherwise at the end.
- */
-export function keyOrder(order: readonly string[]): Compare {
-  const entries = order.map((entry, rank) => ({
-    rank,
-    exact: !entry.includes('*'),
-    length: entry.length,
-    pattern: new RegExp(`^${entry.split('*').map((part) => part.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('.*')}$`, 's'),
-  }));
-  entries.sort((a, b) => Number(b.exact) - Number(a.exact) || b.length - a.length);
-  const rank = (key: string) => entries.find(({ pattern }) => pattern.test(key))?.rank ?? order.length;
-  return (a, b) => rank(a) - rank(b) || compareKeys(a, b);
-}
-
-/** By code unit, so the result does not depend on the system language. */
-function compareKeys(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 function keyText(key: unknown): string {

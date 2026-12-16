@@ -256,9 +256,9 @@ dialog form button:disabled, #comparebar button:disabled { opacity: 0.5; }
 .kube-status { min-height: 1.4em; margin: 8px 0 0; color: var(--muted); overflow-wrap: anywhere; }
 .kube-status.error { color: var(--error); }
 
-.settings-dialog { width: 760px; }
+.settings-dialog { width: 800px; }
 .settings-tabs { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
-.settings-tabs button { margin-bottom: -1px; padding: 5px 11px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); }
+.settings-tabs button { margin-bottom: -1px; padding: 5px 8px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); }
 .settings-tabs button:hover { color: var(--text); }
 .settings-tabs button[aria-selected='true'] { border-bottom-color: var(--accent); color: var(--text); }
 /* All panels share one cell, so the dialog keeps its size when the tab changes. */
@@ -268,8 +268,14 @@ dialog form input[type='text'] { padding: 3px 8px; border: 1px solid var(--borde
 .settings-groups input[type='text']:has(+ button) { width: 206px; }
 .settings-groups > .inactive { visibility: hidden; }
 .settings-groups select, .settings-groups input[type='text'] { flex: none; width: 240px; box-sizing: border-box; }
+.sort-orders { display: grid; grid-template-columns: 180px 1fr; gap: 12px 18px; }
+.settings-groups .sort-orders select { width: 100%; height: auto; padding: 3px; }
+.sort-orders-buttons { display: flex; gap: 4px; margin-top: 6px; }
+.sort-orders-buttons button { min-width: 30px; padding: 3px 0; }
+.sort-orders-fields label { justify-content: space-between; }
+.sort-orders .hint { grid-column: 1 / -1; margin: 0; color: var(--muted); }
 .settings-groups textarea { flex: none; margin-left: auto; width: 240px; box-sizing: border-box; padding: 3px 8px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg); color: inherit; font: inherit; resize: vertical; }
-.settings-groups textarea::placeholder { color: var(--muted); opacity: 0.7; }
+.settings-groups ::placeholder { color: var(--muted); opacity: 0.7; }
 .settings-groups label:has(textarea) { align-items: flex-start; }
 dialog form label:has(:disabled) { opacity: 0.5; }
 

@@ -39,7 +39,7 @@ and reacts to events. The other modules do not know it. What the parts share is 
 | `tabs.ts` | The open files with their models, their unsaved state and the tab bar.
 | `files.ts`, `text-codec.ts`, `detect.ts` | Read and write files, decode and encode text, tell the language.
 | `monaco-setup.ts`, `asciidoc.ts`, `config-languages.ts`, `log.ts` | Monaco with its workers, themes and extra languages.
-| `format.ts`, `transform.ts` | Formatting, minifying, sorting and converting.
+| `format.ts`, `transform.ts`, `sort-orders.ts` | Formatting, minifying, sorting and converting.
 | `diff.ts`, `copy-change.ts`, `compare-picker.ts` | The comparison, its dialog and the choice of its sides.
 | `kube.ts`, `kube-picker.ts`, `tree.ts`, `kube-tabs.ts`, `kube-text.ts` | Objects of a cluster: ask the backend for them, choose
 them in a tree, open them as tabs, and bring them into a form to compare.

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import {
-  decodeBase64, decodeJwt, decodeUrl, encodeBase64, jsonToYaml, keyOrder, sortKeys, yamlToJson,
+  decodeBase64, decodeJwt, decodeUrl, encodeBase64, jsonToYaml, sortKeys, yamlToJson,
 } from '../src/transform';
 
 const OPTIONS = { tabSize: 2, useTabs: false, width: 120 };
@@ -36,20 +36,14 @@ it('keeps comments and blank lines at their keys while sorting', async () => {
   );
 });
 
-it('orders keys by a list with placeholders', () => {
-  const sorted = (order: string[]) => ['b', 'x-b', 'kind', 'a', 'x-a', 'x-special'].sort(keyOrder(order)).join(' ');
-  expect(sorted([])).toBe('a b kind x-a x-b x-special');
-  expect(sorted(['kind', '*', 'x-*'])).toBe('kind a b x-a x-b x-special');
-  expect(sorted(['x-*', 'x-special', 'b'])).toBe('x-a x-b x-special b a kind');
-  expect(['a+b', 'aab', '.'].sort(keyOrder(['a+b', '.'])).join(' ')).toBe('a+b . aab');
-});
-
 it('uses the order for the first level only, in every document', async () => {
-  const order = ['kind', '*', 'a'];
+  const asked: string[][] = [];
+  const order = (keys: readonly string[]) => (asked.push([...keys]), ['kind', '*', 'a']);
   expect(await sortKeys('yaml', 'a: 1\nb:\n  kind: 1\n  a: 2\nkind: x\n---\na: 1\nkind: y\n', OPTIONS, { order })).toBe(
     'kind: x\nb:\n  a: 2\n  kind: 1\na: 1\n---\nkind: y\na: 1\n',
   );
   expect(await compact(sortKeys('json', '{"a":1,"b":{"kind":1,"a":2},"kind":3}', OPTIONS, { order }))).toBe('{"kind":3,"b":{"a":2,"kind":1},"a":1}');
+  expect(asked).toEqual([['a', 'b', 'kind'], ['a', 'kind'], ['a', 'b', 'kind']]);
 });
 
 it('sorts only the level at a place', async () => {
