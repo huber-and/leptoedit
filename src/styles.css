@@ -140,7 +140,7 @@ body.drop-target #content::after {
 .tab.dirty .tab-close:hover::before { content: '×'; font-size: 15px; }
 .tab-close:hover { background: color-mix(in srgb, var(--text) 14%, transparent); }
 
-#comparebar, #hexbar, #filterbar {
+#comparebar, #hexbar, #filterbar, #clusterbar {
   display: flex;
   flex: none;
   flex-wrap: wrap;
@@ -154,13 +154,13 @@ body.drop-target #content::after {
 #comparebar label { display: flex; align-items: center; gap: 5px; }
 #comparebar input { margin: 0; }
 
-#comparebar button, #hexbar button, #filterbar button, dialog form button {
+#comparebar button, #hexbar button, #filterbar button, #clusterbar button, dialog form button {
   padding: 2px 10px;
   border: 1px solid var(--border);
   border-radius: 5px;
   background: var(--bg);
 }
-#comparebar button:hover, #hexbar button:hover, #filterbar button:hover, dialog form button:hover { border-color: var(--accent); }
+#comparebar button:hover, #hexbar button:hover, #filterbar button:hover, #clusterbar button:hover, dialog form button:hover { border-color: var(--accent); }
 
 #content { flex: 1; min-height: 0; position: relative; }
 #editor, #hex { position: absolute; inset: 0; }
@@ -235,7 +235,7 @@ dialog form input { margin-left: auto; }
 dialog form input[type='number'] { width: 64px; }
 dialog form .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 dialog form button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
-dialog form button:disabled, #comparebar button:disabled { opacity: 0.5; }
+dialog form button:disabled, #comparebar button:disabled, #clusterbar button:disabled { opacity: 0.5; }
 
 .kube-picker { width: min(560px, 92vw); box-sizing: border-box; }
 
@@ -324,3 +324,17 @@ dialog form label:has(:disabled) { opacity: 0.5; }
 .tab.outdated .tab-title::before { content: '↻ '; color: var(--accent); font-weight: 700; }
 #toolbar button:enabled > .codicon-refresh { color: var(--accent); }
 #statusbar .status-update { flex: none; color: var(--accent); font-weight: 600; }
+
+#clusterbar.editing { background: color-mix(in srgb, var(--accent) 22%, var(--bg)); }
+.cluster-place { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#clusterbar button { flex: none; }
+.tab.cluster-edit .tab-title { color: var(--accent); font-weight: 600; }
+.kube-write { width: min(1000px, 92vw); }
+.kube-write dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 0 0 12px; }
+.kube-write dt { color: var(--muted); }
+.kube-write dd { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
+.kube-write-diff { height: 42vh; border: 1px solid var(--border); }
+.kube-write p, .kube-backups p { margin: 10px 0 0; }
+.kube-write .hint, .kube-backups .hint { color: var(--muted); }
+.kube-backups { width: 640px; }
+.kube-backups select { width: 100%; max-width: none; }

@@ -76,6 +76,22 @@ export async function confirmDiscard(title: string, text: string): Promise<boole
   return result === DISCARD || result === 'Ok';
 }
 
+/** The states of cluster objects from before they were changed. */
+export async function askBackups(count: number): Promise<'delete' | 'keep' | 'cancel'> {
+  const remove = t('Löschen', 'Delete');
+  const keep = t('Behalten', 'Keep');
+  const result = await message(
+    t(
+      `${count === 1 ? 'Es gibt ein Backup' : `Es gibt ${count} Backups`} von geänderten Cluster-Objekten. Secrets sind darin nicht verschlüsselt. Löschen?\n\nNach dem Löschen lässt sich der alte Stand nicht mehr wiederherstellen.`,
+      `There ${count === 1 ? 'is one backup' : `are ${count} backups`} of changed cluster objects. Secrets are not encrypted in them. Delete?\n\nAfter that, the old state cannot be restored.`,
+    ),
+    { title: t('Cluster-Backups', 'Cluster Backups'), kind: 'warning', buttons: { yes: remove, no: keep, cancel: CANCEL } },
+  );
+  if (result === remove || result === 'Yes') return 'delete';
+  if (result === keep || result === 'No') return 'keep';
+  return 'cancel';
+}
+
 export async function askUpdateCheck(): Promise<boolean> {
   const yes = t('Ja', 'Yes');
   const result = await message(

@@ -11,6 +11,9 @@ and column.
 | No damage | Another program changed the file before the user saves. | The app asks before it overwrites.
 | No damage | The user closes a tab, quits, logs out or updates with unsaved text. | The app asks first.
 | No damage | The disk is full while the user saves. | The file keeps its old content, and the app reports the error.
+| No damage | Somebody else changes an entry of a cluster while the user edits it. | Nothing is written, and the app shows the new
+state.
+| No damage | The user has changed an entry by mistake. | A backup from before the change can be restored.
 | Forgetting | The user pastes a secret and closes the app without saving. | The secret is in no file of the app or its
 WebView.
 | Forgetting | The user opens and compares two Secrets of a cluster. | Their values are in no file afterwards, and the cluster

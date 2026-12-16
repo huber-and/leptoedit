@@ -31,6 +31,7 @@ const mock = {
     },
     restricted: { default: [{ kind: 'ConfigMap', metadata: { name: 'app' }, data: { level: 'WARN' } }] },
   } as Record<string, Record<string, Array<{ kind: string; metadata: { name: string }; type?: string; data?: Record<string, string> }>>>,
+  backups: [] as Array<{ id: string; time: number; place: Record<string, string>; object: unknown }>,
   /** Version the update check finds. */
   newVersion: sessionStorage.getItem('mock-version'),
   /** Answers for the next dialogs, in order. */
@@ -110,6 +111,22 @@ mockIPC(
         if (!object || args.name === 'gone') throw `Error from server (NotFound): "${args.name}" not found`;
         return JSON.stringify(object);
       }
+      case 'kube_write': {
+        const { context, namespace, kind, name, key, expected, value } = args.change;
+        if (context === 'restricted') throw 'Error from server (Forbidden): configmaps "app" is forbidden';
+        const object = mock.kube[context]![namespace]!.find((item) => item.kind === kind && item.metadata.name === name)!;
+        if ((object.data?.[key] ?? null) !== expected) return structuredClone(object);
+        mock.backups.unshift({ id: String(mock.backups.length), time: Date.now(), place: { context, namespace, kind, name, key }, object: structuredClone(object) });
+        (object.data ??= {})[key] = value;
+        return null;
+      }
+      case 'kube_backups':
+        return mock.backups.map(({ id, time, place }) => ({ id, time, place }));
+      case 'kube_backup':
+        return mock.backups.find(({ id }) => id === args.id)!.object;
+      case 'delete_kube_backups':
+        mock.backups = [];
+        return null;
       case 'recent_files':
         return [...mock.recent];
       case 'remember_file':

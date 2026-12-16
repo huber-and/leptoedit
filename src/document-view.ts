@@ -1,7 +1,7 @@
 import type { App } from './app';
 import { t } from './i18n';
 import { logFoldRanges } from './log-folding';
-import type { DocumentTab } from './tabs';
+import { isLocked, type DocumentTab } from './tabs';
 
 /** How the editor shows a tab: its text, its position and its folded stack traces. */
 export function createDocumentView(app: Pick<App, 'settings' | 'editor'>) {
@@ -12,8 +12,8 @@ export function createDocumentView(app: Pick<App, 'settings' | 'editor'>) {
     const view = tab.filter?.view;
     editor.setModel(view?.model ?? tab.model);
     editor.updateOptions({
-      readOnly: view !== undefined || tab.follower !== undefined || tab.origin !== undefined,
-      readOnlyMessage: { value: tab.origin ? t('Das Objekt aus dem Cluster ist schreibgeschützt.', 'The object from the cluster is read-only.') : view ? t('Der gefilterte Text ist schreibgeschützt.', 'The filtered text is read-only.') : t('Die Datei wird gerade live mitgelesen.', 'The file is being followed.') },
+      readOnly: view !== undefined || tab.follower !== undefined || isLocked(tab),
+      readOnlyMessage: { value: isLocked(tab) ? t('Das Objekt aus dem Cluster ist schreibgeschützt.', 'The object from the cluster is read-only.') : view ? t('Der gefilterte Text ist schreibgeschützt.', 'The filtered text is read-only.') : t('Die Datei wird gerade live mitgelesen.', 'The file is being followed.') },
       lineNumbers: !app.settings.lineNumbers ? 'off' : view ? (line) => String(view.sourceLine(line)) : 'on',
     });
   }

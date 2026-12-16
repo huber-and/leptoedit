@@ -2,6 +2,7 @@
 
 mod cli;
 mod kube;
+mod kube_backups;
 #[cfg(target_os = "macos")]
 mod macos_quit;
 mod recent;
@@ -15,7 +16,7 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_fs::FsExt;
 
-/// Mirrors whether any tab holds unsaved text. Only the macOS quit handler reads it.
+/// Mirrors whether quitting needs a question, about unsaved text or backups. Only the macOS quit handler reads it.
 static UNSAVED: AtomicBool = AtomicBool::new(false);
 
 /// Files the system asked the app to open and the page has not fetched yet.
@@ -112,6 +113,10 @@ fn main() {
             kube::kube_namespaces,
             kube::kube_names,
             kube::kube_object,
+            kube::kube_write,
+            kube_backups::kube_backups,
+            kube_backups::kube_backup,
+            kube_backups::delete_kube_backups,
             recent::recent_files,
             recent::remember_file,
             recent::clear_recent,

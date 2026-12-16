@@ -9,7 +9,7 @@ import { t } from './i18n';
 import { manifestText } from './kube-text';
 import type { Logs } from './logs';
 import { modelText } from './monaco-setup';
-import { hasUnsavedText, type DocumentTab } from './tabs';
+import { hasUnsavedText, isLocked, type DocumentTab } from './tabs';
 
 /** Monaco computes no differences beyond this size. */
 const MAX_COMPARE_LENGTH = 50 * 1024 * 1024;
@@ -18,7 +18,7 @@ const MAX_COMPARE_LENGTH = 50 * 1024 * 1024;
  * What is behind the dialog. The status bar moves into it. The content only ignores the mouse, because
  * Monaco puts the context menus of all editors into the first one, and they need the focus.
  */
-const PAGE = ['toolbar', 'tabs', 'hexbar', 'filterbar'].map((id) => document.getElementById(id)!);
+const PAGE = ['toolbar', 'tabs', 'hexbar', 'filterbar', 'clusterbar'].map((id) => document.getElementById(id)!);
 
 /** Opens, closes and saves the comparison. There is at most one. */
 export function createComparing(app: App, parts: {
@@ -70,7 +70,7 @@ export function createComparing(app: App, parts: {
   }
 
   function lend(tab: DocumentTab): CompareSource {
-    return tabSource(tab, tab.origin !== undefined || logs.shouldFollow(tab));
+    return tabSource(tab, isLocked(tab) || logs.shouldFollow(tab));
   }
 
   function openComparison(left: CompareSource, right: CompareSource): void {

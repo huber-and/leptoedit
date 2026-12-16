@@ -31,8 +31,10 @@ export interface DocumentTab extends FileTabBase {
   /** Encoding of the file on disk. Another one counts as an unsaved change. */
   savedEncoding: Encoding;
   languageIsManual: boolean;
-  /** Read from a cluster. The tab only shows its content: it cannot be changed, and saved only as a file of its own. */
+  /** Read from a cluster. Locked until the user asks to edit a single entry, and saved only as a file of its own. */
   origin?: KubeRef;
+  /** Set while an entry is edited: the text in the cluster that the changes are based on. */
+  editing?: { readonly text: string };
   /** Runs only while the tab is active. */
   follower?: Follower;
   /** Switched on for a file that is not a log. For logs the setting decides. */
@@ -69,6 +71,9 @@ export function hasUnsavedText(tab: FileTab): boolean {
   if (tab.kind === 'document' && tab.encoding !== tab.savedEncoding) return true;
   return currentVersion(tab) !== tab.savedVersion;
 }
+
+/** Whether the tab shows something from a cluster that cannot be changed now. */
+export const isLocked = (tab: DocumentTab) => tab.origin !== undefined && !tab.editing;
 
 const TYPE_COLORS: Record<string, string> = {
   yaml: '#E07A4E',
@@ -287,6 +292,7 @@ export class Tabs {
       item.classList.toggle('dirty', hasUnsavedText(tab));
       item.classList.toggle('outdated', tab.outdated === true);
       item.classList.toggle('live', tab.kind === 'document' && tab.follower !== undefined);
+      item.classList.toggle('cluster-edit', tab.kind === 'document' && tab.editing !== undefined);
       item.setAttribute('role', 'tab');
       item.setAttribute('aria-selected', String(isActive));
       const path = tab.path || (tab.kind === 'document' && tab.origin ? describeObject(tab.origin) : tab.title);

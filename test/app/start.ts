@@ -22,7 +22,8 @@ HTMLCanvasElement.prototype.getContext = (() => canvas) as never;
 Object.assign(HTMLDialogElement.prototype, {
   show(this: HTMLDialogElement) { this.setAttribute('open', ''); },
   showModal(this: HTMLDialogElement) { this.setAttribute('open', ''); },
-  close(this: HTMLDialogElement) {
+  close(this: HTMLDialogElement, value?: string) {
+    if (value !== undefined) this.returnValue = value;
     this.removeAttribute('open');
     this.dispatchEvent(new Event('close'));
   },
@@ -49,6 +50,7 @@ interface Mock {
   clipboard: string;
   answers: unknown[];
   log: string[];
+  backups: unknown[];
   kube: Record<string, Record<string, Array<{ kind: string; data?: Record<string, string> }>>>;
 }
 export const mock = (window as unknown as { __mock: Mock }).__mock;
@@ -97,16 +99,17 @@ export const settings = () => JSON.parse(read('/config/settings.json')) as Recor
 export async function reset(): Promise<void> {
   mock.answers.length = 0;
   for (let step = 0; step < 3 && (titles().length > 1 || shownText() !== '' || document.querySelector('dialog[open]')); step++) {
-    mock.answers.push(...Array.from({ length: 20 }, () => 'No'));
+    mock.answers.push(...Array.from({ length: 20 }, () => 'Discard'));
     if (document.querySelector('#compare[open]')) {
       mock.answers.splice(0, 1, 'Ok');
       await run('close');
     }
-    mock.answers.splice(0, 20, ...Array.from({ length: 20 }, () => 'No'));
+    mock.answers.splice(0, 20, ...Array.from({ length: 20 }, () => 'Discard'));
     await run('closeAll');
   }
   mock.answers.length = 0;
   mock.files.clear();
   mock.modified.clear();
+  mock.backups = [];
 }
 const shownText = () => editor.getModel()?.getValue();

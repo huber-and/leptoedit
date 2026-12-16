@@ -11,7 +11,7 @@ Many editors save everything automatically. Text that was never meant to be kept
 
 == Decision
 
-NabuEdit keeps text *in memory only*. There is no autosave, no session restore and no recovery file. Stored are the settings, the window position and the paths of the last ten files. Paths of temporary files are left out, and the list can be switched off.
+NabuEdit keeps text *in memory only*. There is no autosave, no session restore and no recovery file. Stored are the settings, the window position and the paths of the last ten files. Paths of temporary files are left out, and the list can be switched off. The one exception are the backups of changed cluster objects, see xref:012_kubernetes.adoc[ADR-NABUEDIT-012].
 
 == Justification
 

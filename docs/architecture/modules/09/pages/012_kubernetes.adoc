@@ -1,5 +1,5 @@
 [[adr-nabuedit-012]]
-= ADR-NABUEDIT-012: Clusters Are Read through kubectl
+= ADR-NABUEDIT-012: Clusters Are Reached through kubectl
 
 * *Status:* ✅ Accepted
 * *Date:* 2026-12-16
@@ -14,14 +14,25 @@ cloud provider.
 == Decision
 
 The backend runs the *installed `kubectl`*. The page names a context, a namespace, a kind and a name; the backend puts the
-command together and knows *only commands that read*, for ConfigMaps and Secrets.
+command together. For ConfigMaps and Secrets it reads, and it *replaces single entries*, nothing else.
 
 Objects are chosen in a tree and *opened as tabs*. A tab shows the *content without the metadata*, with sorted keys and
-decoded Secrets. It cannot be changed, and _Save_ is off. Only _Save As_ writes the content to a file, which the tab then belongs to. The usual comparison of two tabs does the rest.
+decoded Secrets. It is locked, and _Save_ never writes to a cluster. _Save As_ writes the content to a file, which the tab then belongs to. The usual comparison of two tabs does the rest.
 
 A single *entry* can be opened too. It often holds the whole configuration of an app, so its tab shows the value as it is, in the
-language its key or content suggests. A manifest
-beside a whole object is brought into the same form, any other text is compared as it is.
+language its key or content suggests.
+
+*Changing* takes three steps: the user unlocks the tab of an entry, edits it, and chooses _Write to Cluster_. A dialog names cluster,
+namespace, object and entry and shows the difference. The backend then reads the object again. If the entry is not what the edit started from,
+nothing is written and the dialog shows the new state. Otherwise the object goes back with its version through
+`kubectl replace`, so the server refuses it if somebody was faster. Values go through the standard input, because the
+arguments of a process are visible to others. Immutable objects and binary entries stay locked.
+
+Before every change the old object is written to a *backup* in the local data folder of the app, readable only by the user.
+Without a backup nothing is changed. Backups can be restored in the same way as any other change. When the app quits, it asks
+whether to delete them, also those from an earlier run.
+
+A manifest beside a whole object is brought into the same form, any other text is compared as it is.
 
 `kubectl` is searched in the `PATH` and the usual folders, since apps started from the Finder do not get the `PATH` of the
 shell. The settings can name another `kubectl` and another kubeconfig.
@@ -50,9 +61,17 @@ tabs, objects can also just be looked at, searched and reloaded, and comparing h
 | Shows labels and annotations as well
 | Differences in every comparison that nobody looks for
 
-| *Write changes back*
-| Differences could be removed right there
-| A slip would change a running system. `kubectl edit` with NabuEdit as its editor is there for that
+| *Only read*
+| A slip cannot change a running system
+| Was the first version. The way through `kubectl edit` shows Secrets as Base64 and configurations as one quoted text
+
+| *`kubectl patch`*
+| Sends only the entry
+| The value would be in the arguments or in a temporary file, and needs a check of its own for changes in between
+
+| *Backups in memory*
+| No Secrets on the disk
+| Gone after a crash, which is when they are needed
 |===
 
 == Consequences
@@ -60,12 +79,14 @@ tabs, objects can also just be looked at, searched and reloaded, and comparing h
 === Positive
 
 * Every cluster that `kubectl` reaches works
-* Values of Secrets pass through memory only
-* The app cannot change a cluster, and no tab suggests that it could
+* Without a change, values of Secrets pass through memory only
+* A change by somebody else is not overwritten unseen
 
 === Negative / Risks
 
 * Without `kubectl` objects cannot be opened
+* Backups contain Secrets that are not encrypted, until the user has them deleted
+* Pods are not restarted, and Helm or GitOps may overwrite a change
 * Decoded Secrets are visible on the screen
 * Other kinds, labels and annotations are not shown
 * The path to `kubectl` is a setting, so whoever can write the settings decides which program is started

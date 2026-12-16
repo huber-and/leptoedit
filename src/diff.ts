@@ -17,6 +17,8 @@ export interface CompareSource {
   readonly model: monaco.editor.ITextModel;
   readonly ownedByComparison: boolean;
   readonly readOnly?: boolean;
+  /** Changes stay in the tab, because writing to a cluster is a step of its own. */
+  readonly inCluster?: boolean;
 }
 
 /** Larger files give dumps beyond what Monaco compares. */
@@ -28,7 +30,7 @@ export function hexSource(title: string, bytes: Uint8Array): CompareSource {
 }
 
 export function tabSource(tab: FileTab & { kind: 'document' }, readOnly: boolean): CompareSource {
-  return { title: tab.title, model: tab.model, ownedByComparison: false, readOnly };
+  return { title: tab.title, model: tab.model, ownedByComparison: false, readOnly, inCluster: tab.origin !== undefined };
 }
 
 /** A text made for the comparison. Changes to it would lead nowhere. */
@@ -193,7 +195,7 @@ export class CompareDialog {
     this.editor.updateOptions({ readOnly: right.readOnly ?? false, originalEditable: !left.readOnly });
     this.formatButton.disabled = Boolean(left.readOnly && right.readOnly);
     // Only a tab can be saved, and only if the comparison may change it.
-    this.saveButton.disabled = comparison.sources.every(({ ownedByComparison, readOnly }) => ownedByComparison || readOnly);
+    this.saveButton.disabled = comparison.sources.every(({ ownedByComparison, readOnly, inCluster }) => ownedByComparison || readOnly || inCluster);
     this.copyButtons.right.disabled = left.readOnly ?? false;
     this.copyButtons.left.disabled = right.readOnly ?? false;
     // Not modal for the browser: Monaco and the native questions need to work above it.

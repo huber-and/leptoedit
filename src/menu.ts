@@ -40,7 +40,7 @@ export async function installMenu(
   const recent = await Submenu.new({ text: t('Zuletzt geöffnet', 'Open Recent'), enabled: false });
   const menus = [
     await submenu(t('Ablage', 'File'), [
-      'new', 'open', 'openKube', recent, '-', 'close', 'closeOthers', 'closeAll', '-', 'save', 'saveAs', 'reload',
+      'new', 'open', recent, '-', 'close', 'closeOthers', 'closeAll', '-', 'save', 'saveAs', 'reload',
       ...(isMac ? [] : (['-', 'settings', '-', 'quit'] as const)),
     ]),
     await submenu(t('Bearbeiten', 'Edit'), ['undo', 'redo', ...clipboard, '-', 'find', 'replace', '-', 'format', 'minify']),
@@ -51,6 +51,7 @@ export async function installMenu(
     await submenu(t('Vergleichen', 'Compare'), [
       'compareTabs', 'compareClipboard', '-', 'nextDiff', 'previousDiff', '-', 'toggleLayout', 'formatBoth',
     ]),
+    await submenu('Kubernetes', ['openKube', '-', 'editEntry', 'writeEntry', '-', 'kubeBackups']),
     await submenu(t('Darstellung', 'View'), ['hex', '-', 'toggleWrap', 'zoomIn', 'zoomOut', 'zoomReset', '-', 'palette']),
     await submenu(t('Fenster', 'Window'), [
       ...(isMac ? [await predefined('Minimize', t('Im Dock ablegen', 'Minimize')), '-' as const] : []),

@@ -18,6 +18,7 @@ import { HexView } from './hex-view';
 import { chooseLocale, locale, t } from './i18n';
 import { FilterBar } from './log-view';
 import { Kube } from './kube';
+import { createKubeEdit } from './kube-edit';
 import { createKubeTabs } from './kube-tabs';
 import { createLogs, isLog } from './logs';
 import { installMenu, showTabMenu } from './menu';
@@ -26,7 +27,7 @@ import { RecentFiles } from './recent';
 import { DEFAULT_SETTINGS, parseSettings, type Settings } from './settings';
 import { editSettings } from './settings-dialog';
 import { StatusBar } from './statusbar';
-import { Tabs, type FileTab } from './tabs';
+import { isLocked, Tabs, type FileTab } from './tabs';
 import { createTextActions } from './text-actions';
 import { Toolbar } from './toolbar';
 import { decodeBase64, decodeUrl, encodeBase64 } from './transform';
@@ -59,8 +60,8 @@ const statusBar = new StatusBar(byId('statusbar'), {
   onToggleEol: () => {
     if (tabs.active.kind !== 'document') return;
     const { EndOfLineSequence } = monaco.editor;
-    const { model, origin } = tabs.active;
-    if (origin) return;
+    const { model } = tabs.active;
+    if (isLocked(tabs.active)) return;
     model.pushEOL(model.getEOL() === '\n' ? EndOfLineSequence.CRLF : EndOfLineSequence.LF);
   },
 });
@@ -134,7 +135,7 @@ const tabs = new Tabs(byId('tabbar'), byId('tablist') as HTMLSelectElement, {
     if (!tabs.all.some(({ path }) => path === tab.path)) void invoke('release_waiters', { path: tab.path });
   },
   mustConfirm: (tab) => documents.mustConfirm(tab),
-  unsavedElsewhere: () => comparing.current?.hasUnsavedText() ?? false,
+  unsavedElsewhere: () => (comparing.current?.hasUnsavedText() ?? false) || kubeEdit.hasBackups(),
   onUnsavedChange: (unsaved) => void invoke('set_unsaved', { unsaved }),
 });
 
@@ -145,6 +146,7 @@ const textActions = createTextActions(app, formatOptions);
 const kube = new Kube(() => app.settings);
 const documents: Documents = createDocuments(app, { logs, textActions, hexView, view, kube, recentFiles: () => recentFiles, comparing: () => comparing });
 const comparing = createComparing(app, { dialog: compareDialog, logs, documents, hexView, formatOptions });
+const kubeEdit = createKubeEdit(app, { kube, documents, view, bar: byId('clusterbar') });
 const kubeTabs = createKubeTabs(app, kube, documents);
 const appearance = createAppearance(app, { compareDialog, hexView, view, logs });
 
@@ -197,12 +199,14 @@ function updateStatus(): void {
   const tab = tabs.active;
   const language = tab.kind === 'document' ? (tab.model.getLanguageId() as LanguageId) : undefined;
   const fromCluster = tab.kind === 'document' && tab.origin !== undefined;
+  const locked = tab.kind === 'document' && isLocked(tab);
+  kubeEdit.updateBar();
   toolbar.setEnabled({
     save: !fromCluster,
     reload: tab.outdated === true || fromCluster,
-    format: language !== undefined && canFormat(language) && !fromCluster,
-    minify: language === 'json',
-    sortKeys: (language === 'json' || language === 'yaml') && !fromCluster,
+    format: language !== undefined && canFormat(language) && !locked,
+    minify: language === 'json' && !locked,
+    sortKeys: (language === 'json' || language === 'yaml') && !locked,
     filter: language !== undefined,
     foldTraces: language === 'log',
     follow: tab.kind === 'document' && tab.path !== undefined,
@@ -331,6 +335,9 @@ const ACTIONS: Record<CommandId, () => unknown> = {
   toggleLayout: () => comparing.current && compareDialog.toggleLayout(),
   nextDiff: () => comparing.current && compareDialog.go('next'),
   previousDiff: () => comparing.current && compareDialog.go('previous'),
+  editEntry: kubeEdit.toggleEdit,
+  writeEntry: kubeEdit.writeActive,
+  kubeBackups: kubeEdit.showBackups,
   nextTab: () => tabs.step(1),
   previousTab: () => tabs.step(-1),
   toggleWrap: appearance.toggleWrap,
@@ -393,12 +400,14 @@ function unsavedTitles(): string[] {
 const updates = new Updates(statusBar, () => mayDiscardAll(t('Update installieren', 'Install Update')));
 let askingToQuit = false;
 await appWindow.onCloseRequested(async (event) => {
-  if (unsavedTitles().length === 0) return;
+  if (unsavedTitles().length === 0 && !kubeEdit.hasBackups()) return;
   event.preventDefault();
   if (askingToQuit) return;
   askingToQuit = true;
   try {
-    if (await mayDiscardAll(t('NabuEdit beenden', 'Quit NabuEdit'))) await appWindow.destroy();
+    if ((await mayDiscardAll(t('NabuEdit beenden', 'Quit NabuEdit'))) && (await kubeEdit.mayQuit())) await appWindow.destroy();
+  } catch (error) {
+    statusBar.error(errorText(error));
   } finally {
     askingToQuit = false;
   }
@@ -420,6 +429,7 @@ const recentFiles = new RecentFiles(
   () => app.settings.recentFiles,
 );
 await recentFiles.load().catch(reportError);
+await kubeEdit.listBackups().catch(reportError);
 await appWindow.onFocusChanged(({ payload: focused }) => {
   if (focused) void documents.checkFiles();
 });

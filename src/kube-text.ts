@@ -34,6 +34,8 @@ export function entries(object: KubeObject): Map<string, string | Uint8Array> {
   return new Map([...data].sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
+export const isBinary = (object: KubeObject, key: string) => entries(object).get(key) instanceof Uint8Array;
+
 /** The value of one entry as it is. Bytes that are no text stay Base64. Undefined when there is no such entry. */
 export function entryText(object: KubeObject, key: string): string | undefined {
   const value = entries(object).get(key);

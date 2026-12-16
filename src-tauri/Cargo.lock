@@ -2141,6 +2141,7 @@ dependencies = [
  "fontdb",
  "objc2",
  "percent-encoding",
+ "serde",
  "serde_json",
  "tauri",
  "tauri-build",

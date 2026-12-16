@@ -7,7 +7,7 @@ import { t } from './i18n';
 import { modelText, replaceText } from './monaco-setup';
 import { findSortOrder, type SortOrder } from './sort-orders';
 import { pickSortOrder } from './sort-picker';
-import type { DocumentTab } from './tabs';
+import { isLocked, type DocumentTab } from './tabs';
 import { decodeText } from './text-codec';
 import { decodeJwt, jsonToYaml, sortKeys, yamlToJson } from './transform';
 
@@ -19,7 +19,7 @@ export function createTextActions(app: App, formatOptions: () => FormatOptions) 
   function editableDocument(): DocumentTab | undefined {
     const tab = tabs.active;
     if (tab.kind !== 'document') statusBar.info(t('Das geht nur in einem Text-Tab.', 'This only works in a text tab.'));
-    else if (tab.origin) statusBar.info(t('Das Objekt aus dem Cluster ist schreibgeschützt.', 'The object from the cluster is read-only.'));
+    else if (isLocked(tab)) statusBar.info(t('Das Objekt aus dem Cluster ist schreibgeschützt.', 'The object from the cluster is read-only.'));
     else if (tab.filter?.view) statusBar.info(t('Bitte zuerst den Filter ausschalten.', 'Please turn the filter off first.'));
     else if (tab.follower) statusBar.info(t('Bitte zuerst das Mitlesen beenden.', 'Please stop following first.'));
     else return tab;

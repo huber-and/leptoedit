@@ -10,12 +10,12 @@ A slim text editor for macOS and Windows. It does a few things well:
 - **Compare** two tabs, or a tab with the clipboard, in a dialog of its own. Both sides stay editable, and
   arrows copy a difference to either side. Binary files are compared byte by byte.
 - **Kubernetes.** Open ConfigMaps and Secrets of your clusters, or single entries of them, as tabs, Secrets decoded, and compare them with each
-  other or with a manifest. NabuEdit only reads, through your installed `kubectl`.
+  other or with a manifest. Change a single entry after a look at the difference. All of it goes through your installed `kubectl`.
 - **Logs.** Filter by level or text, with stack traces kept whole, fold all stack
   traces at once, and follow a growing file. German Java level names are understood too.
 - **Hex.** View and edit any file as bytes, and switch a text between both forms.
 - **Forget.** Text lives in memory only. There is no autosave, no session restore, no telemetry.
-  Files are written only when you save. The only network access is the update
+  Files are written only when you save, apart from backups of changed cluster objects. The only network access is the update
   check, if you agree, and `kubectl` when you open objects of a cluster.
 
 AsciiDoc, Markdown, log, shell, SQL, INI, TOML and properties files get syntax colours. Formatting a log expands its JSON lines. Drop files onto the window to open them.
@@ -108,6 +108,11 @@ logs and folding their stack traces, the paths to `kubectl` and the kubeconfig, 
   own, and names it in the status bar. An order can also be limited to file names, and comes first for these. *Sort Keys by …* asks for one instead. Kubernetes manifests are built in.
 - The arrow beside a ConfigMap or Secret shows its entries. An entry opens as it is, for example an
   `application.yaml` with its colours, and compares with the same entry elsewhere or with a local file.
+- An entry is locked until you press *Edit*. *Write to Cluster* shows the difference and asks. If the entry has been
+  changed in the cluster meanwhile, nothing is written. *Save* never writes to a cluster. Pods are not restarted, and Helm
+  or GitOps may overwrite the change.
+- Before each change NabuEdit keeps a backup of the object on your computer. **Secrets in it are not encrypted.**
+  *Kubernetes → Cluster Backups …* restores an entry. On quitting the app asks whether to delete the backups.
 - A tab with a whole object from Kubernetes shows the data without names, labels and annotations, sorted by key. Values that are
   not text stay Base64. Without a path in the settings, `kubectl` is searched in the `PATH` and the usual folders.
   Several kubeconfig files are separated as in `KUBECONFIG`. The tab cannot be changed or saved back; the

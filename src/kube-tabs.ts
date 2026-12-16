@@ -4,6 +4,7 @@ import { t } from './i18n';
 import type { Kube, KubeRef } from './kube';
 import { pickKubeObjects } from './kube-picker';
 import { sameObject } from './kube-text';
+import { hasUnsavedText } from './tabs';
 
 /** Opens objects of a cluster, or single entries of them, as tabs. */
 export function createKubeTabs(app: App, kube: Kube, documents: Documents) {
@@ -24,7 +25,8 @@ export function createKubeTabs(app: App, kube: Kube, documents: Documents) {
     const opened = loaded.map(({ ref, text }) => {
       const existing = tabs.all.find((tab) => tab.kind === 'document' && tab.origin && sameObject(tab.origin, ref));
       if (existing?.kind !== 'document') return tabs.addObject(ref, text);
-      documents.replaceText(existing, text);
+      // Changes that are not written yet stay.
+      if (!hasUnsavedText(existing)) documents.showObject(existing, text);
       return existing;
     });
     // Of several, the first: comparing then suggests it and the one beside it.

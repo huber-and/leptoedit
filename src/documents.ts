@@ -122,7 +122,11 @@ export function createDocuments(app: App, parts: {
   async function saveTab(tab: FileTab, askForPath: boolean): Promise<boolean> {
     const origin = tab.kind === 'document' ? tab.origin : undefined;
     if (origin && !askForPath) {
-      statusBar.info(t('Objekte aus dem Cluster lassen sich nur mit „Sichern unter“ als Datei ablegen.', 'Objects from the cluster can only be written to a file with “Save As”.'));
+      statusBar.info(
+        tab.kind === 'document' && tab.editing
+          ? t('Sichern schreibt nicht in den Cluster. Dafür gibt es „In den Cluster schreiben“, für eine Datei „Sichern unter“.', 'Save does not write to the cluster. Use “Write to Cluster” for that, or “Save As” for a file.')
+          : t('Objekte aus dem Cluster lassen sich nur mit „Sichern unter“ als Datei ablegen.', 'Objects from the cluster can only be written to a file with “Save As”.'),
+      );
       return false;
     }
     const language = tab.kind === 'document' ? (tab.model.getLanguageId() as LanguageId) : undefined;
@@ -153,6 +157,7 @@ export function createDocuments(app: App, parts: {
     if (tab.kind === 'document' && origin) {
       // From now on the tab belongs to the file.
       tab.origin = undefined;
+      tab.editing = undefined;
       if (tab === tabs.active) view.showDocument(tab);
     }
     tabs.markSaved(tab, version);
@@ -170,7 +175,7 @@ export function createDocuments(app: App, parts: {
 
   /** Replaces the tab's content with the file's. Throws when the file does not fit the view any more. */
   async function reloadTab(tab: FileTab, encoding = tab.chosenEncoding): Promise<void> {
-    if (tab.kind === 'document' && tab.origin) return replaceText(tab, await kube.text(tab.origin));
+    if (tab.kind === 'document' && tab.origin) return showObject(tab, await kube.text(tab.origin));
     const file = await loadFile(tab.path!);
     if (tab.kind === 'hex') {
       tab.document.reset(file.bytes);
@@ -216,6 +221,12 @@ export function createDocuments(app: App, parts: {
     tabs.markSaved(tab, currentVersion(tab));
   }
 
+  /** The state of the cluster, which further changes are then based on. */
+  function showObject(tab: DocumentTab, text: string): void {
+    replaceText(tab, text);
+    if (tab.editing) tab.editing = { text };
+  }
+
   async function reloadActive(): Promise<void> {
     const tab = tabs.active;
     if (!tab.path && !(tab.kind === 'document' && tab.origin)) return statusBar.info(t('Dieser Tab gehört zu keiner Datei.', 'This tab does not belong to a file.'));
@@ -227,13 +238,14 @@ export function createDocuments(app: App, parts: {
   }
 
   function mustConfirm(tab: FileTab): boolean {
-    if (tab.path === undefined && app.settings.confirmClose === 'files') return false;
+    if (tab.path === undefined && app.settings.confirmClose === 'files' && !(tab.kind === 'document' && tab.editing)) return false;
     return hasUnsavedText(tab);
   }
 
   /** Switches the active tab between text and bytes. */
   function toggleHex(): void {
     const tab = tabs.active;
+    if (tab.kind === 'document' && tab.editing) return statusBar.info(t('Einträge aus dem Cluster lassen sich nur als Text bearbeiten.', 'Entries from the cluster can only be edited as text.'));
     if (tab.kind === 'document' && !textActions.editableDocument()) return;
     if (tab.kind === 'document') return tabs.convertToHex(tab, new HexDocument(contentBytes(tab)));
     showAsText(tab, tab.chosenEncoding);
@@ -255,7 +267,7 @@ export function createDocuments(app: App, parts: {
       tab.chosenEncoding = encoding;
       return showAsText(tab, encoding);
     }
-    if (tab.origin) return statusBar.info(t('Das Objekt aus dem Cluster ist schreibgeschützt.', 'The object from the cluster is read-only.'));
+    if (tab.origin) return statusBar.info(t('Die Kodierung von Objekten aus dem Cluster steht fest.', 'The encoding of objects from the cluster is fixed.'));
     if (tab.follower) return statusBar.info(t('Bitte zuerst das Mitlesen beenden.', 'Please stop following first.'));
     const use = tab.path ? await askEncodingUse(tab.title, ENCODINGS[encoding].label, hasUnsavedText(tab)) : 'convert';
     if (use === 'cancel' || !tabs.all.includes(tab)) return;
@@ -271,7 +283,11 @@ export function createDocuments(app: App, parts: {
 
   /** Returns false when the user wants to keep the tab. */
   async function closeTab(tab: FileTab): Promise<boolean> {
-    if (mustConfirm(tab)) {
+    if (mustConfirm(tab) && tab.kind === 'document' && tab.origin) {
+      // There is no file to save to, and a cluster is not changed in passing.
+      const text = t(`„${tab.title}“ enthält Änderungen, die nicht in den Cluster geschrieben sind. Verwerfen?`, `“${tab.title}” contains changes that are not written to the cluster. Discard them?`);
+      if (!(await confirmDiscard(t('Tab schließen', 'Close Tab'), text))) return false;
+    } else if (mustConfirm(tab)) {
       const choice = await confirmCloseTab(tab.title);
       if (choice === 'cancel') return false;
       if (choice === 'save' && !(await saveTab(tab, false))) return false;
@@ -288,7 +304,7 @@ export function createDocuments(app: App, parts: {
     for (const tab of closing) if (!(await closeTab(tab))) return;
   }
 
-  return { removeBlank, replaceText, openPath, rememberFile, openRecent, openPaths, openRequests, contentBytes, tidyBeforeSave, saveTab, changedOnDisk, reloadTab, checkFiles, reloadActive, mustConfirm, toggleHex, showAsText, changeEncoding, closeTab, closeTabs };
+  return { removeBlank, replaceText, showObject, openPath, rememberFile, openRecent, openPaths, openRequests, contentBytes, tidyBeforeSave, saveTab, changedOnDisk, reloadTab, checkFiles, reloadActive, mustConfirm, toggleHex, showAsText, changeEncoding, closeTab, closeTabs };
 }
 
 /** What was added at the end, or undefined when anything else changed. */

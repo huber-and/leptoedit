@@ -7,6 +7,7 @@ export type CommandId =
   | 'base64Encode' | 'base64Decode' | 'urlEncode' | 'urlDecode' | 'jwtDecode'
   | 'filter' | 'foldTraces' | 'follow' | 'reload'
   | 'compareTabs' | 'compareClipboard' | 'formatBoth' | 'toggleLayout' | 'nextDiff' | 'previousDiff'
+  | 'editEntry' | 'writeEntry' | 'kubeBackups'
   | 'nextTab' | 'previousTab' | 'toggleWrap' | 'hex' | 'zoomIn' | 'zoomOut' | 'zoomReset' | 'palette';
 
 export interface Command {
@@ -54,6 +55,9 @@ export const COMMANDS: Record<CommandId, Command> = {
   toggleLayout: { label: t('Nebeneinander / Inline umschalten', 'Toggle Side by Side / Inline') },
   nextDiff: { label: t('Nächster Unterschied', 'Next Difference'), keys: 'F7' },
   previousDiff: { label: t('Vorheriger Unterschied', 'Previous Difference'), keys: 'Shift+F7' },
+  editEntry: { label: t('Eintrag bearbeiten / Bearbeiten beenden', 'Edit Entry / Stop Editing') },
+  writeEntry: { label: t('In den Cluster schreiben …', 'Write to Cluster …') },
+  kubeBackups: { label: t('Cluster-Backups …', 'Cluster Backups …') },
   nextTab: { label: t('Nächster Tab', 'Next Tab'), keys: 'Ctrl+Tab' },
   previousTab: { label: t('Vorheriger Tab', 'Previous Tab'), keys: 'Ctrl+Shift+Tab' },
   toggleWrap: { label: t('Zeilenumbruch umschalten', 'Toggle Line Wrapping') },
