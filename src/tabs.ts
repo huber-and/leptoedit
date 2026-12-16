@@ -17,6 +17,8 @@ interface FileTabBase {
   savedVersion?: number;
   /** State of the file when it was last read or written here. */
   stamp?: FileStamp;
+  /** Another program has changed the file since. */
+  outdated?: boolean;
   /** Picked by the user, so it is not detected again. */
   chosenEncoding?: Encoding;
 }
@@ -28,11 +30,15 @@ export interface DocumentTab extends FileTabBase {
   /** Encoding of the file on disk. Another one counts as an unsaved change. */
   savedEncoding: Encoding;
   languageIsManual: boolean;
+  /** Runs only while the tab is active. */
   follower?: Follower;
+  /** Switched on for a file that is not a log. For logs the setting decides. */
+  followed?: boolean;
+  /** Whether the traces were folded when the tab was last shown. The setting may have changed since. */
   tracesFolded?: boolean;
   /** A log that was left at its end shows the newest lines when it comes back. */
   leftAtEnd?: boolean;
-  filter?: { input: FilterInput; view?: FilteredView };
+  filter?: { input: FilterInput; view?: FilteredView; growing?: boolean };
   viewState: monaco.editor.ICodeEditorViewState | null;
 }
 
@@ -266,10 +272,12 @@ export class Tabs {
       const isActive = tab === this.active;
       item.classList.toggle('active', isActive);
       item.classList.toggle('dirty', hasUnsavedText(tab));
+      item.classList.toggle('outdated', tab.outdated === true);
       item.classList.toggle('live', tab.kind === 'document' && tab.follower !== undefined);
       item.setAttribute('role', 'tab');
       item.setAttribute('aria-selected', String(isActive));
-      item.title = tab.path || tab.title;
+      const path = tab.path || tab.title;
+      item.title = tab.outdated ? `${path}\n${t('Von einem anderen Programm geändert', 'Changed by another program')}` : path;
       const close = element('button', 'tab-close');
       close.setAttribute('aria-label', t(`${tab.title} schließen`, `Close ${tab.title}`));
       close.addEventListener('click', (event) => {

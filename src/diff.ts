@@ -27,8 +27,8 @@ export function hexSource(title: string, bytes: Uint8Array): CompareSource {
   return { title, model: monaco.editor.createModel(hexDump(bytes), 'plaintext'), ownedByComparison: true, readOnly: true };
 }
 
-export function tabSource(tab: FileTab & { kind: 'document' }): CompareSource {
-  return { title: tab.title, model: tab.model, ownedByComparison: false, readOnly: tab.follower !== undefined };
+export function tabSource(tab: FileTab & { kind: 'document' }, readOnly: boolean): CompareSource {
+  return { title: tab.title, model: tab.model, ownedByComparison: false, readOnly };
 }
 
 export async function clipboardSource(): Promise<CompareSource | undefined> {

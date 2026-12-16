@@ -14,6 +14,8 @@ export class Follower {
     private readonly path: string,
     private offset: number,
     encoding: Encoding,
+    /** How the file has to begin. Otherwise another one has taken its place in the meantime. */
+    private head: Uint8Array | undefined,
     private readonly handlers: {
       onText: (text: string, size: number) => void;
       /** The file got shorter, so it was rotated or rewritten. */
@@ -22,7 +24,7 @@ export class Follower {
     },
   ) {
     this.decoder = new TextDecoder(ENCODINGS[encoding].decoder, { ignoreBOM: true });
-    this.schedule();
+    this.schedule(0);
   }
 
   stop(): void {
@@ -30,20 +32,37 @@ export class Follower {
     window.clearTimeout(this.timer);
   }
 
-  private schedule(): void {
+  private schedule(delay = INTERVAL_MS): void {
     if (this.stopped) return;
-    this.timer = window.setTimeout(() => void this.poll(), INTERVAL_MS);
+    this.timer = window.setTimeout(() => void this.poll(), delay);
   }
 
   private async poll(): Promise<void> {
     try {
       const { size } = await stat(this.path);
       if (this.stopped) return;
-      if (size < this.offset) return this.handlers.onReset();
+      if (size < this.offset || !(await this.hasHead())) {
+        if (!this.stopped) this.handlers.onReset();
+        return;
+      }
       if (size > this.offset) await this.readTo(size);
       this.schedule();
     } catch (error) {
       if (!this.stopped) this.handlers.onError(error);
+    }
+  }
+
+  private async hasHead(): Promise<boolean> {
+    const { head } = this;
+    if (!head) return true;
+    this.head = undefined;
+    const file = await open(this.path, { read: true });
+    try {
+      const start = new Uint8Array(head.length);
+      const count = head.length ? await file.read(start) : 0;
+      return (count ?? 0) === head.length && head.every((byte, index) => byte === start[index]);
+    } finally {
+      await file.close();
     }
   }
 

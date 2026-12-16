@@ -40,6 +40,7 @@ const statusBar = new StatusBar(byId('statusbar'), {
     if (tabs.active.kind === 'document') {
       tabs.setLanguage(tabs.active, language, true);
       if (tabs.active.filter?.view) monaco.editor.setModelLanguage(tabs.active.filter.view.model, language);
+      applyLogSwitches(tabs.active);
     }
     editor.focus();
   },
@@ -138,6 +139,7 @@ function activateTab(tab: FileTab, previous: FileTab | undefined): void {
   if (previous?.kind === 'document') {
     previous.viewState = editor.saveViewState();
     previous.leftAtEnd = isLog(previous) && isAtEnd();
+    stopFollowing(previous);
   }
   statusBar.clear();
 
@@ -149,20 +151,24 @@ function activateTab(tab: FileTab, previous: FileTab | undefined): void {
     editor.setModel(null);
     hexView.show(tab);
   } else {
+    const fold = isLog(tab) && settings.foldTraces;
+    const foldChanged = fold !== (tab.tracesFolded ?? false);
+    tab.tracesFolded = fold;
+    if (shouldFollow(tab)) startFollowing(tab);
+    updateGrowingFilter(tab);
     showDocument(tab);
     if (tab.filter) filterBar.show(tab);
+    let atEnd: boolean | undefined;
     if (tab.viewState) {
       editor.restoreViewState(tab.viewState);
-      if (tab.leftAtEnd) {
-        scrollToEnd();
-        // Traces that came in meanwhile are still open.
-        if (tab.tracesFolded) void foldTraces(true).then(() => tab === tabs.active && scrollToEnd());
-      }
+      atEnd = tab.leftAtEnd;
+      if (atEnd) scrollToEnd();
     } else {
-      const startsAtEnd = isLog(tab) && tab.path !== undefined;
-      if (startsAtEnd) goToEnd();
-      if (tab.tracesFolded) void foldTraces(true).then(() => startsAtEnd && tab === tabs.active && scrollToEnd());
+      atEnd = isLog(tab) && tab.path !== undefined;
+      if (atEnd) goToEnd();
     }
+    // At the end, traces that came in meanwhile may still be open. Elsewhere the ones opened by hand stay open.
+    if (foldChanged || (fold && atEnd)) void foldTraces(fold).then(() => atEnd && tab === tabs.active && scrollToEnd());
     editor.focus();
   }
   updateStatus();
@@ -183,6 +189,7 @@ function updateStatus(): void {
   const tab = tabs.active;
   const language = tab.kind === 'document' ? (tab.model.getLanguageId() as LanguageId) : undefined;
   toolbar.setEnabled({
+    reload: tab.outdated === true,
     format: language !== undefined && canFormat(language),
     minify: language === 'json',
     sortKeys: language === 'json' || language === 'yaml',
@@ -241,10 +248,6 @@ async function openPath(path: string): Promise<void> {
   const opened = decoded
     ? tabs.addFile(path, file.name, decoded.text, decoded.encoding, file.stamp)
     : tabs.addHexFile(path, file.name, new HexDocument(file.bytes), file.stamp);
-  if (opened.kind === 'document' && isLog(opened)) {
-    opened.tracesFolded = settings.foldTraces;
-    if (settings.followLogs) startFollowing(opened);
-  }
   tabs.activate(opened);
   rememberFile(path);
   const isCompared = replaced.kind === 'document' && comparison?.uses(replaced.model);
@@ -330,6 +333,7 @@ async function saveTab(tab: FileTab, askForPath: boolean): Promise<boolean> {
   if (path !== tab.path) rememberFile(path);
   tab.path = path;
   tab.stamp = await readStamp(path).catch(() => undefined);
+  tab.outdated = false;
   tab.untitledNumber = undefined;
   tabs.markSaved(tab, version);
   statusBar.info(t('Gesichert', 'Saved'));
@@ -359,7 +363,9 @@ async function reloadTab(tab: FileTab, encoding = tab.chosenEncoding): Promise<v
     else appendLines(tab, added, false);
   }
   tab.stamp = file.stamp;
+  tab.outdated = false;
   tabs.markSaved(tab, currentVersion(tab));
+  if (tab === tabs.active) updateStatus();
 }
 
 /** What was added at the end, or undefined when anything else changed. */
@@ -406,24 +412,25 @@ function appendLines(tab: DocumentTab, text: string, growing: boolean): void {
   if (tab.tracesFolded) void foldNewTraces(shownBefore).then(() => atEnd && tab === tabs.active && scrollToEnd());
 }
 
+const CHECK_INTERVAL_MS = 2000;
 let checkingFiles = false;
 
-/** Runs when the user comes back to the app. */
+/** Marks the tabs whose files other programs have changed. Reloading them is up to the user. */
 async function checkFiles(): Promise<void> {
   if (checkingFiles) return;
   checkingFiles = true;
   try {
-    for (const tab of tabs.all) {
-      if ((tab.kind === 'document' && tab.follower) || !(await changedOnDisk(tab)) || !tabs.all.includes(tab)) continue;
-      if (hasUnsavedText(tab)) {
-        statusBar.error(t(`„${tab.title}“ wurde von einem anderen Programm geändert. Beim Sichern wird nachgefragt.`, `“${tab.title}” was changed by another program. Saving will ask first.`));
-      } else {
-        await reloadTab(tab);
-        statusBar.info(t(`„${tab.title}“ wurde neu geladen, weil sich die Datei geändert hat.`, `“${tab.title}” was reloaded because the file changed.`));
-      }
+    for (const tab of [...tabs.all]) {
+      if (tab.kind === 'document' && tab.follower) continue;
+      const outdated = await changedOnDisk(tab);
+      // The tab may have been closed or followed while the file was looked at.
+      if (outdated === (tab.outdated ?? false) || !tabs.all.includes(tab) || (tab.kind === 'document' && tab.follower)) continue;
+      tab.outdated = outdated;
+      tabs.render();
+      if (tab !== tabs.active) continue;
+      updateStatus();
+      if (outdated) statusBar.info(t('Die Datei wurde von einem anderen Programm geändert. „Neu laden“ zeigt den neuen Stand.', 'Another program has changed the file. “Reload” shows the new state.'));
     }
-  } catch (error) {
-    statusBar.error(t(`Neu laden fehlgeschlagen: ${errorText(error)}`, `Reloading failed: ${errorText(error)}`));
   } finally {
     checkingFiles = false;
   }
@@ -448,15 +455,16 @@ async function openRequests(): Promise<void> {
 
 function applyFilter(tab: DocumentTab, input: FilterInput): void {
   const old = tab.filter?.view;
+  const growing = tab.follower !== undefined;
   let view: FilteredView | undefined;
   statusBar.clear();
   try {
     const filter = toLogFilter(input);
-    if (filter) view = new FilteredView(tab.model, filter, tab.follower !== undefined);
+    if (filter) view = new FilteredView(tab.model, filter, growing);
   } catch (error) {
     statusBar.error(error instanceof SyntaxError ? t('Ungültiger regulärer Ausdruck', 'Invalid regular expression') : errorText(error));
   }
-  tab.filter = { input, view };
+  tab.filter = { input, view, growing };
   if (tab === tabs.active) {
     showDocument(tab);
     if (tab.tracesFolded) void foldTraces(true);
@@ -553,36 +561,64 @@ async function runFold(action: string, args?: unknown): Promise<void> {
   }
 }
 
+/** Both switches are settings for all logs. They take effect in the active tab, in the others once they are shown. */
 function toggleTraces(): void {
   const tab = tabs.active;
-  if (tab.kind !== 'document' || tab.model.getLanguageId() !== 'log') {
+  if (tab.kind !== 'document' || !isLog(tab)) {
     return statusBar.info(t('Stacktraces lassen sich nur in Logs einklappen.', 'Stack traces can only be folded in logs.'));
   }
-  tab.tracesFolded = !tab.tracesFolded;
-  void foldTraces(tab.tracesFolded);
-  updateStatus();
-  remember({ foldTraces: tab.tracesFolded });
+  remember({ foldTraces: !settings.foldTraces });
+  applyLogSwitches(tab);
 }
 
 function toggleFollow(): void {
   const tab = tabs.active;
   if (tab.kind !== 'document') return;
-  if (tab.follower) {
-    stopFollowing(tab);
-    if (isLog(tab)) remember({ followLogs: false });
-    return;
-  }
-  if (!tab.path || !tab.stamp) return statusBar.info(t('Mitlesen geht nur bei Dateien.', 'Only files can be followed.'));
-  if (hasUnsavedText(tab)) return statusBar.info(t('Bitte zuerst sichern oder neu laden.', 'Please save or reload first.'));
-  startFollowing(tab);
-  followChanged(tab);
+  const follow = tab.follower === undefined;
+  if (follow && (!tab.path || !tab.stamp)) return statusBar.info(t('Mitlesen geht nur bei Dateien.', 'Only files can be followed.'));
+  if (follow && hasUnsavedText(tab)) return statusBar.info(t('Bitte zuerst sichern oder neu laden.', 'Please save or reload first.'));
+  if (isLog(tab)) remember({ followLogs: follow });
+  else tab.followed = follow;
+  applyLogSwitches(tab);
+  if (!follow) return;
   scrollToEnd();
-  if (isLog(tab)) remember({ followLogs: true });
   statusBar.info(t('Neue Zeilen erscheinen automatisch.', 'New lines appear automatically.'));
 }
 
-function startFollowing(tab: DocumentTab): void {
-  tab.follower = new Follower(tab.path!, tab.stamp!.size, tab.encoding, {
+/** Text with unsaved changes is left alone. */
+function shouldFollow(tab: DocumentTab): boolean {
+  if (!tab.path || !tab.stamp || hasUnsavedText(tab)) return false;
+  return isLog(tab) ? settings.followLogs : tab.followed === true;
+}
+
+/** Brings the active tab in line with the settings. */
+function applyLogSwitches(tab: DocumentTab): void {
+  const fold = isLog(tab) && settings.foldTraces;
+  if (fold !== (tab.tracesFolded ?? false)) {
+    tab.tracesFolded = fold;
+    void foldTraces(fold);
+  }
+  const follow = shouldFollow(tab);
+  if (follow !== (tab.follower !== undefined)) {
+    if (follow) startFollowing(tab);
+    else stopFollowing(tab);
+    updateGrowingFilter(tab);
+    showDocument(tab);
+    tabs.render();
+  }
+  updateStatus();
+}
+
+/** The last line of the file counts as complete or not, depending on whether the tab is followed. */
+function updateGrowingFilter(tab: DocumentTab): void {
+  if (tab.filter?.view && tab.filter.growing !== (tab.follower !== undefined)) applyFilter(tab, tab.filter.input);
+}
+
+function startFollowing(tab: DocumentTab, checkHead = true): void {
+  tab.outdated = false;
+  const start = tab.model.getLineContent(1).slice(0, 200).replace(/[\uD800-\uDBFF]$/, '');
+  const head = checkHead ? encodeText([start], tab.encoding) : undefined;
+  tab.follower = new Follower(tab.path!, tab.stamp!.size, tab.encoding, head, {
     onText: (text, size) => {
       appendLines(tab, text, true);
       tab.stamp = { size, modified: tab.stamp!.modified };
@@ -593,7 +629,7 @@ function startFollowing(tab: DocumentTab): void {
       reloadTab(tab).then(
         () => {
           if (!tab.follower || !tabs.all.includes(tab)) return;
-          startFollowing(tab);
+          startFollowing(tab, false);
           statusBar.info(t(`„${tab.title}“ wurde neu begonnen.`, `“${tab.title}” was started afresh.`));
         },
         (error: unknown) => failed(error),
@@ -602,28 +638,24 @@ function startFollowing(tab: DocumentTab): void {
     onError: (error) => failed(error),
   });
   const failed = (error: unknown) => {
-    if (!tabs.all.includes(tab)) return;
+    if (tab !== tabs.active) return;
     stopFollowing(tab);
+    updateGrowingFilter(tab);
+    showDocument(tab);
+    tabs.render();
+    updateStatus();
     statusBar.error(t(`Mitlesen beendet: ${errorText(error)}`, `Following ended: ${errorText(error)}`));
   };
 }
 
 function stopFollowing(tab: DocumentTab): void {
-  tab.follower?.stop();
+  if (!tab.follower) return;
+  tab.follower.stop();
   tab.follower = undefined;
   // The stamp still carries the old time. Without a fresh one the file would look changed.
   void readStamp(tab.path!).then(({ size, modified }) => {
     if (size === tab.stamp?.size) tab.stamp = { size, modified };
   }, () => undefined);
-  followChanged(tab);
-}
-
-function followChanged(tab: DocumentTab): void {
-  // The last line counts as complete or not depending on the mode.
-  if (tab.filter?.view) applyFilter(tab, tab.filter.input);
-  else if (tab === tabs.active) showDocument(tab);
-  tabs.render();
-  updateStatus();
 }
 
 // --- Converting --------------------------------------------------------------------------------
@@ -781,7 +813,6 @@ async function loadSettings(): Promise<void> {
   }
 }
 
-/** A switch in the toolbar also holds for the logs opened next. */
 function remember(change: Partial<Settings>): void {
   settings = { ...settings, ...change };
   writeSettings(settings).catch((error: unknown) => statusBar.error(errorText(error)));
@@ -828,7 +859,10 @@ function applySettings(next: Settings): void {
   compareDialog.setLayout(next.diffLayout === 'side');
   compareDialog.setIgnoreTrim(next.diffIgnoreTrim);
   compareDialog.editor.updateOptions({ lineNumbers: next.lineNumbers ? 'on' : 'off' });
-  if (tabs.active.kind === 'document') showDocument(tabs.active);
+  if (tabs.active.kind === 'document') {
+    showDocument(tabs.active);
+    applyLogSwitches(tabs.active);
+  }
   tabs.render();
 }
 
@@ -896,7 +930,7 @@ async function compareTabs(): Promise<void> {
   const picked = await pickTabs(tabs.all, tabs.active);
   if (!picked) return;
   const [left, right] = picked;
-  if (left.kind === 'document' && right.kind === 'document') return openComparison(tabSource(left), tabSource(right));
+  if (left.kind === 'document' && right.kind === 'document') return openComparison(tabSource(left, shouldFollow(left)), tabSource(right, shouldFollow(right)));
   // As soon as one side is binary, both are compared byte by byte.
   const [leftBytes, rightBytes] = [contentBytes(left), contentBytes(right)];
   if (Math.max(leftBytes.length, rightBytes.length) > MAX_HEX_COMPARE_BYTES) {
@@ -910,7 +944,7 @@ async function compareClipboard(): Promise<void> {
   if (tab.kind !== 'document') return statusBar.info(t('Bitte zuerst einen Text-Tab auswählen.', 'Please select a text tab first.'));
   const clipboard = await clipboardSource();
   if (!clipboard) return statusBar.info(t('Die Zwischenablage enthält keinen Text.', 'The clipboard contains no text.'));
-  openComparison(tabSource(tab), clipboard);
+  openComparison(tabSource(tab, shouldFollow(tab)), clipboard);
 }
 
 /** Monaco computes no differences beyond this size. */
@@ -1096,5 +1130,6 @@ await recentFiles.load().catch(reportError);
 await appWindow.onFocusChanged(({ payload: focused }) => {
   if (focused) void checkFiles();
 });
+window.setInterval(() => void checkFiles(), CHECK_INTERVAL_MS);
 await listen('open-requests', () => void openRequests());
 await openRequests();

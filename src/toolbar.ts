@@ -11,6 +11,7 @@ const LEFT: ReadonlyArray<Item | '-'> = [
   { id: 'new', icon: 'new-file' },
   { id: 'open', icon: 'folder-opened' },
   { id: 'save', icon: 'save' },
+  { id: 'reload', icon: 'refresh' },
   '-',
   { id: 'undo', icon: 'discard' },
   { id: 'redo', icon: 'redo' },

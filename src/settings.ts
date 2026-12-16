@@ -74,8 +74,8 @@ export const SETTING_GROUPS = {
     diffCollapse: boolean(t('Gleiche Abschnitte einklappen', 'Fold equal sections'), false),
   },
   log: {
-    foldTraces: boolean(t('Stacktraces beim Öffnen einklappen', 'Fold stack traces on open'), false),
-    followLogs: boolean(t('Logs beim Öffnen live mitlesen', 'Follow logs on open'), false),
+    foldTraces: boolean(t('Stacktraces einklappen', 'Fold stack traces'), false),
+    followLogs: boolean(t('Logs live mitlesen', 'Follow logs'), false),
   },
   hex: {
     hexColumns: choice(t('Bytes pro Zeile', 'Bytes per line'), '16', { '8': '8', '16': '16', '24': '24', '32': '32' }),

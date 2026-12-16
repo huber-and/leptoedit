@@ -291,3 +291,5 @@ dialog form label:has(:disabled) { opacity: 0.5; }
 #filterbar input { width: 280px; }
 .filter-count { color: var(--muted); font-variant-numeric: tabular-nums; }
 .tab.live .tab-title::before { content: '● '; color: var(--accent); font-size: 9px; vertical-align: 1px; }
+.tab.outdated .tab-title::before { content: '↻ '; color: var(--accent); font-weight: 700; }
+#toolbar button:enabled > .codicon-refresh { color: var(--accent); }

@@ -77,8 +77,8 @@ exec /Applications/NabuEdit.app/Contents/MacOS/nabuedit --cli "$@"
 ## Settings
 
 The dialog covers the language, appearance, line wrapping (at the window edge or at a column of your choice),
-indentation, the line width for formatting, clean-ups on save, comparing, folding the stack traces of
-logs when they open, and the hex view. The values are stored in `settings.json` in the app's config folder.
+indentation, the line width for formatting, clean-ups on save, comparing, following
+logs and folding their stack traces, and the hex view. The values are stored in `settings.json` in the app's config folder.
 
 ## Good to know
 
@@ -88,10 +88,11 @@ logs when they open, and the hex view. The values are stored in `settings.json` 
 - A byte order mark and LF/CRLF are kept. Files with mixed line endings are unified on save, with a notice.
 - Log files of several hundred megabytes open in seconds; 600 MB needs about 3 GB of memory.
   Comparing stops at 50 MB per side.
-- When another program changes an open file, the tab reloads if it has no unsaved text. Otherwise saving
-  asks first.
+- When another program changes an open file, its tab shows ↻ and the reload button becomes active. Nothing is
+  reloaded by itself, except for followed logs. Saving such a file asks first.
 - Logs open at their end. New lines only move the view when it already shows the end.
-- Following a log and folding its stack traces are remembered: logs opened later start the same way.
+- Following logs and folding their stack traces are settings for all logs, also from the toolbar. Only the
+  active tab is followed; the others catch up when they are shown.
 - Following a file makes its tab read-only until you stop. A filter only hides lines, saving always
   writes the complete text.
 - YAML to JSON drops comments, so the result opens in a new tab. YAML with anchors cannot be sorted.

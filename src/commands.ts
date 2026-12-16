@@ -41,7 +41,7 @@ export const COMMANDS: Record<CommandId, Command> = {
   filter: { label: t('Zeilen filtern …', 'Filter Lines …'), keys: 'CmdOrCtrl+Shift+L' },
   foldTraces: { label: t('Stacktraces ein-/ausklappen', 'Fold/Unfold Stack Traces') },
   follow: { label: t('Datei live mitlesen', 'Follow File') },
-  reload: { label: t('Neu von der Platte laden', 'Reload from Disk') },
+  reload: { label: t('Neu laden', 'Reload') },
   compareTabs: { label: t('Tabs vergleichen …', 'Compare Tabs …'), keys: 'CmdOrCtrl+Shift+D' },
   compareClipboard: { label: t('Mit Zwischenablage vergleichen', 'Compare with Clipboard'), keys: 'CmdOrCtrl+Alt+D' },
   formatBoth: { label: t('Beide Seiten formatieren', 'Format Both Sides') },
