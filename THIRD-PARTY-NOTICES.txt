@@ -62,7 +62,7 @@ dirs-sys 0.5.0 (MIT OR Apache-2.0) https://crates.io/crates/dirs-sys
 dispatch2 0.3.1 (Zlib OR Apache-2.0 OR MIT) https://crates.io/crates/dispatch2
 displaydoc 0.2.7 (MIT OR Apache-2.0) https://crates.io/crates/displaydoc
 dom_query 0.30.0 (MIT) https://crates.io/crates/dom_query
-dompurify 3.4.17 ((MPL-2.0 OR Apache-2.0)) https://www.npmjs.com/package/dompurify
+dompurify 3.5.1 ((MPL-2.0 OR Apache-2.0)) https://www.npmjs.com/package/dompurify
 dpi 0.1.2 (Apache-2.0 AND MIT) https://crates.io/crates/dpi
 dtoa 1.0.11 (MIT OR Apache-2.0) https://crates.io/crates/dtoa
 dtoa-short 0.3.5 (MPL-2.0) https://crates.io/crates/dtoa-short
@@ -2027,7 +2027,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-chevrotain 7.1.1, dispatch2 0.3.1, dompurify 3.4.17, embed_plist 1.2.2, objc2-app-kit 0.3.2, objc2-core-foundation 0.3.2, objc2-core-graphics 0.3.2, objc2-exception-helper 0.1.1, objc2-quartz-core 0.3.2, objc2-uniform-type-identifiers 0.3.2, objc2-web-kit 0.3.2, serialize-to-javascript 0.1.2, serialize-to-javascript-impl 0.1.2, siphasher 1.0.5, tinyvec 1.13.3, utf8_iter 1.1.0, utf_types 1.0.0, zune-core 0.5.4, zune-jpeg 0.5.15
+chevrotain 7.1.1, dispatch2 0.3.1, dompurify 3.5.1, embed_plist 1.2.2, objc2-app-kit 0.3.2, objc2-core-foundation 0.3.2, objc2-core-graphics 0.3.2, objc2-exception-helper 0.1.1, objc2-quartz-core 0.3.2, objc2-uniform-type-identifiers 0.3.2, objc2-web-kit 0.3.2, serialize-to-javascript 0.1.2, serialize-to-javascript-impl 0.1.2, siphasher 1.0.5, tinyvec 1.13.3, utf8_iter 1.1.0, utf_types 1.0.0, zune-core 0.5.4, zune-jpeg 0.5.15
 ================================================================================
 
 Apache License
@@ -2674,7 +2674,7 @@ Apache License
    limitations under the License.
 
 ================================================================================
-cssparser 0.38.0, cssparser-macros 0.7.1, dompurify 3.4.17, selectors 0.41.0
+cssparser 0.38.0, cssparser-macros 0.7.1, dompurify 3.5.1, selectors 0.41.0
 ================================================================================
 
 Mozilla Public License Version 2.0
