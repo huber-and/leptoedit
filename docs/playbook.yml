@@ -1,0 +1,46 @@
+# The published site on GitHub Pages, built by .github/workflows/pages.yml.
+# For a preview of uncommitted changes use local-playbook.yml.
+site:
+  title: NabuEdit Architecture
+  start_page: nabuedit::index.adoc
+  url: https://huber-and.github.io/nabuedit
+
+content:
+  sources:
+    # The repository root. HEAD, because the checkout in CI is not on a branch. Without a worktree
+    # Antora reads the commit and does not link to files of the build machine.
+    - url: ..
+      branches: HEAD
+      worktrees: false
+      start_path: docs/architecture
+      edit_url: ~
+
+ui:
+  bundle:
+    url: https://gitlab.com/antora/antora-ui-default/-/jobs/artifacts/HEAD/raw/build/ui-bundle.zip?job=bundle-stable
+    snapshot: true
+  supplemental_files: ./supplemental-ui
+
+asciidoc:
+  attributes:
+    sectanchors: true
+    kroki-server-url: https://kroki.io
+    kroki-fetch-diagram: true
+  extensions:
+    - asciidoctor-kroki
+
+antora:
+  extensions:
+    - require: '@antora/lunr-extension'
+      index_latest_only: true
+
+output:
+  dir: ./target/architecture
+
+runtime:
+  fetch: true
+  cache_dir: ./target/cache
+  log:
+    format: pretty
+    # A broken reference must not reach the site.
+    failure_level: warn

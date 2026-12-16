@@ -141,9 +141,9 @@ npm run tauri build -- --target universal-apple-darwin   # macOS, Intel and Appl
 `npm run dev` alone serves the page for a normal browser, with a stand-in for the Tauri backend
 (`dev/mock-tauri.ts`). That is handy for UI work and never part of a build.
 
-The architecture is described in [docs/architecture](docs/architecture/modules/ROOT/pages/index.adoc), with the decisions
-behind it. `npm install && npm run build` in `docs` turns it into a website in `docs/target/architecture`. The diagrams are
-rendered by kroki.io.
+The architecture and the decisions behind it are described at
+<https://huber-and.github.io/nabuedit/>. The sources are in `docs`; `npm install && npm run build:local` there builds a
+preview in `docs/target/architecture`. A push to `main` publishes changes. The diagrams are rendered by kroki.io.
 
 After changing dependencies, run `npm run licenses` to renew `THIRD-PARTY-NOTICES.txt`. It ships with the app.
 

@@ -4,7 +4,8 @@
   "description": "Builds the architecture documentation",
   "license": "Apache-2.0",
   "scripts": {
-    "build": "antora --stacktrace architecture-playbook.yml"
+    "build": "antora --stacktrace playbook.yml",
+    "build:local": "antora --stacktrace local-playbook.yml"
   },
   "devDependencies": {
     "@antora/cli": "3.2.3",

@@ -20,3 +20,20 @@ https://github.com/huber-and/nabuedit#readme[README].
 * xref:10:index.adoc[10. Quality Requirements]
 * xref:11:index.adoc[11. Risks and Technical Debt]
 * xref:12:index.adoc[12. Glossary]
+
+[cols="1,3"]
+|===
+| Repository | https://github.com/huber-and/nabuedit
+| Download | https://github.com/huber-and/nabuedit/releases/latest
+| License | Apache License 2.0
+|===
+
+== Copyright and Licences
+
+The content is © 2026 Andreas Huber and is published under the
+https://www.apache.org/licenses/LICENSE-2.0[Apache License 2.0], like the software it describes.
+
+The structure, the twelve chapters and their intent, is the https://arc42.org[arc42] template by Dr. Gernot Starke and
+Dr. Peter Hruschka, licensed under https://creativecommons.org/licenses/by-sa/4.0/[CC BY-SA 4.0]. The explanatory
+text of the template has been removed and the chapters have been filled with content about this project. arc42 and
+its authors do not endorse this system or this adaptation.

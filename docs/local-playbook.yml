@@ -1,3 +1,4 @@
+# A preview of the working tree, uncommitted changes included. The published site uses playbook.yml.
 site:
   title: NabuEdit Architecture
   start_page: nabuedit::index.adoc
@@ -6,16 +7,14 @@ content:
   sources:
     # The repository root, because a local content source has to be a git repository.
     - url: ..
-      edit_url: false
       branches: HEAD
-      start_paths:
-        - docs/architecture
+      start_path: docs/architecture
+      edit_url: ~
 
 ui:
   bundle:
     url: https://gitlab.com/antora/antora-ui-default/-/jobs/artifacts/HEAD/raw/build/ui-bundle.zip?job=bundle-stable
     snapshot: true
-  # Replaces the sample links in the header of the default theme.
   supplemental_files: ./supplemental-ui
 
 asciidoc:
@@ -29,6 +28,7 @@ asciidoc:
 antora:
   extensions:
     - require: '@antora/lunr-extension'
+      index_latest_only: true
 
 output:
   dir: ./target/architecture
@@ -36,3 +36,7 @@ output:
 runtime:
   fetch: true
   cache_dir: ./target/cache
+  log:
+    format: pretty
+    # A broken reference must not reach the site.
+    failure_level: warn
