@@ -1,7 +1,7 @@
 import { t } from './i18n';
 
 export type CommandId =
-  | 'new' | 'open' | 'close' | 'closeOthers' | 'closeAll' | 'save' | 'saveAs' | 'settings' | 'quit'
+  | 'new' | 'open' | 'close' | 'closeOthers' | 'closeAll' | 'save' | 'saveAs' | 'settings' | 'checkUpdates' | 'quit'
   | 'undo' | 'redo' | 'find' | 'replace'
   | 'format' | 'minify' | 'sortKeys' | 'convert'
   | 'base64Encode' | 'base64Decode' | 'urlEncode' | 'urlDecode' | 'jwtDecode'
@@ -26,6 +26,7 @@ export const COMMANDS: Record<CommandId, Command> = {
   save: { label: t('Sichern', 'Save'), keys: 'CmdOrCtrl+S' },
   saveAs: { label: t('Sichern unter …', 'Save As …'), keys: 'CmdOrCtrl+Shift+S' },
   settings: { label: t('Einstellungen …', 'Settings …'), keys: 'CmdOrCtrl+,' },
+  checkUpdates: { label: t('Nach Updates suchen …', 'Check for Updates …') },
   quit: { label: t('NabuEdit beenden', 'Quit NabuEdit'), keys: 'CmdOrCtrl+Q' },
   undo: { label: t('Rückgängig', 'Undo'), keys: 'CmdOrCtrl+Z', nativeKeys: true },
   redo: { label: t('Wiederholen', 'Redo'), keys: 'CmdOrCtrl+Shift+Z', nativeKeys: true },

@@ -12,8 +12,8 @@ A slim text editor for macOS and Windows. It does a few things well:
 - **Logs.** Filter by level or text, with stack traces kept whole, fold all stack
   traces at once, and follow a growing file. German Java level names are understood too.
 - **Hex.** View and edit any file as bytes, and switch a text between both forms.
-- **Forget.** Text lives in memory only. There is no autosave, no session restore, no telemetry
-  and no network access. Files are written only when you save.
+- **Forget.** Text lives in memory only. There is no autosave, no session restore, no telemetry.
+  Files are written only when you save. The only network access is the update check, and only if you agree.
 
 AsciiDoc, Markdown, log, shell, SQL, INI, TOML and properties files get syntax colours. Formatting a log expands its JSON lines. Drop files onto the window to open them.
 
@@ -114,6 +114,9 @@ virtual machine on a Mac with Apple silicon.
 The Windows setup (`…-setup.exe`) asks which file types NabuEdit should open. Where you have picked another
 program before, Windows only allows the change in its settings; the setup offers to open them.
 
+NabuEdit can look for a new version at the start. It asks once whether it should; the menu has the check as well.
+Updates come from the releases on GitHub, are verified with a signature and installed only when you agree.
+
 The builds are not notarised or signed with a certificate, so the system warns on first start:
 
 - **macOS:** try to open the app once, then allow it under *System Settings › Privacy & Security ›
@@ -141,6 +144,10 @@ npm run tauri build -- --target universal-apple-darwin   # macOS, Intel and Appl
 After changing dependencies, run `npm run licenses` to renew `THIRD-PARTY-NOTICES.txt`. It ships with the app.
 
 To release, push a tag such as `v0.1.0`. GitHub Actions attaches the installers to a draft release.
+Publishing the draft offers it to the installed apps. Updates are signed: the private key and its password are the
+repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, the public key is in
+`src-tauri/tauri.conf.json`. Without the same private key, installed apps accept no further updates.
+
 For a snapshot of any branch, start the *Build* workflow by hand (`gh workflow run build.yml`). Its
 installers are attached to the run and no release is created.
 

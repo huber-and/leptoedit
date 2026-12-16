@@ -13,6 +13,8 @@ const mock = {
   /** Entries of the menu created last, for example the context menu of a tab. */
   lastMenu: [] as unknown[],
   clipboard: '',
+  /** Version the update check finds. */
+  newVersion: sessionStorage.getItem('mock-version'),
   /** Answers for the next dialogs, in order. */
   answers: [] as unknown[],
   log: [] as string[],
@@ -30,6 +32,13 @@ mockIPC(
     const args = (payload ?? {}) as Record<string, any>;
     mock.log.push(cmd);
     switch (cmd) {
+      case 'plugin:app|version':
+        return '0.1.0';
+      case 'plugin:updater|check':
+        return mock.newVersion && { rid: 99, currentVersion: '0.1.0', version: mock.newVersion, rawJson: {} };
+      case 'plugin:updater|download':
+        for (const data of [{ event: 'Started', data: { contentLength: 100 } }, { event: 'Progress', data: { chunkLength: 40 } }]) args.onEvent.onmessage(data);
+        return new Promise((resolve) => setTimeout(() => resolve(98), 1500));
       case 'plugin:dialog|open':
       case 'plugin:dialog|save':
       case 'plugin:dialog|message':

@@ -54,6 +54,12 @@ fn font_families() -> BTreeSet<String> {
         .collect()
 }
 
+/// Starts the app again after an update. On Windows the installer does that.
+#[tauri::command]
+fn restart(app: AppHandle) {
+    app.request_restart();
+}
+
 fn request_open(app: &AppHandle, paths: Vec<PathBuf>) {
     app.state::<OpenRequests>().0.lock().unwrap().extend(paths);
     let _ = app.emit("open-requests", ());
@@ -89,6 +95,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .manage(OpenRequests::default())
         .manage(recent::RecentFiles::default())
@@ -97,6 +104,7 @@ fn main() {
             take_open_requests,
             release_waiters,
             font_families,
+            restart,
             recent::recent_files,
             recent::remember_file,
             recent::clear_recent,

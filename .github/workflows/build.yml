@@ -57,6 +57,9 @@ jobs:
       - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Signs the updates. Only a release needs it.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ github.ref_type == 'tag' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ github.ref_type == 'tag' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
         with:
           # Without a tag name the action neither creates nor changes a release.
           tagName: ${{ github.ref_type == 'tag' && 'v__VERSION__' || '' }}
@@ -64,4 +67,21 @@ jobs:
           releaseName: NabuEdit v__VERSION__
           releaseBody: Unsigned builds. See the README for the warning on first start.
           releaseDraft: true
-          args: ${{ matrix.args }}
+          uploadUpdaterJson: false
+          args: ${{ matrix.args }} ${{ github.ref_type == 'tag' && '--config src-tauri/tauri.release.conf.json' || '' }}
+
+  # Installed apps find the release through this file once the draft is published.
+  update-info:
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: gh release download "$GITHUB_REF_NAME" --pattern '*.sig' --dir signatures
+      - run: node scripts/latest-json.mjs "$GITHUB_REF_NAME" signatures
+      - run: gh release upload "$GITHUB_REF_NAME" signatures/latest.json --clobber

@@ -80,6 +80,11 @@ export const SETTING_GROUPS = {
   hex: {
     hexColumns: choice(t('Bytes pro Zeile', 'Bytes per line'), '16', { '8': '8', '16': '16', '24': '24', '32': '32' }),
   },
+  updates: {
+    updateCheck: choice(t('Beim Start nach Updates suchen', 'Check for updates at the start'), 'ask', {
+      ask: t('Einmal fragen', 'Ask once'), on: t('Ja', 'Yes'), off: t('Nein', 'No'),
+    }),
+  },
 } as const satisfies Record<string, Record<string, Field>>;
 
 export const GROUP_LABELS: Readonly<Record<keyof typeof SETTING_GROUPS, string>> = {
@@ -90,6 +95,7 @@ export const GROUP_LABELS: Readonly<Record<keyof typeof SETTING_GROUPS, string>>
   compare: t('Vergleichen', 'Compare'),
   log: 'Log',
   hex: 'Hex',
+  updates: 'Updates',
 };
 
 type Groups = typeof SETTING_GROUPS;

@@ -22,6 +22,7 @@ export class StatusBar {
   private readonly encoding = element('select', 'status-encoding');
   private readonly eol = element('button', 'status-eol');
   private readonly language = element('select', 'status-language');
+  private readonly update = element('button', 'status-update');
   private timer = 0;
 
   constructor(
@@ -30,6 +31,7 @@ export class StatusBar {
       onLanguage: (language: LanguageId) => void;
       onEncoding: (encoding: Encoding) => void;
       onToggleEol: () => void;
+      onUpdate: () => void;
     },
   ) {
     this.message.setAttribute('role', 'status');
@@ -46,7 +48,9 @@ export class StatusBar {
     for (const { id, label } of LANGUAGES) this.language.add(new Option(label, id));
     this.language.addEventListener('change', () => handlers.onLanguage(this.language.value as LanguageId));
     this.eol.addEventListener('click', handlers.onToggleEol);
-    root.append(this.message, this.differences, this.position, this.encoding, this.eol, this.language);
+    this.update.hidden = true;
+    this.update.addEventListener('click', handlers.onUpdate);
+    root.append(this.message, this.update, this.differences, this.position, this.encoding, this.eol, this.language);
   }
 
   showDocument(status: DocumentStatus): void {
@@ -74,6 +78,12 @@ export class StatusBar {
     this.setMode('hex');
     this.position.textContent = description;
     this.encoding.value = NO_ENCODING;
+  }
+
+  showUpdate(text: string | undefined, enabled: boolean): void {
+    this.update.hidden = text === undefined;
+    this.update.textContent = text ?? '';
+    this.update.disabled = !enabled;
   }
 
   info(text: string): void {

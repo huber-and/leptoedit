@@ -237,7 +237,7 @@ dialog form .actions { display: flex; justify-content: flex-end; gap: 8px; margi
 dialog form button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 dialog form button:disabled { opacity: 0.5; }
 
-.settings-dialog { width: 600px; }
+.settings-dialog { width: 680px; }
 .settings-tabs { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
 .settings-tabs button { margin-bottom: -1px; padding: 5px 11px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); }
 .settings-tabs button:hover { color: var(--text); }
@@ -293,3 +293,4 @@ dialog form label:has(:disabled) { opacity: 0.5; }
 .tab.live .tab-title::before { content: '● '; color: var(--accent); font-size: 9px; vertical-align: 1px; }
 .tab.outdated .tab-title::before { content: '↻ '; color: var(--accent); font-weight: 700; }
 #toolbar button:enabled > .codicon-refresh { color: var(--accent); }
+#statusbar .status-update { flex: none; color: var(--accent); font-weight: 600; }

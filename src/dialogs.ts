@@ -75,3 +75,27 @@ export async function confirmDiscard(title: string, text: string): Promise<boole
   });
   return result === DISCARD || result === 'Ok';
 }
+
+export async function askUpdateCheck(): Promise<boolean> {
+  const yes = t('Ja', 'Yes');
+  const result = await message(
+    t(
+      'Soll NabuEdit bei jedem Start nach einer neuen Version suchen? Dafür fragt die App bei GitHub nach. Installiert wird nur, was du bestätigst.\n\nDas lässt sich in den Einstellungen ändern.',
+      'Should NabuEdit look for a new version at every start? The app asks GitHub for that. Nothing is installed without your consent.\n\nYou can change this in the settings.',
+    ),
+    { title: 'Updates', kind: 'info', buttons: { ok: yes, cancel: t('Nein', 'No') } },
+  );
+  return result === yes || result === 'Ok';
+}
+
+export async function confirmUpdate(version: string, current: string): Promise<boolean> {
+  const install = t('Installieren', 'Install');
+  const result = await message(
+    t(
+      `NabuEdit ${version} ist verfügbar, installiert ist ${current}. Die App startet nach dem Installieren neu. Geöffnete Tabs werden dabei geschlossen.`,
+      `NabuEdit ${version} is available, ${current} is installed. The app restarts after installing. Open tabs are closed.`,
+    ),
+    { title: 'Update', kind: 'info', buttons: { ok: install, cancel: t('Später', 'Later') } },
+  );
+  return result === install || result === 'Ok';
+}

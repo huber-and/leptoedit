@@ -61,7 +61,7 @@ export async function installMenu(
     // The predefined Quit item ends the app without a close request, so the app brings its own.
     menus.unshift(
       await submenu('NabuEdit', [
-        about, '-', 'settings', '-',
+        about, 'checkUpdates', '-', 'settings', '-',
         await predefined('Hide', t('NabuEdit ausblenden', 'Hide NabuEdit')),
         await predefined('HideOthers', t('Andere ausblenden', 'Hide Others')),
         await predefined('ShowAll', t('Alle einblenden', 'Show All')),
@@ -69,7 +69,7 @@ export async function installMenu(
       ]),
     );
   } else {
-    menus.push(await submenu(t('Hilfe', 'Help'), [about]));
+    menus.push(await submenu(t('Hilfe', 'Help'), ['checkUpdates', '-', about]));
   }
   await (await Menu.new({ items: menus })).setAsAppMenu();
 

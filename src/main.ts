@@ -4,7 +4,7 @@ import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { COMMANDS, Dispatcher, type CommandId } from './commands';
 import { pickTabs } from './compare-picker';
-import { askEncodingUse, confirmCloseTab, confirmDiscard, confirmOverwrite } from './dialogs';
+import { askEncodingUse, askUpdateCheck, confirmCloseTab, confirmDiscard, confirmOverwrite } from './dialogs';
 import { listen } from '@tauri-apps/api/event';
 import { clipboardSource, CompareDialog, Comparison, describeFormatError, formatBothSides, hexSource, MAX_HEX_COMPARE_BYTES, tabSource } from './diff';
 import type { CompareSource } from './diff';
@@ -25,6 +25,7 @@ import { editSettings } from './settings-dialog';
 import { StatusBar } from './statusbar';
 import { decodeBase64, decodeJwt, decodeUrl, encodeBase64, jsonToYaml, sortKeys, yamlToJson } from './transform';
 import { Toolbar } from './toolbar';
+import { Updates } from './updates';
 import { currentVersion, hasUnsavedText, Tabs, type DocumentTab, type FileTab, type HexTab } from './tabs';
 import { decodeText, encodeText, ENCODINGS, type DecodedText, type Encoding } from './text-codec';
 
@@ -54,6 +55,7 @@ const statusBar = new StatusBar(byId('statusbar'), {
         else editor.focus();
       });
   },
+  onUpdate: () => void updates.install().catch((error: unknown) => statusBar.error(errorText(error))),
   onToggleEol: () => {
     if (tabs.active.kind !== 'document') return;
     const { EndOfLineSequence } = monaco.editor;
@@ -1049,6 +1051,7 @@ const ACTIONS: Record<CommandId, () => unknown> = {
   save: () => (comparison ? saveCompared() : saveTab(tabs.active, false)),
   saveAs: () => saveTab(tabs.active, true),
   settings: changeSettings,
+  checkUpdates: () => updates.checkNow(),
   quit: () => getCurrentWindow().close(),
   undo: () => undoRedo('undo'),
   redo: () => undoRedo('redo'),
@@ -1112,20 +1115,32 @@ for (const [id, { label }] of Object.entries(COMMANDS) as [CommandId, { label: s
 
 const dispatcher = new Dispatcher(run);
 const appWindow = getCurrentWindow();
-let askingToQuit = false;
-await appWindow.onCloseRequested(async (event) => {
+/** Asks once for all unsaved text. Returns false when the user wants to keep it. */
+async function mayDiscardAll(title: string): Promise<boolean> {
+  const unsaved = unsavedTitles();
+  if (unsaved.length === 0) return true;
+  const text =
+    unsaved.length === 1
+      ? t(`„${unsaved[0]}“ enthält nicht gesicherten Text. Verwerfen?`, `“${unsaved[0]}” contains unsaved text. Discard it?`)
+      : t(`${unsaved.length} Tabs enthalten nicht gesicherten Text. Alle verwerfen?`, `${unsaved.length} tabs contain unsaved text. Discard all?`);
+  return confirmDiscard(title, text);
+}
+
+function unsavedTitles(): string[] {
   const unsaved = tabs.all.filter(mustConfirm).map(({ title }) => title);
   if (comparison?.hasUnsavedText()) unsaved.push(t('Zwischenablage', 'Clipboard'));
-  if (unsaved.length === 0) return;
+  return unsaved;
+}
+
+const updates = new Updates(statusBar, () => mayDiscardAll(t('Update installieren', 'Install Update')));
+let askingToQuit = false;
+await appWindow.onCloseRequested(async (event) => {
+  if (unsavedTitles().length === 0) return;
   event.preventDefault();
   if (askingToQuit) return;
   askingToQuit = true;
   try {
-    const text =
-      unsaved.length === 1
-        ? t(`„${unsaved[0]}“ enthält nicht gesicherten Text. Verwerfen?`, `“${unsaved[0]}” contains unsaved text. Discard it?`)
-        : t(`${unsaved.length} Tabs enthalten nicht gesicherten Text. Alle verwerfen?`, `${unsaved.length} tabs contain unsaved text. Discard all?`);
-    if (await confirmDiscard(t('NabuEdit beenden', 'Quit NabuEdit'), text)) await appWindow.destroy();
+    if (await mayDiscardAll(t('NabuEdit beenden', 'Quit NabuEdit'))) await appWindow.destroy();
   } finally {
     askingToQuit = false;
   }
@@ -1153,3 +1168,6 @@ await appWindow.onFocusChanged(({ payload: focused }) => {
 window.setInterval(() => void checkFiles(), CHECK_INTERVAL_MS);
 await listen('open-requests', () => void openRequests());
 await openRequests();
+if (settings.updateCheck === 'ask') remember({ updateCheck: (await askUpdateCheck()) ? 'on' : 'off' });
+// Without a connection there is simply nothing to offer.
+if (settings.updateCheck === 'on') updates.check().catch((error: unknown) => console.warn('updates', error));
