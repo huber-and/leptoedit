@@ -2,6 +2,9 @@
 // Loaded in development only; `window.__mock` lets a test script steer dialogs and files.
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 
+/** The ids of the menu entries by their resource number. */
+const menuIds: string[] = [];
+
 const mock = {
   files: new Map<string, Uint8Array>(),
   /** Set an entry to pretend another program wrote the file. */
@@ -12,6 +15,8 @@ const mock = {
   recentMenu: [] as Array<{ text?: string; handler?: { onmessage: (id: string) => void } }>,
   /** Entries of the menu created last, for example the context menu of a tab. */
   lastMenu: [] as unknown[],
+  /** Commands that are disabled in the menu of the app. */
+  disabledInMenu: new Set<string>(),
   clipboard: '',
   /** Objects by context and namespace. */
   kube: {
@@ -186,7 +191,12 @@ mockIPC(
         return mock.openRequests.splice(0);
       case 'plugin:menu|new':
         if (args.kind === 'Menu') mock.lastMenu = args.options?.items ?? [];
-        return [Math.floor(Math.random() * 1e9), args.options?.id ?? 'x'];
+        menuIds.push(args.options?.id ?? 'x');
+        return [menuIds.length - 1, menuIds.at(-1)];
+      case 'plugin:menu|set_enabled':
+        if (args.enabled) mock.disabledInMenu.delete(menuIds[args.rid]!);
+        else mock.disabledInMenu.add(menuIds[args.rid]!);
+        return null;
       default:
         return null;
     }

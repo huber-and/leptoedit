@@ -10,6 +10,9 @@ export type CommandId =
   | 'editEntry' | 'writeEntry' | 'kubeBackups'
   | 'nextTab' | 'previousTab' | 'toggleWrap' | 'hex' | 'zoomIn' | 'zoomOut' | 'zoomReset' | 'palette';
 
+/** Which commands can do something right now. Those that are missing always can. */
+export type CommandStates = Partial<Record<CommandId, boolean>>;
+
 export interface Command {
   readonly label: string;
   /** Tauri accelerator syntax. */

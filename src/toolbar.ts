@@ -1,5 +1,5 @@
 import { t } from './i18n';
-import { COMMANDS, isMac, type CommandId } from './commands';
+import { COMMANDS, isMac, type CommandId, type CommandStates } from './commands';
 import { element } from './statusbar';
 
 interface Item {
@@ -63,8 +63,8 @@ export class Toolbar {
     this.buttons.get(id)!.setAttribute('aria-pressed', String(pressed));
   }
 
-  setEnabled(states: Partial<Record<CommandId, boolean>>): void {
-    for (const [id, enabled] of Object.entries(states)) this.buttons.get(id as CommandId)!.disabled = !enabled;
+  setEnabled(states: CommandStates): void {
+    for (const [id, button] of this.buttons) button.disabled = states[id] === false;
   }
 }
 

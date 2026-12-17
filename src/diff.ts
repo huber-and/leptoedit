@@ -62,6 +62,14 @@ export class Comparison {
     return [this.left, this.right];
   }
 
+  get canFormat(): boolean {
+    return !(this.left.readOnly && this.right.readOnly);
+  }
+
+  get canSave(): boolean {
+    return this.sources.some(({ ownedByComparison, readOnly, inCluster }) => !ownedByComparison && !readOnly && !inCluster);
+  }
+
   uses(model: monaco.editor.ITextModel): boolean {
     return this.left.model === model || this.right.model === model;
   }
@@ -193,9 +201,9 @@ export class CompareDialog {
     this.titles.textContent = `${left.title} ↔ ${right.title}`;
     this.titles.title = this.titles.textContent;
     this.editor.updateOptions({ readOnly: right.readOnly ?? false, originalEditable: !left.readOnly });
-    this.formatButton.disabled = Boolean(left.readOnly && right.readOnly);
+    this.formatButton.disabled = !comparison.canFormat;
     // Only a tab can be saved, and only if the comparison may change it.
-    this.saveButton.disabled = comparison.sources.every(({ ownedByComparison, readOnly, inCluster }) => ownedByComparison || readOnly || inCluster);
+    this.saveButton.disabled = !comparison.canSave;
     this.copyButtons.right.disabled = left.readOnly ?? false;
     this.copyButtons.left.disabled = right.readOnly ?? false;
     // Not modal for the browser: Monaco and the native questions need to work above it.

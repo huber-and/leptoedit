@@ -4,11 +4,11 @@ import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { errorText, type App } from './app';
 import { createAppearance } from './appearance';
-import { COMMANDS, Dispatcher, type CommandId } from './commands';
+import { COMMANDS, Dispatcher, type CommandId, type CommandStates } from './commands';
 import { createComparing } from './comparing';
 import { detectLanguage, type LanguageId } from './detect';
 import { askUpdateCheck, confirmDiscard } from './dialogs';
-import { CompareDialog, describeFormatError } from './diff';
+import { CompareDialog, type Comparison, describeFormatError } from './diff';
 import { createDocumentView } from './document-view';
 import { createDocuments, type Documents } from './documents';
 import { pickFiles, readSettingsText, writeSettings } from './files';
@@ -21,13 +21,13 @@ import { Kube } from './kube';
 import { createKubeEdit } from './kube-edit';
 import { createKubeTabs } from './kube-tabs';
 import { canFollow, createLogs, isLog } from './logs';
-import { installMenu, showTabMenu } from './menu';
+import { installMenu, MenuStates, showTabMenu } from './menu';
 import { modelText, monaco, setupMonaco } from './monaco-setup';
 import { RecentFiles } from './recent';
 import { DEFAULT_SETTINGS, parseSettings, type Settings } from './settings';
 import { editSettings } from './settings-dialog';
 import { StatusBar } from './statusbar';
-import { isLocked, Tabs, type FileTab } from './tabs';
+import { hasUnsavedText, isLocked, Tabs, type FileTab } from './tabs';
 import { createTextActions } from './text-actions';
 import { Toolbar } from './toolbar';
 import { decodeBase64, decodeUrl, encodeBase64 } from './transform';
@@ -67,6 +67,12 @@ const statusBar = new StatusBar(byId('statusbar'), {
 });
 
 const toolbar = new Toolbar(byId('toolbar'), run);
+const menuStates = new MenuStates();
+/** The commands that work while the comparison is open. */
+const IN_COMPARISON: ReadonlySet<CommandId> = new Set([
+  'close', 'save', 'undo', 'redo', 'find', 'replace', 'format', 'formatBoth', 'toggleLayout', 'nextDiff', 'previousDiff',
+  'toggleWrap', 'zoomIn', 'zoomOut', 'zoomReset', 'palette',
+]);
 
 const formatOptions = (): FormatOptions => ({
   tabSize: app.settings.tabSize,
@@ -130,6 +136,7 @@ const tabs = new Tabs(byId('tabbar'), byId('tablist') as HTMLSelectElement, {
     updateStatus();
   },
   onRemoved: (tab) => {
+    updateStatus();
     if (!tab.path) return;
     // Lets `nabuedit --wait` return, unless the file only moved to the other view.
     if (!tabs.all.some(({ path }) => path === tab.path)) void invoke('release_waiters', { path: tab.path });
@@ -195,25 +202,59 @@ function activateTab(tab: FileTab, previous: FileTab | undefined): void {
   updateStatus();
 }
 
+/** Commands that do nothing in the active tab, for the toolbar and the menu alike. */
+function commandStates(): CommandStates {
+  const tab = tabs.active;
+  const document = tab.kind === 'document' ? tab : undefined;
+  const language = document?.model.getLanguageId() as LanguageId | undefined;
+  const fromCluster = document?.origin !== undefined;
+  const editable = document !== undefined && !isLocked(document);
+  const structured = (language === 'json' || language === 'yaml') && editable;
+  return {
+    save: !fromCluster && !document?.follower,
+    reload: tab.outdated === true || fromCluster,
+    closeOthers: tabs.all.length > 1,
+    replace: document !== undefined,
+    palette: document !== undefined,
+    format: language !== undefined && canFormat(language) && editable,
+    minify: language === 'json' && editable,
+    sortKeys: structured,
+    sortKeysBy: structured,
+    sortLevel: structured,
+    convert: structured,
+    base64Encode: editable,
+    base64Decode: editable,
+    urlEncode: editable,
+    urlDecode: editable,
+    jwtDecode: document !== undefined,
+    filter: document !== undefined,
+    foldTraces: language === 'log',
+    readableLog: language === 'log',
+    follow: document !== undefined && canFollow(document),
+    compareTabs: tabs.all.length > 1,
+    compareClipboard: document !== undefined,
+    formatBoth: false,
+    toggleLayout: false,
+    nextDiff: false,
+    previousDiff: false,
+    editEntry: document?.origin?.key !== undefined,
+    writeEntry: document?.editing !== undefined && hasUnsavedText(document),
+  };
+}
+
+/** The comparison has its own set of commands, see `run`. */
+function comparisonStates({ canFormat, canSave }: Comparison): CommandStates {
+  const ids = Object.keys(COMMANDS) as CommandId[];
+  return { ...Object.fromEntries(ids.map((id) => [id, id === 'quit' || IN_COMPARISON.has(id)])), save: canSave, format: canFormat, formatBoth: canFormat };
+}
+
 function updateStatus(): void {
   const tab = tabs.active;
   const language = tab.kind === 'document' ? (tab.model.getLanguageId() as LanguageId) : undefined;
-  const fromCluster = tab.kind === 'document' && tab.origin !== undefined;
-  const locked = tab.kind === 'document' && isLocked(tab);
   kubeEdit.updateBar();
-  toolbar.setEnabled({
-    save: !fromCluster,
-    reload: tab.outdated === true || fromCluster,
-    format: language !== undefined && canFormat(language) && !locked,
-    minify: language === 'json' && !locked,
-    sortKeys: (language === 'json' || language === 'yaml') && !locked,
-    filter: language !== undefined,
-    foldTraces: language === 'log',
-    readableLog: language === 'log',
-    follow: tab.kind === 'document' && canFollow(tab),
-    compareTabs: tabs.all.length > 1,
-    compareClipboard: language !== undefined,
-  });
+  const states = commandStates();
+  toolbar.setEnabled(states);
+  menuStates.set(comparing.current ? comparisonStates(comparing.current) : states);
   toolbar.setPressed('hex', tab.kind === 'hex');
   toolbar.setPressed('filter', tab.kind === 'document' && tab.filter !== undefined);
   toolbar.setPressed('foldTraces', language === 'log' && tab.kind === 'document' && tab.tracesFolded === true);
@@ -351,11 +392,6 @@ const ACTIONS: Record<CommandId, () => unknown> = {
   palette: () => (comparing.current || tabs.active.kind !== 'hex') && editorAction('editor.action.quickCommand'),
 };
 
-const IN_COMPARISON: ReadonlySet<CommandId> = new Set([
-  'close', 'save', 'undo', 'redo', 'find', 'replace', 'format', 'formatBoth', 'toggleLayout', 'nextDiff', 'previousDiff',
-  'toggleWrap', 'zoomIn', 'zoomOut', 'zoomReset', 'palette',
-]);
-
 function run(id: CommandId): void {
   // Commands must not act on the page behind an open dialog.
   if (id !== 'quit' && document.querySelector('dialog[open]:not(#compare)')) return;
@@ -425,7 +461,7 @@ await getCurrentWebview().onDragDropEvent(({ payload }) => {
 await loadSettings();
 const reportError = (error: unknown) => statusBar.error(errorText(error));
 const recentFiles = new RecentFiles(
-  await installMenu((id) => dispatcher.fromMenu(id), {
+  await installMenu((id) => dispatcher.fromMenu(id), menuStates, {
     onOpen: (path) => void documents.openRecent(path).catch(reportError),
     onClear: () => void recentFiles.clear().catch(reportError),
   }),

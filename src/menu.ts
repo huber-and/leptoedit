@@ -1,8 +1,35 @@
 import { t } from './i18n';
-import { Menu, PredefinedMenuItem, Submenu } from '@tauri-apps/api/menu';
-import { COMMANDS, isMac, type CommandId } from './commands';
+import { Menu, MenuItem, PredefinedMenuItem, Submenu } from '@tauri-apps/api/menu';
+import { COMMANDS, isMac, type CommandId, type CommandStates } from './commands';
 
 type Entry = CommandId | '-' | PredefinedMenuItem | Submenu;
+
+/** Enables and disables the commands of the menu. Only what changes is sent to the system. */
+export class MenuStates {
+  private readonly items = new Map<CommandId, { item: MenuItem; enabled: boolean }>();
+  private wanted: CommandStates = {};
+  private update = Promise.resolve();
+
+  add(id: CommandId, item: MenuItem): void {
+    this.items.set(id, { item, enabled: true });
+  }
+
+  set(states: CommandStates): void {
+    this.wanted = states;
+    this.apply();
+  }
+
+  /** The menu is built after the first states are known. */
+  apply(): void {
+    for (const [id, entry] of this.items) {
+      const enabled = this.wanted[id] !== false;
+      if (entry.enabled === enabled) continue;
+      entry.enabled = enabled;
+      // One after the other, so that the last state wins.
+      this.update = this.update.then(() => entry.item.setEnabled(enabled)).catch((error: unknown) => console.warn('menu', error));
+    }
+  }
+}
 
 export interface RecentMenu {
   show(files: ReadonlyArray<{ path: string; label: string }>): Promise<void>;
@@ -10,17 +37,20 @@ export interface RecentMenu {
 
 export async function installMenu(
   run: (id: CommandId) => void,
+  states: MenuStates,
   recentHandlers: { onOpen: (path: string) => void; onClear: () => void },
 ): Promise<RecentMenu> {
-  const submenu = (text: string, entries: Entry[]) =>
+  const submenu = async (text: string, entries: Entry[]) =>
     Submenu.new({
       text,
-      items: entries.map((entry) => {
+      items: await Promise.all(entries.map(async (entry) => {
         if (entry === '-') return { item: 'Separator' as const };
         if (typeof entry !== 'string') return entry;
         const { label, keys } = COMMANDS[entry];
-        return { id: entry, text: label, accelerator: keys, action: () => run(entry) };
-      }),
+        const item = await MenuItem.new({ id: entry, text: label, accelerator: keys, action: () => run(entry) });
+        states.add(entry, item);
+        return item;
+      })),
     });
   type Predefined = NonNullable<Parameters<typeof PredefinedMenuItem.new>[0]>['item'];
   const predefined = (item: Predefined, text: string) => PredefinedMenuItem.new({ item, text });
@@ -73,6 +103,7 @@ export async function installMenu(
     menus.push(await submenu(t('Hilfe', 'Help'), ['checkUpdates', '-', about]));
   }
   await (await Menu.new({ items: menus })).setAsAppMenu();
+  states.apply();
 
   let update = Promise.resolve();
   const fill: RecentMenu['show'] = async (files) => {

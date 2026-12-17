@@ -88,6 +88,7 @@ export function createComparing(app: App, parts: {
     statusBar.clear();
     statusBar.showComparison(undefined);
     compareDialog.show(comparison);
+    updateStatus();
   }
 
   /** Returns false when the user wants to keep the comparison. */
