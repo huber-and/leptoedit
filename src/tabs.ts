@@ -5,7 +5,7 @@ import type { HexDocument } from './hex-document';
 import { initialHexState, type HexViewState } from './hex-view';
 import type { FilteredView, FilterInput } from './log-view';
 import type { KubeContent } from './kube';
-import { describeObject, titleOf, type KubeSource } from './kube-text';
+import { describeObject, isLogRef, titleOf, type KubeSource } from './kube-text';
 import type { LogPosition } from './pod-log';
 import { monaco } from './monaco-setup';
 import { element } from './statusbar';
@@ -164,11 +164,11 @@ export class Tabs {
   }
 
   addObject(origin: KubeSource, { text, position }: KubeContent): DocumentTab {
-    const { kind, key } = origin;
+    const { key } = origin;
     const tab = this.addDocument(text, { title: titleOf(origin) });
     tab.origin = origin;
     tab.position = position;
-    const language = kind === 'Pod' ? 'log' : key === undefined ? 'yaml' : (languageFromFileName(key) ?? detectLanguage(text));
+    const language = isLogRef(origin) ? 'log' : key === undefined ? 'yaml' : (languageFromFileName(key) ?? detectLanguage(text));
     this.setLanguage(tab, language, true);
     this.markSaved(tab, currentVersion(tab));
     return tab;

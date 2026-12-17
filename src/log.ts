@@ -12,6 +12,7 @@ export const logTokens: monaco.languages.IMonarchLanguage = {
       [/^\s+at .*$/, 'log.trace'],
       [/^\s*(?:Caused by|Suppressed):.*$/, 'log.error'],
       [/^\s*\.{3} \d+ (?:more|common frames omitted).*$/, 'log.trace'],
+      [/^[\w./-]+ │(?= )/, 'log.logger'],
       [TIMESTAMP, 'log.time'],
       [/\b(?:FATAL|CRITICAL|SEVERE|SCHWERWIEGEND|ERROR|ERR|fatal|critical|error)\b/, 'log.error'],
       [/\b(?:WARNING|WARNUNG|WARN|warning|warn)\b/, 'log.warn'],

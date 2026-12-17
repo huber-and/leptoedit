@@ -1,11 +1,11 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { t } from './i18n';
-import { entryText, entries, isBinary, objectText, type KubeObject, type KubeRef, type KubeSource, type PodLogRef } from './kube-text';
-import { PodLogReader, type LogPosition } from './pod-log';
+import { entryText, entries, isBinary, objectText, type KubeObject, type DeploymentLogRef, type KubeLogRef, type KubeRef, type KubeSource, type PodLogRef, isLogRef } from './kube-text';
+import { GroupLogReader, PodLogReader, sinceOf, type LogPosition, type LogReader } from './pod-log';
 import type { Settings } from './settings';
 import { encodeBase64 } from './transform';
 
-export type { KubeRef, KubeSource, PodLogRef };
+export type { DeploymentLogRef, KubeLogRef, KubeRef, KubeSource, PodLogRef };
 
 /** What a tab shows, and for a log how far it goes. */
 export interface KubeContent {
@@ -16,7 +16,16 @@ export interface KubeContent {
 export interface KubePod {
   readonly name: string;
   readonly state: string;
-  readonly containers: ReadonlyArray<{ readonly name: string; readonly init: boolean; readonly restarts: number; readonly previous: boolean }>;
+  readonly containers: ReadonlyArray<{ readonly name: string; readonly init: boolean; readonly restarts: number; readonly previous: boolean; /** When the current run began. */ readonly started: string | null }>;
+}
+
+export interface KubeDeployment {
+  readonly name: string;
+  readonly ready: number;
+  readonly wanted: number;
+  readonly selector: string;
+  /** Per pod. */
+  readonly containers: number;
 }
 
 /** The numbers must not repeat after the page was loaded again. */
@@ -61,19 +70,27 @@ export class Kube {
     return this.call('kube_names', { ...place });
   }
 
-  pods(context: string, namespace: string): Promise<KubePod[]> {
-    return this.call('kube_pods', { context, namespace });
+  pods(context: string, namespace: string, selector?: string): Promise<KubePod[]> {
+    return this.call('kube_pods', { context, namespace, selector: selector ?? null });
+  }
+
+  deployments(context: string, namespace: string): Promise<KubeDeployment[]> {
+    return this.call('kube_deployments', { context, namespace });
+  }
+
+  logReader(ref: KubeLogRef, position?: LogPosition): LogReader {
+    return ref.kind === 'Pod' ? new PodLogReader(position) : new GroupLogReader(ref.name, ref.severalContainers, position);
   }
 
   async read(source: KubeSource): Promise<KubeContent> {
-    if (source.kind !== 'Pod') return { text: await this.text(source) };
-    const reader = new PodLogReader();
+    if (!isLogRef(source)) return { text: await this.text(source) };
+    const reader = this.logReader(source);
     const text = reader.read(await this.call<string>('kube_log', { request: this.logRequest(source, this.settings().podLogLines) }));
     return { text, position: reader.position };
   }
 
   /** Reports new lines, with times, until the returned function is called. After `onEnd` it has to be called as well. */
-  followLog(ref: PodLogRef, position: LogPosition | undefined, handlers: {
+  followLog(ref: KubeLogRef, position: LogPosition | undefined, handlers: {
     onText: (text: string) => void;
     onEnd: (problem: string | null) => void;
     onFailed: (error: unknown) => void;
@@ -90,8 +107,10 @@ export class Kube {
     return () => void started.then(() => invoke('kube_unfollow', { id })).catch(() => undefined);
   }
 
-  private logRequest({ context, namespace, name, container, previous }: PodLogRef, tail: number, position?: LogPosition) {
-    return { context, namespace, pod: name, container, previous, tail, since: position?.time ?? null };
+  private logRequest(ref: KubeLogRef, tail: number, position?: LogPosition) {
+    const { context, namespace, name } = ref;
+    const target = ref.kind === 'Pod' ? { pod: { name, container: ref.container, previous: ref.previous } } : { selector: ref.selector };
+    return { context, namespace, target, tail, since: position ? sinceOf(position) : null };
   }
 
   /** The keys of the entries of an object. */

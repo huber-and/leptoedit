@@ -117,6 +117,7 @@ fn main() {
             kube::kube_object,
             kube::kube_write,
             kube_logs::kube_pods,
+            kube_logs::kube_deployments,
             kube_logs::kube_log,
             kube_logs::kube_follow,
             kube_logs::kube_unfollow,

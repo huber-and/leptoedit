@@ -1,13 +1,13 @@
 import { errorText, type App } from './app';
-import type { PodLogRef } from './kube-text';
+import { isLogRef, type KubeLogRef } from './kube-text';
 import type { DocumentView } from './document-view';
 import { readStamp } from './files';
 import { Follower } from './follow';
 import { t } from './i18n';
 import { MAX_LOG_LINES, type Kube } from './kube';
+import { LogFollower } from './log-follower';
 import { FilteredView, toLogFilter, type FilterBar, type FilterInput } from './log-view';
 import { monaco } from './monaco-setup';
-import { PodFollower } from './pod-follower';
 import { currentVersion, hasUnsavedText, type DocumentTab } from './tabs';
 import { encodeText } from './text-codec';
 
@@ -85,7 +85,7 @@ export function createLogs(app: App, view: DocumentView, filterBar: FilterBar, k
     const follow = tab.follower === undefined;
     if (follow && !canFollow(tab)) {
       return statusBar.info(
-        tab.origin?.kind === 'Pod'
+        isLogRef(tab.origin)
           ? t('Der vorherige Lauf ist beendet, es kommen keine neuen Zeilen.', 'The previous run has ended, so there will be no new lines.')
           : t('Mitlesen geht nur bei Dateien und Logs von Pods.', 'Only files and logs of pods can be followed.'),
       );
@@ -129,7 +129,7 @@ export function createLogs(app: App, view: DocumentView, filterBar: FilterBar, k
   }
 
   function startFollowing(tab: DocumentTab, checkHead = true): void {
-    if (tab.origin?.kind === 'Pod') return startFollowingPod(tab, tab.origin);
+    if (isLogRef(tab.origin)) return startFollowingPod(tab, tab.origin);
     tab.outdated = false;
     const start = tab.model.getLineContent(1).slice(0, 200).replace(/[\uD800-\uDBFF]$/, '');
     const head = checkHead ? encodeText([start], tab.encoding) : undefined;
@@ -155,8 +155,8 @@ export function createLogs(app: App, view: DocumentView, filterBar: FilterBar, k
     const failed = (error: unknown) => followingFailed(tab, error);
   }
 
-  function startFollowingPod(tab: DocumentTab, ref: PodLogRef): void {
-    tab.follower = new PodFollower(kube, ref, tab.position, {
+  function startFollowingPod(tab: DocumentTab, ref: KubeLogRef): void {
+    tab.follower = new LogFollower(kube, ref, tab.position, {
       onText: (text, position) => {
         tab.position = position;
         appendLines(tab, text, true);
@@ -249,9 +249,10 @@ export function createLogs(app: App, view: DocumentView, filterBar: FilterBar, k
   return { applyFilter, toggleFilter, closeFilter, toggleTraces, toggleFollow, shouldFollow, applyLogSwitches, updateGrowingFilter, startFollowing, stopFollowing, replaceContent, appendLines };
 }
 
-/** A file, or the running container of a pod. */
+/** A file, the running container of a pod, or a deployment. */
 export function canFollow(tab: DocumentTab): boolean {
-  return tab.origin?.kind === 'Pod' ? !tab.origin.previous : tab.path !== undefined && tab.stamp !== undefined;
+  if (isLogRef(tab.origin)) return tab.origin.kind === 'Deployment' || !tab.origin.previous;
+  return tab.path !== undefined && tab.stamp !== undefined;
 }
 
 export function isLog(tab: DocumentTab): boolean {

@@ -33,15 +33,25 @@ const mock = {
   } as Record<string, Record<string, Array<{ kind: string; metadata: { name: string }; type?: string; data?: Record<string, string> }>>>,
   pods: {
     default: [
-      { name: 'shop-7d9f-x2k4', state: 'Running', containers: [{ name: 'app', init: false, restarts: 3, previous: true }] },
+      { name: 'shop-7d9f-x2k4', state: 'Running', containers: [{ name: 'app', init: false, restarts: 3, previous: true, started: null }] },
+      { name: 'shop-7d9f-p7m2', state: 'Running', containers: [{ name: 'app', init: false, restarts: 0, previous: false, started: null }] },
       { name: 'web-5c6b-q8zt', state: 'CrashLoopBackOff', containers: [
-        { name: 'nginx', init: false, restarts: 0, previous: false }, { name: 'proxy', init: false, restarts: 0, previous: false }, { name: 'migrate', init: true, restarts: 0, previous: false },
+        { name: 'nginx', init: false, restarts: 0, previous: false, started: null }, { name: 'proxy', init: false, restarts: 0, previous: false, started: null }, { name: 'migrate', init: true, restarts: 0, previous: false, started: null },
       ] },
     ],
-  } as Record<string, unknown[]>,
+  } as Record<string, Array<{ name: string; state: string; containers: unknown[] }>>,
   /** Logs by container, with times in front. The key of the earlier run ends with `-previous`. */
   podLogs: {
     app: '2026-12-16T10:00:00.1Z 2026-12-16 10:00:00.100 INFO [main] shop.App started\n2026-12-16T10:00:01.5Z 2026-12-16 10:00:01.500 ERROR [http-1] shop.Order failed\n2026-12-16T10:00:01.5Z java.lang.IllegalStateException: no stock\n2026-12-16T10:00:01.5Z \tat shop.Order.place(Order.java:42)\n',
+    // One pod after the other, as kubectl does it.
+    'app=shop': [
+      ['7d9f-x2k4', '10:00:00.1Z 2026-12-16 10:00:00.100 INFO [main] shop.App started'],
+      ['7d9f-x2k4', '10:00:01.5Z 2026-12-16 10:00:01.500 ERROR [http-1] shop.Order failed'],
+      ['7d9f-x2k4', '10:00:01.5Z java.lang.IllegalStateException: no stock'],
+      ['7d9f-x2k4', '10:00:01.7Z \tat shop.Order.place(Order.java:42)'],
+      ['7d9f-p7m2', '10:00:00.3Z 2026-12-16 10:00:00.300 INFO [main] shop.App started'],
+      ['7d9f-p7m2', '10:00:01.6Z 2026-12-16 10:00:01.600 WARN [http-4] shop.Order slow'],
+    ].map(([pod, line]) => `[pod/shop-${pod}/app] 2026-12-16T${line}\n`).join(''),
     'app-previous': '2026-12-16T09:00:00Z 2026-12-16 09:00:00.000 ERROR [main] shop.App out of memory\n',
   } as Record<string, string>,
   follows: new Map<number, { send: (event: unknown) => void; request: Record<string, unknown> }>(),
@@ -126,9 +136,11 @@ mockIPC(
         return JSON.stringify(object);
       }
       case 'kube_pods':
-        return mock.pods[args.namespace] ?? [];
+        return (mock.pods[args.namespace] ?? []).filter(({ name }) => !args.selector || name.startsWith(args.selector.split('=')[1]));
+      case 'kube_deployments':
+        return args.namespace === 'default' ? [{ name: 'shop', ready: 2, wanted: 2, selector: 'app=shop', containers: 1 }] : [];
       case 'kube_log':
-        return mock.podLogs[args.request.container + (args.request.previous ? '-previous' : '')] ?? '';
+        return mock.podLogs[args.request.target.selector ?? args.request.target.pod.container + (args.request.target.pod.previous ? '-previous' : '')] ?? '';
       case 'kube_follow':
         mock.follows.set(args.id, { send: (event) => args.channel.onmessage(event), request: args.request });
         return null;

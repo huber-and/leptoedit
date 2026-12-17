@@ -91,13 +91,17 @@ function isJsonContainer(text: string): boolean {
 const LOG_LINE =
   /^(?:\[?(?:\d{4}[-/.]\d\d[-/.]\d\d[T ]\d\d:\d\d|\d\d-[^\s\d-]{3,5}-\d{4} \d\d:\d\d|\d\d\.\d\d\.\d{4} \d\d:\d\d|[A-Z][a-z]{2} +\d{1,2} \d\d:\d\d:\d\d|\d\d:\d\d:\d\d)|\[?(?:TRACE|DEBUG|INFO|WARN|WARNING|ERROR|FATAL|INFORMATION|WARNUNG|SCHWERWIEGEND)\b|\S+ \S+ \S+ \[\d\d\/[A-Z][a-z]{2}\/\d{4}:)/;
 
-export function startsLogEntry(line: string): boolean {
+/** The name of a pod that a log of several pods has in front of each entry. */
+const SOURCE_NAME = /^[\w.\/-]+ │ /;
+
+export function startsLogEntry(text: string): boolean {
+  const line = text.replace(SOURCE_NAME, '');
   return LOG_LINE.test(line) || /^\{.*\}\s*$/.test(line);
 }
 
 /** Most unindented lines start with a time or level, or the text is a series of JSON objects. */
 function looksLikeLog(text: string): boolean {
-  const lines = text.split(/\r?\n/, 60).filter((line) => /^\S/.test(line));
+  const lines = text.split(/\r?\n/, 60).filter((line) => /^\S/.test(line)).map((line) => line.replace(SOURCE_NAME, ''));
   const logLines = lines.filter((line) => LOG_LINE.test(line)).length;
   if (logLines > 0 && logLines >= lines.length / 2) return true;
   return lines.length > 1 && lines.every((line) => /^\{.*\}$/.test(line) && isJsonContainer(line));

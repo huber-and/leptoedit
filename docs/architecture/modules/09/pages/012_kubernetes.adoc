@@ -37,6 +37,11 @@ for the active tab only, as with files. `kubectl` puts the time in front of each
 so that a tab goes on where it was after it was hidden, the container was restarted or the connection was lost. A long
 log drops its oldest lines. Logs stay in memory. Of a pod, only names, state and containers reach the page.
 
+A *deployment* opens as the common log of its pods, read with its selector. The page merges the lines by time and puts the name of the pod in
+front of each entry. A stack trace stays in one piece and without names, so colours, folding and filters work as usual. `kubectl`
+only follows the pods that run when it starts. So the page asks for the pods every ten seconds and starts it again when they
+have changed.
+
 A manifest beside a whole object is brought into the same form, any other text is compared as it is.
 
 `kubectl` is searched in the `PATH` and the usual folders, since apps started from the Finder do not get the `PATH` of the

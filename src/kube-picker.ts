@@ -1,6 +1,6 @@
 import { errorText } from './app';
 import { t } from './i18n';
-import type { Kube, KubeContexts, KubePod, KubeRef, KubeSource, PodLogRef } from './kube';
+import type { Kube, KubeContexts, KubeDeployment, KubePod, KubeRef, KubeSource, PodLogRef } from './kube';
 import { KUBE_KINDS, type KubeKind } from './kube-text';
 import { element } from './statusbar';
 import { Tree, type TreeChildren, type TreeNode } from './tree';
@@ -78,7 +78,7 @@ export function pickKubeObjects<T>(kube: Kube, config: KubeContexts, load: (refs
   });
 }
 
-const groupLabel = (kind: KubeKind | 'Pod') => `${kind}s`;
+const groupLabel = (kind: KubeKind | 'Pod' | 'Deployment') => `${kind}s`;
 
 /** Contexts with their namespaces, kinds and names, and below these the entries or containers. */
 function contexts(kube: Kube, config: KubeContexts): TreeNode<KubeSource>[] {
@@ -97,10 +97,15 @@ function contexts(kube: Kube, config: KubeContexts): TreeNode<KubeSource>[] {
     icon: 'package',
     load: async () => ({ nodes: (await kube.pods(context, namespace)).map((pod) => podNode({ context, namespace }, pod)) }),
   });
+  const deployments = (context: string, namespace: string): TreeNode<KubeSource> => ({
+    label: groupLabel('Deployment'),
+    icon: 'layers',
+    load: async () => ({ nodes: (await kube.deployments(context, namespace)).map((deployment) => deploymentNode(kube, { context, namespace }, deployment)) }),
+  });
   const namespace = (context: string, name: string): TreeNode<KubeSource> => ({
     label: name,
     icon: 'symbol-namespace',
-    load: () => Promise.resolve({ nodes: [...KUBE_KINDS.map((kind) => group({ context, namespace: name, kind })), pods(context, name)] }),
+    load: () => Promise.resolve({ nodes: [...KUBE_KINDS.map((kind) => group({ context, namespace: name, kind })), pods(context, name), deployments(context, name)] }),
   });
   return config.contexts.map(({ name: context, namespace: usual }) => ({
     label: context,
@@ -135,5 +140,15 @@ function podNode(place: { context: string; namespace: string }, { name, state, c
         ...(container.previous ? [{ label: `${container.name}, ${t('vorheriger Lauf', 'previous run')}`, icon: 'history', value: log(container.name, true) }] : []),
       ]),
     }),
+  };
+}
+
+/** Ticked itself, it stands for the common log of its pods, which lie below it. */
+function deploymentNode(kube: Kube, place: { context: string; namespace: string }, { name, ready, wanted, selector, containers }: KubeDeployment): TreeNode<KubeSource> {
+  return {
+    label: name,
+    detail: t(`${ready} von ${wanted} bereit`, `${ready} of ${wanted} ready`),
+    value: { ...place, kind: 'Deployment', name, selector, severalContainers: containers > 1 },
+    load: async () => ({ nodes: (await kube.pods(place.context, place.namespace, selector)).map((pod) => podNode(place, pod)) }),
   };
 }

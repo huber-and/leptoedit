@@ -30,14 +30,24 @@ impl Follows {
 pub struct LogRequest {
     context: String,
     namespace: String,
-    pod: String,
-    container: String,
-    /// The run before the last restart.
-    previous: bool,
+    target: Target,
     /// At most this many lines, counted from the end.
     tail: u32,
     /// RFC 3339. The server ignores fractions of a second.
     since: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Target {
+    Pod {
+        name: String,
+        container: String,
+        /// The run before the last restart.
+        previous: bool,
+    },
+    /// All containers of the pods with these labels.
+    Selector(String),
 }
 
 /// Names, states and containers. The rest of a pod, such as its environment, is not passed on.
@@ -47,11 +57,32 @@ pub fn kube_pods(
     kubeconfig: String,
     context: String,
     namespace: String,
+    selector: Option<String>,
 ) -> Result<Vec<Value>, String> {
-    let args = reading(&context, Some(&namespace), "pods", "--output=json");
+    let mut args = reading(&context, Some(&namespace), "pods", "--output=json");
+    args.extend(selector.map(|selector| format!("--selector={selector}")));
     let pods = run(&kubectl, &kubeconfig, &args, None, TIMEOUT)?;
     let pods: Value = serde_json::from_str(&pods).map_err(|error| error.to_string())?;
     Ok(list(&pods["items"]).map(pod).collect())
+}
+
+#[tauri::command(async)]
+pub fn kube_deployments(
+    kubectl: String,
+    kubeconfig: String,
+    context: String,
+    namespace: String,
+) -> Result<Vec<Value>, String> {
+    let args = reading(
+        &context,
+        Some(&namespace),
+        "deployments.apps",
+        "--output=json",
+    );
+    let deployments = run(&kubectl, &kubeconfig, &args, None, TIMEOUT)?;
+    let deployments: Value =
+        serde_json::from_str(&deployments).map_err(|error| error.to_string())?;
+    Ok(list(&deployments["items"]).map(deployment).collect())
 }
 
 /// The lines with their times in front.
@@ -114,16 +145,30 @@ pub fn kube_unfollow(follows: State<Follows>, id: u32) {
 fn log_args(request: &LogRequest) -> Vec<String> {
     let mut args = vec![
         "logs".into(),
-        // The prefix keeps a name from being taken for an option.
-        format!("pod/{}", request.pod),
-        format!("--container={}", request.container),
         format!("--context={}", request.context),
         format!("--namespace={}", request.namespace),
         format!("--tail={}", request.tail),
         "--timestamps".into(),
     ];
-    if request.previous {
-        args.push("--previous".into());
+    match &request.target {
+        Target::Pod {
+            name,
+            container,
+            previous,
+        } => {
+            // The prefix keeps a name from being taken for an option.
+            args.push(format!("pod/{name}"));
+            args.push(format!("--container={container}"));
+            args.extend(previous.then(|| "--previous".into()));
+        }
+        Target::Selector(selector) => args.extend([
+            format!("--selector={selector}"),
+            "--all-containers".into(),
+            "--prefix".into(),
+            "--max-log-requests=100".into(),
+            // One container that does not run yet must not end the others.
+            "--ignore-errors".into(),
+        ]),
     }
     args.extend(
         request
@@ -177,6 +222,7 @@ fn pod(pod: &Value) -> Value {
                 "init": init,
                 "restarts": state.map_or(0, |s| s["restartCount"].as_u64().unwrap_or(0)),
                 "previous": state.is_some_and(|s| !s["lastState"]["terminated"].is_null()),
+                "started": state.map(|s| &s["state"]["running"]["startedAt"]),
             })
         };
         list(&pod["spec"][key]).map(describe).collect()
@@ -200,6 +246,36 @@ fn pod(pod: &Value) -> Value {
     })
 }
 
+fn deployment(deployment: &Value) -> Value {
+    let template = &deployment["spec"]["template"]["spec"];
+    json!({
+        "name": deployment["metadata"]["name"],
+        "ready": deployment["status"]["readyReplicas"].as_u64().unwrap_or(0),
+        "wanted": deployment["spec"]["replicas"].as_u64().unwrap_or(1),
+        "selector": selector(&deployment["spec"]["selector"]),
+        "containers": list(&template["containers"]).len() + list(&template["initContainers"]).len(),
+    })
+}
+
+/// In the form that kubectl takes.
+fn selector(selector: &Value) -> String {
+    let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
+    let labels = selector["matchLabels"].as_object();
+    let labels = labels.into_iter().flatten();
+    let labels = labels.map(|(key, value)| format!("{key}={}", text(value)));
+    let expressions = list(&selector["matchExpressions"]).map(|expression| {
+        let key = text(&expression["key"]);
+        let values: Vec<String> = list(&expression["values"]).map(text).collect();
+        match expression["operator"].as_str() {
+            Some("In") => format!("{key} in ({})", values.join(",")),
+            Some("NotIn") => format!("{key} notin ({})", values.join(",")),
+            Some("DoesNotExist") => format!("!{key}"),
+            _ => key,
+        }
+    });
+    labels.chain(expressions).collect::<Vec<_>>().join(",")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -216,12 +292,12 @@ mod tests {
             "status": {"phase": "Running", "containerStatuses": [
                 {"name": "app", "restartCount": 3, "lastState": {"terminated": {"exitCode": 1}},
                  "state": {"waiting": {"reason": "CrashLoopBackOff"}}},
-                {"name": "proxy", "restartCount": 0, "lastState": {}, "state": {"running": {}}}
+                {"name": "proxy", "restartCount": 0, "lastState": {}, "state": {"running": {"startedAt": "t"}}}
             ]}
         });
-        let container = |name: &str, init, restarts, previous| json!({"name": name, "init": init, "restarts": restarts, "previous": previous});
+        let container = |name: &str, init, restarts, previous, started: Option<&str>| json!({"name": name, "init": init, "restarts": restarts, "previous": previous, "started": started});
         let expected = json!({"name": "shop-1", "state": "CrashLoopBackOff", "containers": [
-            container("app", false, 3, true), container("proxy", false, 0, false), container("migrate", true, 0, false)
+            container("app", false, 3, true, None), container("proxy", false, 0, false, Some("t")), container("migrate", true, 0, false, None)
         ]});
         assert_eq!(pod(&raw), expected);
         assert_eq!(
@@ -235,18 +311,49 @@ mod tests {
         let request = |previous, since: Option<&str>| LogRequest {
             context: "c".into(),
             namespace: "n".into(),
-            pod: "--follow".into(),
-            container: "app".into(),
-            previous,
+            target: Target::Pod {
+                name: "--follow".into(),
+                container: "app".into(),
+                previous,
+            },
             tail: 10,
             since: since.map(Into::into),
         };
         let args = log_args(&request(true, None));
-        assert_eq!(args[1], "pod/--follow");
+        assert!(args.contains(&"pod/--follow".into()));
         assert!(args.contains(&"--previous".into()) && args.contains(&"--tail=10".into()));
         let args = log_args(&request(false, Some("2026-12-16T10:00:00Z")));
         assert!(!args.contains(&"--previous".into()));
         assert_eq!(args.last().unwrap(), "--since-time=2026-12-16T10:00:00Z");
+    }
+
+    #[test]
+    fn reads_what_the_page_asks_for() {
+        let request = json!({"context": "c", "namespace": "n", "tail": 5, "since": null, "target": {"selector": "app=shop"}});
+        let args = log_args(&serde_json::from_value(request).unwrap());
+        assert!(args.contains(&"--selector=app=shop".into()) && args.contains(&"--prefix".into()));
+        let pod = json!({"pod": {"name": "a", "container": "b", "previous": false}});
+        assert!(serde_json::from_value::<Target>(pod).is_ok());
+    }
+
+    #[test]
+    fn describes_a_deployment() {
+        let raw = json!({
+            "metadata": {"name": "shop"},
+            "spec": {"replicas": 3, "selector": {
+                "matchLabels": {"app": "shop", "tier": "web"},
+                "matchExpressions": [
+                    {"key": "env", "operator": "In", "values": ["a", "b"]},
+                    {"key": "x", "operator": "Exists"}, {"key": "y", "operator": "DoesNotExist"},
+                    {"key": "z", "operator": "NotIn", "values": ["c"]}
+                ]},
+                "template": {"spec": {"containers": [{"name": "app"}, {"name": "proxy"}]}}
+            },
+            "status": {"readyReplicas": 2}
+        });
+        let expected = json!({"name": "shop", "ready": 2, "wanted": 3, "containers": 2,
+            "selector": "app=shop,tier=web,env in (a,b),x,!y,z notin (c)"});
+        assert_eq!(deployment(&raw), expected);
     }
 
     /// Hands out the pieces one by one, as a pipe does.
