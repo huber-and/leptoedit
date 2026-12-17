@@ -5,7 +5,7 @@
 NabuEdit is a slim text editor for macOS and Windows. This documentation follows the
 https://arc42.org[arc42] template, with diagrams in the https://c4model.com[C4 model].
 
-It describes the code as it is in version 0.1.0. What the editor does for its users is in the
+It describes the code as it is in version 0.2.0. What the editor does for its users is in the
 https://github.com/huber-and/nabuedit#readme[README].
 
 * xref:01:index.adoc[1. Introduction and Goals]
