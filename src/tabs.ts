@@ -48,7 +48,17 @@ export interface DocumentTab extends FileTabBase {
   tracesFolded?: boolean;
   /** A log that was left at its end shows the newest lines when it comes back. */
   leftAtEnd?: boolean;
-  filter?: { input: FilterInput; view?: FilteredView; growing?: boolean };
+  filter?: { input: FilterInput };
+  /** Shown instead of the text. */
+  lens?: {
+    readonly view: FilteredView;
+    /** A filter hides lines. Otherwise it only shows them in a readable form. */
+    readonly filtered: boolean;
+    /** The last line may still be incomplete. */
+    readonly growing: boolean;
+    /** How structured lines are shown, if they are. */
+    readonly format: string | undefined;
+  };
   viewState: monaco.editor.ICodeEditorViewState | null;
 }
 
@@ -271,7 +281,7 @@ export class Tabs {
     }
     if (tab.kind === 'document') {
       tab.follower?.stop();
-      tab.filter?.view?.model.dispose();
+      tab.lens?.view.model.dispose();
       tab.model.dispose();
     }
     this.render();

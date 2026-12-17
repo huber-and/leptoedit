@@ -6,37 +6,113 @@ import { Follower } from './follow';
 import { t } from './i18n';
 import { MAX_LOG_LINES, type Kube } from './kube';
 import { LogFollower } from './log-follower';
+import type { LogFilter } from './log-filter';
+import { createLogFormatter, type LogFormat } from './log-format';
 import { FilteredView, toLogFilter, type FilterBar, type FilterInput } from './log-view';
 import { monaco } from './monaco-setup';
 import { currentVersion, hasUnsavedText, type DocumentTab } from './tabs';
 import { encodeText } from './text-codec';
 
-/** Filtering, folding and following. */
+/** The readable view keeps a second text in memory. */
+const MAX_READABLE_LENGTH = 100 * 1024 * 1024;
+
+/** Filtering, reading, folding and following. */
 export function createLogs(app: App, view: DocumentView, filterBar: FilterBar, kube: Kube, reload: (tab: DocumentTab) => Promise<void>) {
   const { editor, statusBar, tabs, updateStatus, remember } = app;
   const { showDocument, isAtEnd, scrollToEnd, foldTraces, foldNewTraces, keepTopLine } = view;
 
   function applyFilter(tab: DocumentTab, input: FilterInput): void {
-    const old = tab.filter?.view;
+    tab.filter = { input };
+    buildView(tab);
+  }
+
+  /** The text of the tab through its filter and in a readable form. Without both, the text itself is shown. */
+  function buildView(tab: DocumentTab): void {
+    const old = tab.lens?.view;
     const growing = tab.follower !== undefined;
-    let view: FilteredView | undefined;
     statusBar.clear();
+    let filter: LogFilter | undefined;
     try {
-      const filter = toLogFilter(input);
-      if (filter) view = new FilteredView(tab.model, filter, growing);
+      filter = tab.filter && toLogFilter(tab.filter.input);
     } catch (error) {
       statusBar.error(error instanceof SyntaxError ? t('Ungültiger regulärer Ausdruck', 'Invalid regular expression') : errorText(error));
     }
-    tab.filter = { input, view, growing };
+    const format = formatOf(tab);
+    tab.lens = filter || format
+      ? {
+          view: new FilteredView(tab.model, filter ?? { minLevel: undefined, matches: undefined }, growing, format ? createLogFormatter(logFormat()) : undefined),
+          filtered: filter !== undefined,
+          growing,
+          format,
+        }
+      : undefined;
     if (tab === tabs.active) {
       showDocument(tab);
       if (tab.tracesFolded) void foldTraces(true);
-      filterBar.showCount(tab);
+      if (tab.filter) filterBar.showCount(tab);
       updateStatus();
     } else {
       tab.viewState = null;
     }
     old?.model.dispose();
+  }
+
+  const logFormat = (): LogFormat => ({ pattern: app.settings.logPattern, hidden: app.settings.logHidden, names: app.settings.logNames });
+
+  /** Tells the readable forms apart. Undefined when the text is shown as it is. */
+  function formatOf(tab: DocumentTab): string | undefined {
+    if (!app.settings.readableLogs || !isLog(tab) || tab.model.getValueLength() > MAX_READABLE_LENGTH || !hasRecords(tab)) return undefined;
+    return JSON.stringify(logFormat());
+  }
+
+  /** A log without structured lines needs no second text and stays editable. */
+  function hasRecords({ model }: DocumentTab): boolean {
+    const format = createLogFormatter(logFormat());
+    const count = model.getLineCount();
+    for (let line = 1; line <= count; line++) {
+      // The start and the end have to do for a long log.
+      if (line === 200 && count > 400) line = count - 200;
+      if (format(model.getLineContent(line))) return true;
+    }
+    return false;
+  }
+
+  /** Brings what is shown in line with the settings and with following, and keeps the place. */
+  function refreshView(tab: DocumentTab): void {
+    const format = formatOf(tab);
+    const { lens } = tab;
+    if (lens ? lens.format === format && lens.growing === (tab.follower !== undefined) : !format) return;
+    // When the tab is only about to be shown, the position of the old view would mean other lines.
+    const isShown = editor.getModel() === (lens?.view.model ?? tab.model);
+    if (!isShown && lens?.format !== format) tab.viewState = null;
+    if (!isShown) return buildView(tab);
+    const atEnd = isAtEnd();
+    const source = (line: number) => lens?.view.sourceLine(line) ?? line;
+    const top = source(editor.getVisibleRanges()[0]?.startLineNumber ?? 1);
+    const cursor = source(editor.getPosition()?.lineNumber ?? 1);
+    buildView(tab);
+    const shown = (line: number) => tab.lens?.view.lineOf(line) ?? line;
+    const restore = () => {
+      if (tab !== tabs.active) return;
+      editor.setPosition({ lineNumber: shown(cursor), column: 1 });
+      if (atEnd) scrollToEnd();
+      else editor.setScrollTop(editor.getTopForLineNumber(shown(top)));
+    };
+    restore();
+    if (tab.tracesFolded) void foldTraces(true).then(restore);
+  }
+
+  function toggleReadable(): void {
+    const tab = tabs.active;
+    if (tab.kind !== 'document' || !isLog(tab)) return statusBar.info(t('Die lesbare Ansicht gibt es nur für Logs.', 'The readable view is only for logs.'));
+    remember({ readableLogs: !app.settings.readableLogs });
+    applyLogSwitches(tab);
+    if (!app.settings.readableLogs || tab.lens?.format) return;
+    statusBar.info(
+      tab.model.getValueLength() > MAX_READABLE_LENGTH
+        ? t('Das Log ist für die lesbare Ansicht zu groß.', 'The log is too large for the readable view.')
+        : t('Dieses Log enthält keine Zeilen in logfmt, JSON oder klog.', 'This log has no lines in logfmt, JSON or klog.'),
+    );
   }
 
   function toggleFilter(): void {
@@ -52,19 +128,19 @@ export function createLogs(app: App, view: DocumentView, filterBar: FilterBar, k
 
   /** Returns to the complete text, at the line the cursor was on. */
   function closeFilter(tab: DocumentTab): void {
-    const view = tab.filter?.view;
-    const line = view?.sourceLine(editor.getPosition()?.lineNumber ?? 1);
+    const line = tab.lens?.view.sourceLine(editor.getPosition()?.lineNumber ?? 1);
     tab.filter = undefined;
     filterBar.hide();
-    showDocument(tab);
+    if (tab.lens) buildView(tab);
+    else showDocument(tab);
     const reveal = () => {
       if (line === undefined || tab !== tabs.active) return;
-      editor.setPosition({ lineNumber: line, column: 1 });
-      editor.revealLineInCenter(line);
+      const lineNumber = tab.lens?.view.lineOf(line) ?? line;
+      editor.setPosition({ lineNumber, column: 1 });
+      editor.revealLineInCenter(lineNumber);
     };
     if (tab.tracesFolded) void foldTraces(true).then(reveal);
     else reveal();
-    view?.model.dispose();
     updateStatus();
     editor.focus();
   }
@@ -116,16 +192,11 @@ export function createLogs(app: App, view: DocumentView, filterBar: FilterBar, k
     if (follow !== (tab.follower !== undefined)) {
       if (follow) startFollowing(tab);
       else stopFollowing(tab);
-      updateGrowingFilter(tab);
+      refreshView(tab);
       showDocument(tab);
       tabs.render();
-    }
+    } else refreshView(tab);
     updateStatus();
-  }
-
-  /** The last line of the file counts as complete or not, depending on whether the tab is followed. */
-  function updateGrowingFilter(tab: DocumentTab): void {
-    if (tab.filter?.view && tab.filter.growing !== (tab.follower !== undefined)) applyFilter(tab, tab.filter.input);
   }
 
   function startFollowing(tab: DocumentTab, checkHead = true): void {
@@ -173,7 +244,7 @@ export function createLogs(app: App, view: DocumentView, filterBar: FilterBar, k
   function followingFailed(tab: DocumentTab, error: unknown): void {
     if (tab !== tabs.active) return;
     stopFollowing(tab);
-    updateGrowingFilter(tab);
+    refreshView(tab);
     showDocument(tab);
     tabs.render();
     updateStatus();
@@ -185,12 +256,12 @@ export function createLogs(app: App, view: DocumentView, filterBar: FilterBar, k
     const { model } = tab;
     if (model.getLineCount() <= MAX_LOG_LINES * 1.1) return;
     const count = model.getLineCount() - MAX_LOG_LINES;
-    const inView = tab === tabs.active && !tab.filter?.view;
+    const inView = tab === tabs.active && !tab.lens;
     const atEnd = tab === tabs.active && isAtEnd();
     const height = inView ? editor.getTopForLineNumber(count + 1) : 0;
     const top = editor.getScrollTop();
     model.applyEdits([{ range: new monaco.Range(1, 1, count + 1, 1), text: '' }]);
-    if (tab.filter?.view) applyFilter(tab, tab.filter.input);
+    if (tab.lens) buildView(tab);
     if (atEnd) scrollToEnd();
     else if (inView) editor.setScrollTop(Math.max(0, top - height));
     if (tab.trimmed) return;
@@ -214,9 +285,10 @@ export function createLogs(app: App, view: DocumentView, filterBar: FilterBar, k
     const isActive = tab === tabs.active;
     const atEnd = isActive && isLog(tab) && isAtEnd();
     const viewState = isActive ? editor.saveViewState() : null;
-    const restoreTop = isActive && !tab.filter ? keepTopLine() : undefined;
+    const restoreTop = isActive && !tab.lens ? keepTopLine() : undefined;
     tab.model.setValue(text);
-    if (tab.filter) applyFilter(tab, tab.filter.input);
+    if (tab.lens) buildView(tab);
+    else refreshView(tab);
     if (!isActive) return;
     editor.restoreViewState(viewState);
     const restore = () => {
@@ -238,15 +310,16 @@ export function createLogs(app: App, view: DocumentView, filterBar: FilterBar, k
     const shownBefore = editor.getModel()?.getLineCount() ?? 1;
     tab.model.applyEdits([{ range: new monaco.Range(last, column, last, column), text }]);
     // A last line that was still incomplete may already be part of the filtered view.
-    if (growing || column === 1) tab.filter?.view?.update(growing);
-    else if (tab.filter?.view) applyFilter(tab, tab.filter.input);
+    if (!tab.lens) refreshView(tab);
+    else if (growing || column === 1) tab.lens.view.update(growing);
+    else buildView(tab);
     if (!isActive) return;
     if (tab.filter) filterBar.showCount(tab);
     if (atEnd) scrollToEnd();
     if (tab.tracesFolded) void foldNewTraces(shownBefore).then(() => atEnd && tab === tabs.active && scrollToEnd());
   }
 
-  return { applyFilter, toggleFilter, closeFilter, toggleTraces, toggleFollow, shouldFollow, applyLogSwitches, updateGrowingFilter, startFollowing, stopFollowing, replaceContent, appendLines };
+  return { applyFilter, toggleFilter, closeFilter, refreshView, toggleReadable, toggleTraces, toggleFollow, shouldFollow, applyLogSwitches, startFollowing, stopFollowing, replaceContent, appendLines };
 }
 
 /** A file, the running container of a pod, or a deployment. */

@@ -13,6 +13,10 @@ Logs are large, grow while they are read, and belong together in entries of seve
 
 A filter writes the matching *whole entries* into a *second model*. The tab's own text stays complete. New text is read from the last known position once a second and only for the *active tab*. Others catch up when they are shown. Folding and following are *settings for all logs*, also when switched from the toolbar.
 
+The same second model shows *structured lines* (logfmt, JSON, klog) in a readable form. A pattern in the settings builds the line
+from its fields, and standard fields such as the time are found under their usual names. Each line is recognised by itself, since
+the logs of one container often mix formats. A log without such lines stays in its own model and can be edited.
+
 == Justification
 
 Hiding lines in the editor itself would be slow with many ranges. A second model only grows at its end. Following one tab keeps the load independent of the number of open logs, and one switch for all logs saves setting it for each file.
@@ -45,6 +49,6 @@ Hiding lines in the editor itself would be slow with many ranges. A second model
 
 === Negative / Risks
 
-* A filtered view is read-only
+* A filtered or readable view is read-only
 * A followed tab is read-only
-* The filtered lines need memory a second time
+* The lines of such a view need memory a second time. The readable view is not offered above 100 MB

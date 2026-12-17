@@ -94,6 +94,9 @@ logs and folding their stack traces, the paths to `kubectl` and the kubeconfig, 
 - When another program changes an open file, its tab shows ↻ and the reload button becomes active. Nothing is
   reloaded by itself, except for followed logs. Saving such a file asks first.
 - Logs open at their end. New lines only move the view when it already shows the end.
+- *Readable View* shows lines in logfmt, JSON or klog with time, level and message in front; other lines stay as they are.
+  The settings take a pattern such as `{time} {level} {trace_id}  {message}  {rest}`. The view is read-only, and the file
+  and what you save keep the original text.
 - Following logs and folding their stack traces are settings for all logs, also from the toolbar. Only the
   active tab is followed; the others catch up when they are shown.
 - Following a file makes its tab read-only until you stop. A filter only hides lines, saving always

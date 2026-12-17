@@ -1,4 +1,5 @@
 import { t } from './i18n';
+import { DEFAULT_PATTERN } from './log-format';
 import { DEFAULT_SORT_ORDERS, isSortOrder, type SortOrder } from './sort-orders';
 
 interface Base<T> {
@@ -25,10 +26,15 @@ interface PathField extends Base<string> {
   /** Shown while the field is empty. */
   readonly placeholder: string;
 }
+interface TextField extends Base<string> {
+  readonly type: 'text';
+  readonly placeholder: string;
+  readonly rows?: number;
+}
 interface SortOrdersField extends Base<readonly SortOrder[]> {
   readonly type: 'sortOrders';
 }
-export type Field = NumberField | BooleanField | FontField | PathField | SortOrdersField | ChoiceField;
+export type Field = NumberField | BooleanField | FontField | PathField | TextField | SortOrdersField | ChoiceField;
 
 const number = (label: string, value: number, min: number, max: number): NumberField => ({
   type: 'number', label, default: value, min, max,
@@ -38,6 +44,7 @@ const boolean = (label: string, value: boolean): BooleanField => ({ type: 'boole
 const font = (label: string): FontField => ({ type: 'font', label, default: '' });
 /** Empty stands for the usual place. */
 const path = (label: string, placeholder: string): PathField => ({ type: 'path', label, default: '', placeholder });
+const text = (label: string, value: string, placeholder: string, rows?: number): TextField => ({ type: 'text', label, default: value, placeholder, rows });
 const choice = <T extends string>(label: string, value: NoInfer<T>, choices: Record<T, string>): ChoiceField<T> => ({
   type: 'choice', label, default: value, choices,
 });
@@ -95,6 +102,10 @@ export const SETTING_GROUPS = {
     foldTraces: boolean(t('Stacktraces einklappen', 'Fold stack traces'), false),
     followLogs: boolean(t('Logs live mitlesen', 'Follow logs'), false),
     podLogLines: number(t('Pods: so viele der letzten Zeilen laden', 'Pods: load this many of the last lines'), 5000, 100, 200_000),
+    readableLogs: boolean(t('Lesbare Ansicht für logfmt, JSON und klog', 'Readable view of logfmt, JSON and klog'), false),
+    logPattern: text(t('Aufbau der Zeile', 'Layout of the line'), DEFAULT_PATTERN, DEFAULT_PATTERN),
+    logHidden: text(t('In {rest} ausblenden', 'Leave out of {rest}'), '', 'pid, hostname, @version'),
+    logNames: text(t('Weitere Feldnamen', 'More field names'), '', 'message = text, event\nlogger = component', 2),
   },
   hex: {
     hexColumns: choice(t('Bytes pro Zeile', 'Bytes per line'), '16', { '8': '8', '16': '16', '24': '24', '32': '32' }),
@@ -168,6 +179,7 @@ function isValid(field: Field, value: unknown): boolean {
       return typeof value === 'boolean';
     case 'font':
     case 'path':
+    case 'text':
       return typeof value === 'string';
     case 'sortOrders':
       return Array.isArray(value) && value.every(isSortOrder);

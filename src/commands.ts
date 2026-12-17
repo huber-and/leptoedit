@@ -5,7 +5,7 @@ export type CommandId =
   | 'undo' | 'redo' | 'find' | 'replace'
   | 'format' | 'minify' | 'sortKeys' | 'sortKeysBy' | 'sortLevel' | 'convert'
   | 'base64Encode' | 'base64Decode' | 'urlEncode' | 'urlDecode' | 'jwtDecode'
-  | 'filter' | 'foldTraces' | 'follow' | 'reload'
+  | 'filter' | 'readableLog' | 'foldTraces' | 'follow' | 'reload'
   | 'compareTabs' | 'compareClipboard' | 'formatBoth' | 'toggleLayout' | 'nextDiff' | 'previousDiff'
   | 'editEntry' | 'writeEntry' | 'kubeBackups'
   | 'nextTab' | 'previousTab' | 'toggleWrap' | 'hex' | 'zoomIn' | 'zoomOut' | 'zoomReset' | 'palette';
@@ -46,6 +46,7 @@ export const COMMANDS: Record<CommandId, Command> = {
   urlDecode: { label: t('URL dekodieren', 'Decode URL') },
   jwtDecode: { label: t('JWT anzeigen', 'Show JWT') },
   filter: { label: t('Zeilen filtern …', 'Filter Lines …'), keys: 'CmdOrCtrl+Shift+L' },
+  readableLog: { label: t('Lesbare Ansicht (logfmt, JSON, klog)', 'Readable View (logfmt, JSON, klog)') },
   foldTraces: { label: t('Stacktraces ein-/ausklappen', 'Fold/Unfold Stack Traces') },
   follow: { label: t('Live mitlesen', 'Follow') },
   reload: { label: t('Neu laden', 'Reload') },

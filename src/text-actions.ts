@@ -20,7 +20,8 @@ export function createTextActions(app: App, formatOptions: () => FormatOptions) 
     const tab = tabs.active;
     if (tab.kind !== 'document') statusBar.info(t('Das geht nur in einem Text-Tab.', 'This only works in a text tab.'));
     else if (isLocked(tab)) statusBar.info(t('Das Objekt aus dem Cluster ist schreibgeschützt.', 'The object from the cluster is read-only.'));
-    else if (tab.filter?.view) statusBar.info(t('Bitte zuerst den Filter ausschalten.', 'Please turn the filter off first.'));
+    else if (tab.lens?.filtered) statusBar.info(t('Bitte zuerst den Filter ausschalten.', 'Please turn the filter off first.'));
+    else if (tab.lens) statusBar.info(t('Bitte zuerst die lesbare Ansicht ausschalten.', 'Please turn the readable view off first.'));
     else if (tab.follower) statusBar.info(t('Bitte zuerst das Mitlesen beenden.', 'Please stop following first.'));
     else return tab;
     return undefined;

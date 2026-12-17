@@ -47,7 +47,7 @@ export async function installMenu(
     await submenu(t('Umwandeln', 'Convert'), [
       'sortKeys', 'sortKeysBy', 'sortLevel', 'convert', '-', 'base64Encode', 'base64Decode', 'urlEncode', 'urlDecode', '-', 'jwtDecode',
     ]),
-    await submenu('Log', ['filter', 'foldTraces', 'follow']),
+    await submenu('Log', ['filter', 'readableLog', 'foldTraces', 'follow']),
     await submenu(t('Vergleichen', 'Compare'), [
       'compareTabs', 'compareClipboard', '-', 'nextDiff', 'previousDiff', '-', 'toggleLayout', 'formatBoth',
     ]),

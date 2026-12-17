@@ -41,7 +41,7 @@ const statusBar = new StatusBar(byId('statusbar'), {
   onLanguage: (language) => {
     if (tabs.active.kind === 'document') {
       tabs.setLanguage(tabs.active, language, true);
-      if (tabs.active.filter?.view) monaco.editor.setModelLanguage(tabs.active.filter.view.model, language);
+      if (tabs.active.lens) monaco.editor.setModelLanguage(tabs.active.lens.view.model, language);
       logs.applyLogSwitches(tabs.active);
     }
     editor.focus();
@@ -176,7 +176,7 @@ function activateTab(tab: FileTab, previous: FileTab | undefined): void {
     const foldChanged = fold !== (tab.tracesFolded ?? false);
     tab.tracesFolded = fold;
     if (logs.shouldFollow(tab)) logs.startFollowing(tab);
-    logs.updateGrowingFilter(tab);
+    logs.refreshView(tab);
     view.showDocument(tab);
     if (tab.filter) filterBar.show(tab);
     let atEnd: boolean | undefined;
@@ -209,6 +209,7 @@ function updateStatus(): void {
     sortKeys: (language === 'json' || language === 'yaml') && !locked,
     filter: language !== undefined,
     foldTraces: language === 'log',
+    readableLog: language === 'log',
     follow: tab.kind === 'document' && canFollow(tab),
     compareTabs: tabs.all.length > 1,
     compareClipboard: language !== undefined,
@@ -216,6 +217,7 @@ function updateStatus(): void {
   toolbar.setPressed('hex', tab.kind === 'hex');
   toolbar.setPressed('filter', tab.kind === 'document' && tab.filter !== undefined);
   toolbar.setPressed('foldTraces', language === 'log' && tab.kind === 'document' && tab.tracesFolded === true);
+  toolbar.setPressed('readableLog', language === 'log' && app.settings.readableLogs);
   toolbar.setPressed('follow', tab.kind === 'document' && tab.follower !== undefined);
   if (comparing.current) return;
   if (tab.kind === 'hex') statusBar.showHex(hexView.describe());
@@ -223,7 +225,7 @@ function updateStatus(): void {
   const position = editor.getPosition() ?? { lineNumber: 1, column: 1 };
   statusBar.showDocument({
     language: tab.model.getLanguageId() as LanguageId,
-    line: tab.filter?.view?.sourceLine(position.lineNumber) ?? position.lineNumber,
+    line: tab.lens?.view.sourceLine(position.lineNumber) ?? position.lineNumber,
     column: position.column,
     encoding: tab.encoding,
     eol: tab.model.getEOL() === '\n' ? 'LF' : 'CRLF',
@@ -327,6 +329,7 @@ const ACTIONS: Record<CommandId, () => unknown> = {
   jwtDecode: textActions.showJwt,
   filter: logs.toggleFilter,
   foldTraces: logs.toggleTraces,
+  readableLog: logs.toggleReadable,
   follow: logs.toggleFollow,
   reload: documents.reloadActive,
   compareTabs: comparing.compareTabs,

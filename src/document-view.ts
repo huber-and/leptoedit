@@ -9,11 +9,11 @@ export function createDocumentView(app: Pick<App, 'settings' | 'editor'>) {
 
   /** Shows the tab's text, or only the lines its filter lets through. */
   function showDocument(tab: DocumentTab): void {
-    const view = tab.filter?.view;
+    const view = tab.lens?.view;
     editor.setModel(view?.model ?? tab.model);
     editor.updateOptions({
       readOnly: view !== undefined || tab.follower !== undefined || isLocked(tab),
-      readOnlyMessage: { value: isLocked(tab) ? t('Das Objekt aus dem Cluster ist schreibgeschützt.', 'The object from the cluster is read-only.') : view ? t('Der gefilterte Text ist schreibgeschützt.', 'The filtered text is read-only.') : t('Die Datei wird gerade live mitgelesen.', 'The file is being followed.') },
+      readOnlyMessage: { value: isLocked(tab) ? t('Das Objekt aus dem Cluster ist schreibgeschützt.', 'The object from the cluster is read-only.') : tab.lens?.filtered ? t('Der gefilterte Text ist schreibgeschützt.', 'The filtered text is read-only.') : view ? t('Die lesbare Ansicht ist schreibgeschützt.', 'The readable view is read-only.') : t('Die Datei wird gerade live mitgelesen.', 'The file is being followed.') },
       lineNumbers: !app.settings.lineNumbers ? 'off' : view ? (line) => String(view.sourceLine(line)) : 'on',
     });
   }

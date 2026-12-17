@@ -14,6 +14,7 @@ beforeEach(async () => {
   await open('/d/reset.log');
   if (pressed('follow')) await run('follow');
   if (pressed('foldTraces')) await run('foldTraces');
+  if (pressed('readableLog')) await run('readableLog');
   await reset();
 });
 
@@ -133,5 +134,68 @@ describe('filter', () => {
     await filter('/(/');
     expect(document.querySelector('.status-message')!.classList.contains('error')).toBe(true);
     expect(shown()).toBe(INFO);
+  });
+});
+
+describe('the readable view', () => {
+  const RAW = 'time=2026-12-17T10:00:00Z level=info msg=start\n{"level":"error","msg":"bad","stack":"E: x\\n\\tat a.b"}\n';
+  const READABLE = '2026-12-17 10:00:00.000 INFO   start\nERROR  bad\nE: x\n\tat a.b';
+
+  test('is a setting, shows the lines in another form and leaves the text alone', async () => {
+    write('/d/a.log', RAW);
+    await open('/d/a.log');
+    expect(shown()).toBe(RAW);
+    await run('readableLog');
+    expect(settings().readableLogs).toBe(true);
+    expect(shown()).toBe(READABLE);
+    expect(tab('a.log').classList.contains('dirty')).toBe(false);
+    await type('x');
+    expect(shown()).toBe(READABLE);
+    write('/d/b.log', RAW);
+    await open('/d/b.log');
+    expect(shown()).toBe(READABLE);
+    await run('readableLog');
+    expect(shown()).toBe(RAW);
+    await select('a.log');
+    expect(shown()).toBe(RAW);
+    expect(read('/d/a.log')).toBe(RAW);
+  });
+
+  test('keeps the cursor on its entry', async () => {
+    write('/d/a.log', `${RAW}level=info msg=end\n`);
+    await open('/d/a.log');
+    editor.setPosition({ lineNumber: 3, column: 1 });
+    await run('readableLog');
+    expect(editor.getPosition()!.lineNumber).toBe(5);
+    await run('readableLog');
+    expect(editor.getPosition()!.lineNumber).toBe(3);
+  });
+
+  test('works with the filter and with following', async () => {
+    write('/d/a.log', RAW);
+    await open('/d/a.log');
+    await run('readableLog');
+    await run('follow');
+    write('/d/a.log', `${RAW}level=warn msg=slow\n`);
+    await vi.waitFor(() => expect(shown()).toBe(`${READABLE}\nWARN   slow`), 3000);
+    await run('filter');
+    const input = document.querySelector<HTMLInputElement>('#filterbar input')!;
+    input.value = 'slow';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle();
+    expect(shown()).toBe('WARN   slow');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
+    expect(shown()).toBe(`${READABLE}\nWARN   slow`);
+  });
+
+  test('leaves an ordinary log editable', async () => {
+    write('/d/a.log', INFO);
+    await open('/d/a.log');
+    await run('readableLog');
+    expect(shown()).toBe(INFO);
+    expect(message()).toMatch(/logfmt/);
+    await type('x');
+    expect(shown()).not.toBe(INFO);
   });
 });

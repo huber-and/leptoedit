@@ -269,6 +269,9 @@ dialog form input[type='text'] { padding: 3px 8px; border: 1px solid var(--borde
 .settings-groups input[type='text']:has(+ button) { width: 206px; }
 .settings-groups > .inactive { visibility: hidden; }
 .settings-groups select, .settings-groups input[type='text'] { flex: none; width: 240px; box-sizing: border-box; }
+.settings-groups label .wide { width: 440px; max-width: none; font-family: 'SF Mono', Menlo, Consolas, monospace; font-size: 12px; }
+.log-preview .hint { margin: 4px 0 8px; color: var(--muted); }
+.log-preview pre { margin: 0; padding: 8px 10px; overflow-x: auto; border: 1px solid var(--border); border-radius: 5px; background: var(--bg); font: 12px/1.5 'SF Mono', Menlo, Consolas, monospace; }
 .sort-orders { display: grid; grid-template-columns: 180px 1fr; gap: 12px 18px; }
 .settings-groups .sort-orders select { width: 100%; height: auto; padding: 3px; }
 .sort-orders-buttons { display: flex; gap: 4px; margin-top: 6px; }

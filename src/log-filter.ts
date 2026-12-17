@@ -1,4 +1,5 @@
 import { startsLogEntry } from './detect';
+import type { FormattedLine, LogFormatter } from './log-format';
 
 export const LEVELS = ['TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR'] as const;
 export type Level = (typeof LEVELS)[number];
@@ -23,6 +24,8 @@ const LEVEL_FIELD = /["']?\b(?:level|severity|lvl)["']?\s*[:=]\s*["']?(\w+)/i;
 
 /** A field such as `"level":"warn"` wins over a word somewhere in the message. */
 export function severityOf(line: string): number | undefined {
+  const klog = /^(?:\S+ │ )?([IWEF])\d{4} \d\d:/.exec(line)?.[1];
+  if (klog) return 'IWEF'.indexOf(klog) === 0 ? 2 : klog === 'W' ? 3 : 4;
   const name = LEVEL_FIELD.exec(line)?.[1] ?? LEVEL_WORD.exec(line.slice(0, 300))?.[1];
   return name === undefined ? undefined : SEVERITY[name.toUpperCase()];
 }
@@ -35,30 +38,34 @@ export class LogFilterRun {
   readonly lines: string[] = [];
   /** Line numbers in the source, one per kept line. */
   readonly numbers: number[] = [];
-  private entry: string[] = [];
+  /** How many lines of the source are kept. */
+  kept = 0;
+  private entry: Array<{ line: string; formatted: FormattedLine | undefined }> = [];
   private entryNumber = 1;
   private nextNumber = 1;
   private sawStart = false;
   private lastKept = false;
 
-  constructor(private readonly filter: LogFilter) {}
+  constructor(
+    private readonly filter: LogFilter,
+    /** Shows structured lines in a readable form. One line can become several. */
+    private readonly format?: LogFormatter,
+  ) {}
 
   add(line: string): void {
-    const starts = startsLogEntry(line);
+    const formatted = this.format?.(line);
+    const starts = formatted !== undefined || startsLogEntry(line);
     this.sawStart ||= starts;
     // Without any recognisable entry start, every line that is not indented counts as one.
     const continues = this.sawStart ? !starts : /^(?:\s|Caused by:|Suppressed:)/.test(line);
     if (!continues) this.finish();
     else if (this.entry.length === 0 && this.nextNumber > 1) {
       // `finish` already decided about this entry, so a late line shares its fate.
-      if (this.lastKept) {
-        this.lines.push(line);
-        this.numbers.push(this.nextNumber);
-      }
+      if (this.lastKept) this.keep(line, formatted, this.nextNumber);
       this.entryNumber = ++this.nextNumber;
       return;
     }
-    this.entry.push(line);
+    this.entry.push({ line, formatted });
     this.nextNumber++;
   }
 
@@ -66,19 +73,25 @@ export class LogFilterRun {
     if (this.entry.length === 0) return;
     this.lastKept = this.keeps(this.entry);
     if (this.lastKept) {
-      this.entry.forEach((line, index) => {
-        this.lines.push(line);
-        this.numbers.push(this.entryNumber + index);
-      });
+      this.entry.forEach(({ line, formatted }, index) => this.keep(line, formatted, this.entryNumber + index));
     }
     this.entry = [];
     this.entryNumber = this.nextNumber;
   }
 
-  private keeps(entry: string[]): boolean {
+  private keep(line: string, formatted: FormattedLine | undefined, number: number): void {
+    this.kept++;
+    for (const shown of formatted?.lines ?? [line]) {
+      this.lines.push(shown);
+      this.numbers.push(number);
+    }
+  }
+
+  /** Looks at what is in the file and at what is shown. */
+  private keeps(entry: LogFilterRun['entry']): boolean {
     const { minLevel, matches } = this.filter;
-    if (minLevel && (severityOf(entry[0]!) ?? -1) < LEVELS.indexOf(minLevel)) return false;
-    return !matches || entry.some(matches);
+    if (minLevel && (severityOf(entry[0]!.formatted?.level ?? entry[0]!.line) ?? -1) < LEVELS.indexOf(minLevel)) return false;
+    return !matches || entry.some(({ line, formatted }) => matches(line) || formatted?.lines.some(matches));
   }
 }
 

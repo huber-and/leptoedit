@@ -1,6 +1,7 @@
 import { pickPath } from './files';
 import { t } from './i18n';
 import { DEFAULT_SETTINGS, GROUP_LABELS, SETTING_GROUPS, type Field, type Settings } from './settings';
+import { createLogPreview } from './log-preview';
 import { createSortOrderEditor } from './sort-order-editor';
 import type { SortOrder } from './sort-orders';
 import { element, labelled } from './statusbar';
@@ -61,6 +62,11 @@ export function editSettings(current: Settings, fonts: readonly string[]): Promi
       if (control.button) label.append(control.button);
       group.append(label);
     }
+    if (id === 'log') group.append(createLogPreview(form, () => ({
+      pattern: String(controls.get('logPattern')!.read()),
+      hidden: String(controls.get('logHidden')!.read()),
+      names: String(controls.get('logNames')!.read()),
+    })));
     groups.append(group);
   }
 
@@ -96,6 +102,7 @@ export function editSettings(current: Settings, fonts: readonly string[]): Promi
   reset.addEventListener('click', () => {
     for (const [key, control] of controls) control.write(DEFAULT_SETTINGS[key]);
     updateWrapColumn();
+    form.dispatchEvent(new Event('input'));
   });
   const cancel = element('button', '', t('Abbrechen', 'Cancel'));
   cancel.type = 'button';
@@ -143,6 +150,15 @@ function createControl(field: Field, fonts: readonly string[]): Control {
       node.value = name;
     };
     return { node, read: () => node.value, write };
+  }
+  if (field.type === 'text') {
+    const node = field.rows ? element('textarea') : element('input');
+    if (node instanceof HTMLTextAreaElement) node.rows = field.rows!;
+    else node.type = 'text';
+    node.className = 'wide';
+    node.spellcheck = false;
+    node.placeholder = field.placeholder;
+    return { node, read: () => node.value.trim(), write: (value) => (node.value = String(value)) };
   }
   const node = element('input');
   if (field.type === 'boolean') {

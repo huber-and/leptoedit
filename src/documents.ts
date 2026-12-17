@@ -161,7 +161,7 @@ export function createDocuments(app: App, parts: {
       tab.origin = undefined;
       tab.editing = undefined;
       tab.position = undefined;
-      logs.updateGrowingFilter(tab);
+      logs.refreshView(tab);
       if (tab === tabs.active) view.showDocument(tab);
     }
     tabs.markSaved(tab, version);

@@ -46,13 +46,14 @@ and reacts to events. The other modules do not know it. What the parts share is 
 | `kube.ts`, `kube-picker.ts`, `tree.ts`, `kube-tabs.ts`, `kube-text.ts` | Objects of a cluster: ask the backend for them, choose
 them in a tree, open them as tabs, and bring them into a form to compare.
 | `log-filter.ts`, `log-folding.ts`, `log-view.ts`, `follow.ts` | Filter, fold and follow logs.
+| `log-format.ts`, `log-preview.ts` | The readable form of logfmt, JSON and klog, and its preview in the settings.
 | `hex-document.ts`, `hex-view.ts` | Bytes with undo, and their view.
 | `settings.ts`, `settings-dialog.ts`, `fonts.ts` | The settings, their validation and their dialog.
 | `recent.ts`, `updates.ts`, `dialogs.ts`, `statusbar.ts` | Recent files, updates, questions to the user, the status bar.
 |===
 
 Modules that only work on text or bytes import neither Monaco nor Tauri. These are the ones with unit tests:
-`detect`, `format`, `transform`, `text-codec`, `log-filter`, `log-folding`, `hex-document`, `copy-change`, `kube-text`,
+`detect`, `format`, `transform`, `text-codec`, `log-filter`, `log-folding`, `log-format`, `hex-document`, `copy-change`, `kube-text`,
 `settings` and `i18n`, and the labels of `recent`.
 
 The tests in `test/app` run the whole page in jsdom, with the same stand-in for the backend that `npm run dev` uses.

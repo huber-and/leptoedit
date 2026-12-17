@@ -1,10 +1,11 @@
 import { t } from './i18n';
 import { LEVELS, LogFilterRun, parseQuery, type Level, type LogFilter } from './log-filter';
+import type { LogFormatter } from './log-format';
 import { monaco } from './monaco-setup';
 import { element } from './statusbar';
 import type { DocumentTab } from './tabs';
 
-/** The visible lines of a filtered tab. The tab's own text stays complete and untouched. */
+/** What a filter lets through, or structured lines in a readable form, or both. The tab's own text stays complete and untouched. */
 export class FilteredView {
   readonly model: monaco.editor.ITextModel;
   private readonly run: LogFilterRun;
@@ -15,20 +16,35 @@ export class FilteredView {
     private readonly source: monaco.editor.ITextModel,
     filter: LogFilter,
     growing: boolean,
+    format?: LogFormatter,
   ) {
-    this.run = new LogFilterRun(filter);
+    this.run = new LogFilterRun(filter, format);
     this.consume(growing);
     this.model = monaco.editor.createModel(this.run.lines.join('\n'), source.getLanguageId());
     this.shown = this.run.lines.length;
   }
 
+  /** How many lines of the complete text are shown. */
   get count(): number {
-    return this.run.lines.length;
+    return this.run.kept;
   }
 
   /** Line number in the complete text. */
   sourceLine(line: number): number {
     return this.run.numbers[line - 1] ?? 1;
+  }
+
+  /** The first line that shows the given line of the complete text, or the next one that is shown. */
+  lineOf(source: number): number {
+    const { numbers } = this.run;
+    let from = 0;
+    let to = numbers.length;
+    while (from < to) {
+      const middle = (from + to) >> 1;
+      if (numbers[middle]! < source) from = middle + 1;
+      else to = middle;
+    }
+    return Math.min(from + 1, Math.max(1, numbers.length));
   }
 
   /** Takes over lines that were appended to the source. */
@@ -106,10 +122,10 @@ export class FilterBar {
     this.query.select();
   }
 
-  showCount({ filter, model }: DocumentTab): void {
+  showCount({ lens, model }: DocumentTab): void {
     const format = (value: number) => value.toLocaleString(t('de-DE', 'en-US'));
-    this.count.textContent = filter?.view
-      ? t(`${format(filter.view.count)} von ${format(model.getLineCount())} Zeilen`, `${format(filter.view.count)} of ${format(model.getLineCount())} lines`)
+    this.count.textContent = lens?.filtered
+      ? t(`${format(lens.view.count)} von ${format(model.getLineCount())} Zeilen`, `${format(lens.view.count)} of ${format(model.getLineCount())} lines`)
       : '';
   }
 
