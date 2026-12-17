@@ -26,10 +26,12 @@ export function editSettings(current: Settings, fonts: readonly string[]): Promi
 
   const tabs = element('div', 'settings-tabs');
   tabs.setAttribute('role', 'tablist');
+  tabs.setAttribute('aria-orientation', 'vertical');
   tabs.setAttribute('aria-label', t('Bereiche', 'Sections'));
   const groups = element('div', 'settings-groups');
   const select = (index: number) => {
     lastTab = index;
+    groups.scrollTop = 0;
     [...tabs.children].forEach((tab, at) => {
       tab.setAttribute('aria-selected', String(at === index));
       (tab as HTMLButtonElement).tabIndex = at === index ? 0 : -1;
@@ -72,7 +74,7 @@ export function editSettings(current: Settings, fonts: readonly string[]): Promi
 
   select(lastTab);
   tabs.addEventListener('keydown', (event) => {
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
     select((lastTab + step + tabs.childElementCount) % tabs.childElementCount);
@@ -112,7 +114,9 @@ export function editSettings(current: Settings, fonts: readonly string[]): Promi
   const actions = element('div', 'actions');
   actions.append(reset, element('span', 'toolbar-space'), cancel, submit);
 
-  form.append(element('h2', '', t('Einstellungen', 'Settings')), tabs, groups, actions);
+  const body = element('div', 'settings-body');
+  body.append(tabs, groups);
+  form.append(element('h2', '', t('Einstellungen', 'Settings')), body, actions);
   dialog.append(form);
   document.body.append(dialog);
 
@@ -126,6 +130,7 @@ export function editSettings(current: Settings, fonts: readonly string[]): Promi
       );
     });
     dialog.showModal();
+    tabs.children[lastTab]!.scrollIntoView({ block: 'nearest' });
   });
 }
 

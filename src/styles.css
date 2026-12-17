@@ -257,19 +257,19 @@ dialog form button:disabled, #comparebar button:disabled, #clusterbar button:dis
 .kube-status { min-height: 1.4em; margin: 8px 0 0; color: var(--muted); overflow-wrap: anywhere; }
 .kube-status.error { color: var(--error); }
 
-.settings-dialog { width: 800px; }
-.settings-tabs { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
-.settings-tabs button { margin-bottom: -1px; padding: 5px 8px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); }
+.settings-dialog { width: min(960px, 94vw); height: min(660px, 90vh); max-width: none; max-height: none; box-sizing: border-box; }
+.settings-dialog form { display: flex; flex-direction: column; height: 100%; }
+.settings-body { display: flex; flex: 1; min-height: 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.settings-tabs { display: flex; flex: 0 0 clamp(128px, 20%, 170px); flex-direction: column; gap: 2px; box-sizing: border-box; padding: 12px 10px 12px 0; overflow-y: auto; border-right: 1px solid var(--border); }
+.settings-tabs button { flex: none; padding: 6px 10px; border: 0; border-radius: 5px; background: none; color: var(--muted); text-align: left; overflow: hidden; text-overflow: ellipsis; }
 .settings-tabs button:hover { color: var(--text); }
-.settings-tabs button[aria-selected='true'] { border-bottom-color: var(--accent); color: var(--text); }
-/* All panels share one cell, so the dialog keeps its size when the tab changes. */
-.settings-groups { display: grid; max-height: 62vh; overflow-y: auto; }
-.settings-groups > div { grid-area: 1 / 1; min-width: 0; }
+.settings-tabs button[aria-selected='true'] { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); }
+.settings-groups { flex: 1; min-width: 0; padding: 14px 4px 14px 20px; overflow-y: auto; }
 dialog form input[type='text'] { padding: 3px 8px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg); }
 .settings-groups input[type='text']:has(+ button) { width: 206px; }
-.settings-groups > .inactive { visibility: hidden; }
+.settings-groups > .inactive { display: none; }
 .settings-groups select, .settings-groups input[type='text'] { flex: none; width: 240px; box-sizing: border-box; }
-.settings-groups label .wide { width: 440px; max-width: none; font-family: 'SF Mono', Menlo, Consolas, monospace; font-size: 12px; }
+.settings-groups label .wide { flex: 0 1 480px; min-width: 0; max-width: none; font-family: 'SF Mono', Menlo, Consolas, monospace; font-size: 12px; }
 .log-preview .hint { margin: 4px 0 8px; color: var(--muted); }
 .log-preview pre { margin: 0; padding: 8px 10px; overflow-x: auto; border: 1px solid var(--border); border-radius: 5px; background: var(--bg); font: 12px/1.5 'SF Mono', Menlo, Consolas, monospace; }
 .sort-orders { display: grid; grid-template-columns: 180px 1fr; gap: 12px 18px; }
