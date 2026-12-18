@@ -77,3 +77,5 @@ export function createAppearance(app: App, parts: { compareDialog: CompareDialog
     resetZoom: () => setFontSize(app.settings.fontSize),
   };
 }
+
+export type Appearance = ReturnType<typeof createAppearance>;

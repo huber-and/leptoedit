@@ -37,3 +37,5 @@ export function createKubeTabs(app: App, kube: Kube, documents: Documents) {
 
   return { openKube };
 }
+
+export type KubeTabs = ReturnType<typeof createKubeTabs>;

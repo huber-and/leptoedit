@@ -5,36 +5,41 @@ import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { errorText, type App } from './core/app';
 import { createAppearance } from './core/appearance';
-import { COMMANDS, Dispatcher, type CommandId, type CommandStates } from './ui/commands';
+import { CommandRegistry, Dispatcher, type CommandContext, type CommandId } from './ui/commands';
+import { appCommands } from './core/app-commands';
+import { documentCommands } from './documents/document-commands';
+import { formatCommands } from './format/format-commands';
+import { logCommands } from './logs/log-commands';
+import { compareCommands } from './compare/compare-commands';
+import { kubeCommands } from './kube/kube-commands';
 import { createComparing } from './compare/comparing';
 import { detectLanguage, type LanguageId } from './languages/detect';
 import { askUpdateCheck, confirmDiscard } from './ui/dialogs';
-import { CompareDialog, type Comparison, describeFormatError } from './compare/diff';
+import { CompareDialog, describeFormatError } from './compare/diff';
 import { createDocumentView } from './core/document-view';
 import { createDocuments, type Documents } from './documents/documents';
-import { pickFiles, readSettingsText, writeSettings } from './documents/files';
+import { readSettingsText, writeSettings } from './documents/files';
 import { monospaceFonts } from './platform/fonts';
-import { canFormat, type FormatError, type FormatOptions } from './format/format';
+import type { FormatError, FormatOptions } from './format/format';
 import { HexView } from './hex/hex-view';
 import { chooseLocale, locale, t } from './core/i18n';
 import { FilterBar } from './logs/log-view';
 import { Kube } from './kube/kube';
 import { createKubeEdit } from './kube/kube-edit';
 import { createKubeTabs } from './kube/kube-tabs';
-import { canFollow, createLogs, isLog } from './logs/logs';
+import { createLogs, isLog } from './logs/logs';
 import { installMenu, MenuStates, showTabMenu } from './ui/menu';
 import { modelText, monaco, setupMonaco } from './core/monaco-setup';
 import { RecentFiles } from './documents/recent';
 import { DEFAULT_SETTINGS, parseSettings, type Settings } from './settings/settings';
 import { editSettings } from './settings/settings-dialog';
 import { StatusBar } from './ui/statusbar';
-import { hasUnsavedText, isLocked, Tabs, type FileTab } from './core/tabs';
+import { isLocked, Tabs, type FileTab } from './core/tabs';
 import { createTextActions } from './format/text-actions';
 import { formatFileName, loadSortLibrary, moveOldSortOrders, openSortFolder, templateText, type SortLibrary } from './sort/sort-library';
 import { createSortPanel } from './sort/sort-panel';
 import { pickTemplate } from './sort/sort-picker';
 import { Toolbar } from './ui/toolbar';
-import { decodeBase64, decodeUrl, encodeBase64 } from './format/transform';
 import { Updates } from './platform/updates';
 
 const byId = (id: string) => document.getElementById(id)!;
@@ -70,13 +75,8 @@ const statusBar = new StatusBar(byId('statusbar'), {
   },
 });
 
-const toolbar = new Toolbar(byId('toolbar'), run);
+const commands = new CommandRegistry();
 const menuStates = new MenuStates();
-/** The commands that work while the comparison is open. */
-const IN_COMPARISON: ReadonlySet<CommandId> = new Set([
-  'close', 'save', 'undo', 'redo', 'find', 'replace', 'format', 'formatBoth', 'toggleLayout', 'nextDiff', 'previousDiff',
-  'toggleWrap', 'zoomIn', 'zoomOut', 'zoomReset', 'palette',
-]);
 
 const formatOptions = (): FormatOptions => ({
   tabSize: app.settings.tabSize,
@@ -129,7 +129,7 @@ const tabs = new Tabs(byId('tabbar'), byId('tablist') as HTMLSelectElement, {
   onClose: (tab) => void documents.closeTab(tab),
   onMenu: (tab) => {
     const others = () => tabs.all.filter((other) => other !== tab);
-    showTabMenu([
+    showTabMenu(commands, [
       { id: 'close', action: () => void documents.closeTab(tab) },
       { id: 'closeOthers', enabled: others().length > 0, action: () => void documents.closeTabs(others()) },
       { id: 'closeAll', action: () => void documents.closeTabs([...tabs.all]) },
@@ -212,64 +212,27 @@ function activateTab(tab: FileTab, previous: FileTab | undefined): void {
   updateStatus();
 }
 
-/** Commands that do nothing in the active tab, for the toolbar and the menu alike. */
-function commandStates(): CommandStates {
+/** What the commands look at to tell whether they can do something. */
+function commandContext(): CommandContext {
   const tab = tabs.active;
   const document = tab.kind === 'document' ? tab : undefined;
-  const language = document?.model.getLanguageId() as LanguageId | undefined;
-  const fromCluster = document?.origin !== undefined;
-  const editable = document !== undefined && !isLocked(document);
-  const structured = (language === 'json' || language === 'yaml') && editable;
   return {
-    save: !fromCluster && !document?.follower,
-    reload: tab.outdated === true || fromCluster,
-    closeOthers: tabs.all.length > 1,
-    replace: document !== undefined,
-    palette: document !== undefined,
-    format: language !== undefined && canFormat(language) && editable,
-    minify: language === 'json' && editable,
-    sortKeys: structured,
-    sortKeysBy: structured,
-    sortLevel: structured,
-    convert: structured,
-    base64Encode: editable,
-    base64Decode: editable,
-    urlEncode: editable,
-    urlDecode: editable,
-    jwtDecode: document !== undefined,
-    filter: document !== undefined,
-    foldTraces: language === 'log',
-    readableLog: language === 'log',
-    follow: document !== undefined && canFollow(document),
-    compareTabs: tabs.all.length > 1,
-    compareClipboard: document !== undefined,
-    formatBoth: false,
-    toggleLayout: false,
-    nextDiff: false,
-    previousDiff: false,
-    editEntry: document?.origin?.key !== undefined,
-    writeEntry: document?.editing !== undefined && hasUnsavedText(document),
+    tab,
+    document,
+    language: document?.model.getLanguageId() as LanguageId | undefined,
+    editable: document !== undefined && !isLocked(document),
+    tabCount: tabs.all.length,
   };
-}
-
-/** The comparison has its own set of commands, see `run`. */
-function comparisonStates({ canFormat, canSave }: Comparison): CommandStates {
-  const ids = Object.keys(COMMANDS) as CommandId[];
-  return { ...Object.fromEntries(ids.map((id) => [id, id === 'quit' || IN_COMPARISON.has(id)])), save: canSave, format: canFormat, formatBoth: canFormat };
 }
 
 function updateStatus(): void {
   const tab = tabs.active;
-  const language = tab.kind === 'document' ? (tab.model.getLanguageId() as LanguageId) : undefined;
   kubeEdit.updateBar();
-  const states = commandStates();
+  const context = commandContext();
+  const states = commands.states(context);
   toolbar.setEnabled(states);
-  menuStates.set(comparing.current ? comparisonStates(comparing.current) : states);
-  toolbar.setPressed('hex', tab.kind === 'hex');
-  toolbar.setPressed('filter', tab.kind === 'document' && tab.filter !== undefined);
-  toolbar.setPressed('foldTraces', language === 'log' && tab.kind === 'document' && tab.tracesFolded === true);
-  toolbar.setPressed('readableLog', language === 'log' && app.settings.readableLogs);
-  toolbar.setPressed('follow', tab.kind === 'document' && tab.follower !== undefined);
+  menuStates.set(comparing.current ? commands.comparisonStates(comparing.current) : states);
+  for (const { id, pressed, toolbar: place } of commands.all) if (pressed && place) toolbar.setPressed(id, pressed(context));
   if (comparing.current) return;
   if (tab.kind === 'hex') statusBar.showHex(hexView.describe());
   if (tab.kind !== 'document') return;
@@ -328,7 +291,7 @@ async function changeSettings(): Promise<void> {
     );
   }
   if (tabs.active.kind === 'hex') hexView.focus();
-  else focusedEditor().focus();
+  else editor.focus();
 }
 
 // --- Sort formats ------------------------------------------------------------------------------
@@ -372,82 +335,13 @@ function remember(change: Partial<Settings>): void {
 
 // --- Commands ----------------------------------------------------------------------------------
 
-/** Undo and redo belong to a focused text field, for example in the find widget. */
-function undoRedo(command: 'undo' | 'redo'): void {
-  const focused = document.activeElement;
-  if (focused?.closest('.find-widget, .quick-input-widget, dialog form, #hexbar, #filterbar')) document.execCommand(command);
-  else if (tabs.active.kind === 'hex' && !comparing.current) hexView[command]();
-  else focusedEditor().trigger('menu', command, null);
-}
-
-function focusedEditor(): monaco.editor.ICodeEditor {
-  return comparing.current ? compareDialog.sideEditor(compareDialog.focusedSide) : editor;
-}
-
-function editorAction(id: string): void {
-  const target = focusedEditor();
-  target.focus();
-  void target.getAction(id)?.run();
-}
-
-const ACTIONS: Record<CommandId, () => unknown> = {
-  new: newTab,
-  openKube: kubeTabs.openKube,
-  open: async () => documents.openPaths(await pickFiles()),
-  close: () => (comparing.current ? comparing.closeComparison() : documents.closeTab(tabs.active)),
-  closeOthers: () => documents.closeTabs(tabs.all.filter((tab) => tab !== tabs.active)),
-  closeAll: () => documents.closeTabs([...tabs.all]),
-  save: () => (comparing.current ? comparing.saveCompared() : documents.saveTab(tabs.active, false)),
-  saveAs: () => documents.saveTab(tabs.active, true),
-  settings: changeSettings,
-  checkUpdates: () => updates.checkNow(),
-  quit: () => getCurrentWindow().close(),
-  undo: () => undoRedo('undo'),
-  redo: () => undoRedo('redo'),
-  find: () => (tabs.active.kind === 'hex' && !comparing.current ? hexView.focusSearch() : editorAction('actions.find')),
-  replace: () => (comparing.current || tabs.active.kind !== 'hex') && editorAction('editor.action.startFindReplaceAction'),
-  format: () => (comparing.current ? comparing.formatComparison() : textActions.formatActive()),
-  minify: textActions.minifyActive,
-  sortKeys: () => textActions.sortActive(),
-  sortLevel: () => textActions.sortActive({ position: editor.getPosition() ?? undefined }),
-  sortKeysBy: textActions.sortBy,
-  newSortFormat: newSortFormat,
-  convert: textActions.convertActive,
-  base64Encode: () => textActions.replaceSelection(encodeBase64),
-  base64Decode: () => textActions.replaceSelection(decodeBase64),
-  urlEncode: () => textActions.replaceSelection(encodeURIComponent),
-  urlDecode: () => textActions.replaceSelection(decodeUrl),
-  jwtDecode: textActions.showJwt,
-  filter: logs.toggleFilter,
-  foldTraces: logs.toggleTraces,
-  readableLog: logs.toggleReadable,
-  follow: logs.toggleFollow,
-  reload: documents.reloadActive,
-  compareTabs: comparing.compareTabs,
-  compareClipboard: comparing.compareClipboard,
-  formatBoth: comparing.formatComparison,
-  toggleLayout: () => comparing.current && compareDialog.toggleLayout(),
-  nextDiff: () => comparing.current && compareDialog.go('next'),
-  previousDiff: () => comparing.current && compareDialog.go('previous'),
-  editEntry: kubeEdit.toggleEdit,
-  writeEntry: kubeEdit.writeActive,
-  kubeBackups: kubeEdit.showBackups,
-  nextTab: () => tabs.step(1),
-  previousTab: () => tabs.step(-1),
-  toggleWrap: appearance.toggleWrap,
-  hex: documents.toggleHex,
-  zoomIn: () => appearance.zoom(1),
-  zoomOut: () => appearance.zoom(-1),
-  zoomReset: () => appearance.resetZoom(),
-  palette: () => (comparing.current || tabs.active.kind !== 'hex') && editorAction('editor.action.quickCommand'),
-};
-
 function run(id: CommandId): void {
+  const command = commands.get(id);
   // Commands must not act on the page behind an open dialog.
-  if (id !== 'quit' && document.querySelector('dialog[open]:not(#compare)')) return;
-  if (id !== 'quit' && comparing.current && !IN_COMPARISON.has(id)) return;
+  if (!command.overDialogs && document.querySelector('dialog[open]:not(#compare)')) return;
+  if (comparing.current && !command.inComparison) return;
   Promise.resolve()
-    .then(ACTIONS[id])
+    .then(command.run)
     .catch((error: unknown) => statusBar.error(errorText(error)));
 }
 
@@ -455,19 +349,26 @@ const CHECK_INTERVAL_MS = 2000;
 
 // --- Start -------------------------------------------------------------------------------------
 
-newTab();
-
-const MONACO_OWN: ReadonlySet<CommandId> = new Set(['undo', 'redo', 'find', 'replace', 'format', 'palette']);
-for (const [id, { label }] of Object.entries(COMMANDS) as [CommandId, { label: string }][]) {
-  if (MONACO_OWN.has(id)) continue;
-  const inContextMenu = id === 'sortLevel' && {
-    contextMenuGroupId: '1_modification',
-    precondition: '!editorReadonly && (editorLangId == json || editorLangId == yaml)',
-  };
+commands.add(
+  ...appCommands(app, {
+    comparing: () => comparing, compareDialog, hexView, appearance, settings: changeSettings,
+    checkUpdates: () => updates.checkNow(), quit: () => getCurrentWindow().close(),
+  }),
+  ...documentCommands({ tabs, documents, comparing: () => comparing, newTab }),
+  ...formatCommands({ textActions, comparing: () => comparing, cursor: () => editor.getPosition() ?? undefined, newSortFormat }),
+  ...logCommands(app, logs),
+  ...compareCommands(comparing, compareDialog),
+  ...kubeCommands(kubeTabs, kubeEdit),
+);
+const toolbar = new Toolbar(byId('toolbar'), commands, run);
+for (const { id, label, editorAction } of commands.all) {
+  if (editorAction === false) continue;
+  const inContextMenu = editorAction?.contextMenu && { contextMenuGroupId: '1_modification', precondition: editorAction.contextMenu.precondition };
   editor.addAction({ id: `nabuedit.${id}`, label, run: () => run(id), ...inContextMenu });
 }
+newTab();
 
-const dispatcher = new Dispatcher(run);
+const dispatcher = new Dispatcher(commands, run);
 const appWindow = getCurrentWindow();
 /** Asks once for all unsaved text. Returns false when the user wants to keep it. */
 async function mayDiscardAll(title: string): Promise<boolean> {
@@ -513,7 +414,7 @@ const reportError = (error: unknown) => statusBar.error(errorText(error));
 await readSortFormats(false).catch(reportError);
 await moveSortOrdersOutOfSettings().catch(reportError);
 const recentFiles = new RecentFiles(
-  await installMenu((id) => dispatcher.fromMenu(id), menuStates, {
+  await installMenu(commands, (id) => dispatcher.fromMenu(id), menuStates, {
     onOpen: (path) => void documents.openRecent(path).catch(reportError),
     onClear: () => void recentFiles.clear().catch(reportError),
   }),

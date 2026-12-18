@@ -1,8 +1,6 @@
 import { t } from '../core/i18n';
 import { Menu, MenuItem, PredefinedMenuItem, Submenu } from '@tauri-apps/api/menu';
-import { COMMANDS, isMac, type CommandId, type CommandStates } from './commands';
-
-type Entry = CommandId | '-' | PredefinedMenuItem | Submenu;
+import { isMac, type CommandId, type CommandRegistry, type CommandStates, type MenuId } from './commands';
 
 /** Enables and disables the commands of the menu. Only what changes is sent to the system. */
 export class MenuStates {
@@ -35,72 +33,78 @@ export interface RecentMenu {
   show(files: ReadonlyArray<{ path: string; label: string }>): Promise<void>;
 }
 
+/** A menu entry the system brings, at a place like that of a command. */
+interface Special {
+  readonly in: MenuId;
+  readonly group: number;
+  readonly order: number;
+  readonly item: PredefinedMenuItem | Submenu;
+}
+
+const MENUS: ReadonlyArray<{ id: MenuId; label: string }> = [
+  { id: 'app', label: 'NabuEdit' },
+  { id: 'file', label: t('Ablage', 'File') },
+  { id: 'edit', label: t('Bearbeiten', 'Edit') },
+  { id: 'convert', label: t('Umwandeln', 'Convert') },
+  { id: 'log', label: 'Log' },
+  { id: 'compare', label: t('Vergleichen', 'Compare') },
+  { id: 'kube', label: 'Kubernetes' },
+  { id: 'view', label: t('Darstellung', 'View') },
+  { id: 'window', label: t('Fenster', 'Window') },
+  { id: 'help', label: t('Hilfe', 'Help') },
+];
+
+/** Builds the menu of the app from the places the commands name. */
 export async function installMenu(
+  registry: CommandRegistry,
   run: (id: CommandId) => void,
   states: MenuStates,
   recentHandlers: { onOpen: (path: string) => void; onClear: () => void },
 ): Promise<RecentMenu> {
-  const submenu = async (text: string, entries: Entry[]) =>
-    Submenu.new({
-      text,
-      items: await Promise.all(entries.map(async (entry) => {
-        if (entry === '-') return { item: 'Separator' as const };
-        if (typeof entry !== 'string') return entry;
-        const { label, keys } = COMMANDS[entry];
-        const item = await MenuItem.new({ id: entry, text: label, accelerator: keys, action: () => run(entry) });
-        states.add(entry, item);
-        return item;
-      })),
-    });
   type Predefined = NonNullable<Parameters<typeof PredefinedMenuItem.new>[0]>['item'];
   const predefined = (item: Predefined, text: string) => PredefinedMenuItem.new({ item, text });
-
-  const about = await predefined({ About: { name: 'NabuEdit' } }, t('Über NabuEdit', 'About NabuEdit'));
-  const clipboard: Entry[] = isMac
-    ? // The WebView only receives these shortcuts on macOS when the menu carries them.
-      [
-        '-',
-        await predefined('Cut', t('Ausschneiden', 'Cut')),
-        await predefined('Copy', t('Kopieren', 'Copy')),
-        await predefined('Paste', t('Einsetzen', 'Paste')),
-        await predefined('SelectAll', t('Alles auswählen', 'Select All')),
-      ]
-    : [];
-
   const recent = await Submenu.new({ text: t('Zuletzt geöffnet', 'Open Recent'), enabled: false });
-  const menus = [
-    await submenu(t('Ablage', 'File'), [
-      'new', 'open', recent, '-', 'close', 'closeOthers', 'closeAll', '-', 'save', 'saveAs', 'reload',
-      ...(isMac ? [] : (['-', 'settings', '-', 'quit'] as const)),
-    ]),
-    await submenu(t('Bearbeiten', 'Edit'), ['undo', 'redo', ...clipboard, '-', 'find', 'replace', '-', 'format', 'minify']),
-    await submenu(t('Umwandeln', 'Convert'), [
-      'sortKeys', 'sortKeysBy', 'sortLevel', 'newSortFormat', 'convert', '-', 'base64Encode', 'base64Decode', 'urlEncode', 'urlDecode', '-', 'jwtDecode',
-    ]),
-    await submenu('Log', ['filter', 'readableLog', 'foldTraces', 'follow']),
-    await submenu(t('Vergleichen', 'Compare'), [
-      'compareTabs', 'compareClipboard', '-', 'nextDiff', 'previousDiff', '-', 'toggleLayout', 'formatBoth',
-    ]),
-    await submenu('Kubernetes', ['openKube', '-', 'editEntry', 'writeEntry', '-', 'kubeBackups']),
-    await submenu(t('Darstellung', 'View'), ['hex', '-', 'toggleWrap', 'zoomIn', 'zoomOut', 'zoomReset', '-', 'palette']),
-    await submenu(t('Fenster', 'Window'), [
-      ...(isMac ? [await predefined('Minimize', t('Im Dock ablegen', 'Minimize')), '-' as const] : []),
-      'nextTab', 'previousTab',
-    ]),
+  const about = await predefined({ About: { name: 'NabuEdit' } }, t('Über NabuEdit', 'About NabuEdit'));
+  const specials: Special[] = [
+    { in: 'file', group: 0, order: 25, item: recent },
+    { in: isMac ? 'app' : 'help', group: isMac ? 0 : 1, order: 0, item: about },
   ];
   if (isMac) {
-    // The predefined Quit item ends the app without a close request, so the app brings its own.
-    menus.unshift(
-      await submenu('NabuEdit', [
-        about, 'checkUpdates', '-', 'settings', '-',
-        await predefined('Hide', t('NabuEdit ausblenden', 'Hide NabuEdit')),
-        await predefined('HideOthers', t('Andere ausblenden', 'Hide Others')),
-        await predefined('ShowAll', t('Alle einblenden', 'Show All')),
-        '-', 'quit',
-      ]),
-    );
-  } else {
-    menus.push(await submenu(t('Hilfe', 'Help'), ['checkUpdates', '-', about]));
+    // The WebView only receives these shortcuts on macOS when the menu carries them.
+    const clipboard: Array<[Predefined, string]> = [
+      ['Cut', t('Ausschneiden', 'Cut')], ['Copy', t('Kopieren', 'Copy')], ['Paste', t('Einsetzen', 'Paste')], ['SelectAll', t('Alles auswählen', 'Select All')],
+    ];
+    for (const [index, [item, text]] of clipboard.entries()) specials.push({ in: 'edit', group: 1, order: index, item: await predefined(item, text) });
+    const hiding: Array<[Predefined, string]> = [
+      ['Hide', t('NabuEdit ausblenden', 'Hide NabuEdit')], ['HideOthers', t('Andere ausblenden', 'Hide Others')], ['ShowAll', t('Alle einblenden', 'Show All')],
+    ];
+    for (const [index, [item, text]] of hiding.entries()) specials.push({ in: 'app', group: 2, order: index, item: await predefined(item, text) });
+    specials.push({ in: 'window', group: 0, order: 0, item: await predefined('Minimize', t('Im Dock ablegen', 'Minimize')) });
+  }
+
+  const menus: Submenu[] = [];
+  for (const { id, label } of MENUS) {
+    const entries: Array<{ group: number; order: number; make: () => Promise<PredefinedMenuItem | Submenu | MenuItem> }> = [
+      ...specials.filter((special) => special.in === id).map((special) => ({ ...special, make: async () => special.item })),
+      ...registry.all
+        .filter(({ menu }) => menu?.in === id)
+        .map(({ id: command, label: text, keys, menu }) => ({
+          group: menu!.group,
+          order: menu!.order,
+          make: async () => {
+            const item = await MenuItem.new({ id: command, text, accelerator: keys, action: () => run(command) });
+            states.add(command, item);
+            return item;
+          },
+        })),
+    ];
+    if (entries.length === 0) continue;
+    entries.sort((a, b) => a.group - b.group || a.order - b.order);
+    const items = await Promise.all(entries.map(({ make }) => make()));
+    menus.push(await Submenu.new({
+      text: label,
+      items: items.flatMap((item, index) => (index > 0 && entries[index - 1]!.group !== entries[index]!.group ? [{ item: 'Separator' as const }, item] : [item])),
+    }));
   }
   await (await Menu.new({ items: menus })).setAsAppMenu();
   states.apply();
@@ -127,7 +131,7 @@ export async function installMenu(
 }
 
 /** The context menu of a tab. */
-export async function showTabMenu(entries: ReadonlyArray<{ id: CommandId; enabled?: boolean; action: () => void }>): Promise<void> {
-  const menu = await Menu.new({ items: entries.map(({ id, enabled = true, action }) => ({ text: COMMANDS[id].label, enabled, action })) });
+export async function showTabMenu(registry: CommandRegistry, entries: ReadonlyArray<{ id: CommandId; enabled?: boolean; action: () => void }>): Promise<void> {
+  const menu = await Menu.new({ items: entries.map(({ id, enabled = true, action }) => ({ text: registry.get(id).label, enabled, action })) });
   await menu.popup();
 }

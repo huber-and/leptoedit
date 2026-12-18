@@ -167,3 +167,5 @@ export function createKubeEdit(app: App, parts: { kube: Kube; documents: Documen
 
   return { toggleEdit, writeActive, showBackups, listBackups, mayQuit, updateBar, hasBackups: () => backupCount > 0 };
 }
+
+export type KubeEdit = ReturnType<typeof createKubeEdit>;

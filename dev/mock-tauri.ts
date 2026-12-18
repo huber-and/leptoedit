@@ -18,6 +18,8 @@ const mock = {
   recentMenu: [] as Array<{ text?: string; handler?: { onmessage: (id: string) => void } }>,
   /** Entries of the menu created last, for example the context menu of a tab. */
   lastMenu: [] as unknown[],
+  /** The submenus of the app with their entries, `x` for entries of the system. */
+  menus: [] as Array<{ text: string; items: string[] }>,
   /** Commands that are disabled in the menu of the app. */
   disabledInMenu: new Set<string>(),
   clipboard: '',
@@ -206,6 +208,10 @@ mockIPC(
         return null;
       case 'plugin:menu|new':
         if (args.kind === 'Menu') mock.lastMenu = args.options?.items ?? [];
+        // Entries arrive as [resource, id] or as a separator.
+        if (args.kind === 'Submenu' && args.options?.items) {
+          mock.menus.push({ text: args.options.text, items: args.options.items.map((item: unknown) => (Array.isArray(item) ? menuIds[item[0]] : '-')) });
+        }
         menuIds.push(args.options?.id ?? 'x');
         return [menuIds.length - 1, menuIds.at(-1)];
       case 'plugin:menu|set_enabled':

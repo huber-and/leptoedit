@@ -54,6 +54,7 @@ interface Mock {
   follows: Map<number, { send: (event: unknown) => void; request: Record<string, unknown> }>;
   backups: unknown[];
   disabledInMenu: Set<string>;
+  menus: Array<{ text: string; items: string[] }>;
   kube: Record<string, Record<string, Array<{ kind: string; data?: Record<string, string> }>>>;
 }
 export const mock = (window as unknown as { __mock: Mock }).__mock;

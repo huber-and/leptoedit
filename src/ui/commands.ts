@@ -1,77 +1,92 @@
-import { t } from '../core/i18n';
+import type { Comparison } from '../compare/diff';
+import type { DocumentTab, FileTab } from '../core/tabs';
+import type { LanguageId } from '../languages/detect';
 
-export type CommandId =
-  | 'new' | 'open' | 'openKube' | 'close' | 'closeOthers' | 'closeAll' | 'save' | 'saveAs' | 'settings' | 'checkUpdates' | 'quit'
-  | 'undo' | 'redo' | 'find' | 'replace'
-  | 'format' | 'minify' | 'sortKeys' | 'sortKeysBy' | 'sortLevel' | 'newSortFormat' | 'convert'
-  | 'base64Encode' | 'base64Decode' | 'urlEncode' | 'urlDecode' | 'jwtDecode'
-  | 'filter' | 'readableLog' | 'foldTraces' | 'follow' | 'reload'
-  | 'compareTabs' | 'compareClipboard' | 'formatBoth' | 'toggleLayout' | 'nextDiff' | 'previousDiff'
-  | 'editEntry' | 'writeEntry' | 'kubeBackups'
-  | 'nextTab' | 'previousTab' | 'toggleWrap' | 'hex' | 'zoomIn' | 'zoomOut' | 'zoomReset' | 'palette';
+export type CommandId = string;
+
+/** The menus of the app, in this order. `app` exists on macOS only, `help` elsewhere. */
+export type MenuId = 'app' | 'file' | 'edit' | 'convert' | 'log' | 'compare' | 'kube' | 'view' | 'window' | 'help';
+
+/** What a command can look at to tell whether it can do something. */
+export interface CommandContext {
+  readonly tab: FileTab;
+  readonly document: DocumentTab | undefined;
+  readonly language: LanguageId | undefined;
+  /** A text tab whose text may change. */
+  readonly editable: boolean;
+  readonly tabCount: number;
+}
+
+/** A place in a menu or the toolbar. Groups are separated by a line, `order` sorts within a group. */
+export interface Place {
+  readonly group: number;
+  readonly order: number;
+}
+
+/** One command, brought by the part of the app it belongs to. */
+export interface Command {
+  readonly id: CommandId;
+  readonly label: string;
+  /** Tauri accelerator syntax. */
+  readonly keys?: string;
+  /** Monaco handles the keys itself: shown in the menu, not bound a second time, and no editor action of ours. */
+  readonly nativeKeys?: boolean;
+  readonly run: () => unknown;
+  /** Without it, the command can always do something. */
+  readonly enabled?: (context: CommandContext) => boolean;
+  /** Shows a toolbar button as pressed. */
+  readonly pressed?: (context: CommandContext) => boolean;
+  /** Works while the comparison is open; a function tells whether it can do something there. */
+  readonly inComparison?: true | ((comparison: Comparison) => boolean);
+  /** Also runs while a dialog is open. */
+  readonly overDialogs?: true;
+  readonly menu?: Place & { readonly in: MenuId };
+  readonly toolbar?: Place & { readonly icon: string; readonly right?: true };
+  /** Listed in the command palette unless false; `contextMenu` adds it to the editor's context menu as well. */
+  readonly editorAction?: false | { readonly contextMenu: { readonly precondition: string } };
+}
 
 /** Which commands can do something right now. Those that are missing always can. */
 export type CommandStates = Partial<Record<CommandId, boolean>>;
 
-export interface Command {
-  readonly label: string;
-  /** Tauri accelerator syntax. */
-  readonly keys?: string;
-  /** Monaco handles these itself: shown in the menu, not bound a second time. */
-  readonly nativeKeys?: boolean;
-}
+/** All commands of the app. The parts add theirs at the start; menu, toolbar, keys and palette are built from it. */
+export class CommandRegistry {
+  private readonly commands = new Map<CommandId, Command>();
 
-export const COMMANDS: Record<CommandId, Command> = {
-  new: { label: t('Neuer Tab', 'New Tab'), keys: 'CmdOrCtrl+N' },
-  open: { label: t('Öffnen …', 'Open …'), keys: 'CmdOrCtrl+O' },
-  openKube: { label: t('Aus Kubernetes öffnen …', 'Open from Kubernetes …') },
-  close: { label: t('Tab schließen', 'Close Tab'), keys: 'CmdOrCtrl+W' },
-  closeOthers: { label: t('Andere Tabs schließen', 'Close Other Tabs') },
-  closeAll: { label: t('Alle Tabs schließen', 'Close All Tabs') },
-  save: { label: t('Sichern', 'Save'), keys: 'CmdOrCtrl+S' },
-  saveAs: { label: t('Sichern unter …', 'Save As …'), keys: 'CmdOrCtrl+Shift+S' },
-  settings: { label: t('Einstellungen …', 'Settings …'), keys: 'CmdOrCtrl+,' },
-  checkUpdates: { label: t('Nach Updates suchen …', 'Check for Updates …') },
-  quit: { label: t('NabuEdit beenden', 'Quit NabuEdit'), keys: 'CmdOrCtrl+Q' },
-  undo: { label: t('Rückgängig', 'Undo'), keys: 'CmdOrCtrl+Z', nativeKeys: true },
-  redo: { label: t('Wiederholen', 'Redo'), keys: 'CmdOrCtrl+Shift+Z', nativeKeys: true },
-  find: { label: t('Suchen …', 'Find …'), keys: 'CmdOrCtrl+F', nativeKeys: true },
-  replace: { label: t('Ersetzen …', 'Replace …') },
-  format: { label: t('Dokument formatieren', 'Format Document'), keys: 'Shift+Alt+F' },
-  minify: { label: t('JSON minifizieren', 'Minify JSON') },
-  sortKeys: { label: t('Schlüssel sortieren (JSON, YAML)', 'Sort Keys (JSON, YAML)') },
-  sortKeysBy: { label: t('Schlüssel sortieren nach …', 'Sort Keys by …') },
-  sortLevel: { label: t('Ebene am Cursor sortieren (JSON, YAML)', 'Sort Level at the Cursor (JSON, YAML)') },
-  newSortFormat: { label: t('Neues Sortierformat …', 'New Sort Format …') },
-  convert: { label: t('JSON ↔ YAML umwandeln', 'Convert JSON ↔ YAML') },
-  base64Encode: { label: t('Base64 kodieren', 'Encode Base64') },
-  base64Decode: { label: t('Base64 dekodieren', 'Decode Base64') },
-  urlEncode: { label: t('URL kodieren', 'Encode URL') },
-  urlDecode: { label: t('URL dekodieren', 'Decode URL') },
-  jwtDecode: { label: t('JWT anzeigen', 'Show JWT') },
-  filter: { label: t('Zeilen filtern …', 'Filter Lines …'), keys: 'CmdOrCtrl+Shift+L' },
-  readableLog: { label: t('Lesbare Ansicht (logfmt, JSON, klog)', 'Readable View (logfmt, JSON, klog)') },
-  foldTraces: { label: t('Stacktraces ein-/ausklappen', 'Fold/Unfold Stack Traces') },
-  follow: { label: t('Live mitlesen', 'Follow') },
-  reload: { label: t('Neu laden', 'Reload') },
-  compareTabs: { label: t('Tabs vergleichen …', 'Compare Tabs …'), keys: 'CmdOrCtrl+Shift+D' },
-  compareClipboard: { label: t('Mit Zwischenablage vergleichen', 'Compare with Clipboard'), keys: 'CmdOrCtrl+Alt+D' },
-  formatBoth: { label: t('Beide Seiten formatieren', 'Format Both Sides') },
-  toggleLayout: { label: t('Nebeneinander / Inline umschalten', 'Toggle Side by Side / Inline') },
-  nextDiff: { label: t('Nächster Unterschied', 'Next Difference'), keys: 'F7' },
-  previousDiff: { label: t('Vorheriger Unterschied', 'Previous Difference'), keys: 'Shift+F7' },
-  editEntry: { label: t('Eintrag bearbeiten / Bearbeiten beenden', 'Edit Entry / Stop Editing') },
-  writeEntry: { label: t('In den Cluster schreiben …', 'Write to Cluster …') },
-  kubeBackups: { label: t('Cluster-Backups …', 'Cluster Backups …') },
-  nextTab: { label: t('Nächster Tab', 'Next Tab'), keys: 'Ctrl+Tab' },
-  previousTab: { label: t('Vorheriger Tab', 'Previous Tab'), keys: 'Ctrl+Shift+Tab' },
-  toggleWrap: { label: t('Zeilenumbruch umschalten', 'Toggle Line Wrapping') },
-  hex: { label: t('Hex-Ansicht umschalten', 'Toggle Hex View'), keys: 'CmdOrCtrl+Shift+H' },
-  zoomIn: { label: t('Schrift vergrößern', 'Increase Font Size') },
-  zoomOut: { label: t('Schrift verkleinern', 'Decrease Font Size') },
-  zoomReset: { label: t('Schriftgröße zurücksetzen', 'Reset Font Size') },
-  palette: { label: t('Befehlspalette', 'Command Palette'), keys: 'F1', nativeKeys: true },
-};
+  add(...commands: readonly Command[]): void {
+    for (const command of commands) {
+      if (this.commands.has(command.id)) throw new Error(`Command ${command.id} is there twice`);
+      this.commands.set(command.id, command);
+    }
+  }
+
+  get(id: CommandId): Command {
+    const command = this.commands.get(id);
+    if (!command) throw new Error(`No command ${id}`);
+    return command;
+  }
+
+  get all(): Command[] {
+    return [...this.commands.values()];
+  }
+
+  states(context: CommandContext): CommandStates {
+    return Object.fromEntries(this.all.map(({ id, enabled }) => [id, enabled?.(context) ?? true]));
+  }
+
+  /** In the comparison only its own commands work. */
+  comparisonStates(comparison: Comparison): CommandStates {
+    return Object.fromEntries(this.all.map(({ id, inComparison }) => [id, typeof inComparison === 'function' ? inComparison(comparison) : inComparison === true]));
+  }
+
+  /** Commands of a menu or the toolbar, sorted, with '-' between groups. */
+  placed<T extends 'menu' | 'toolbar'>(where: T, filter: (place: NonNullable<Command[T]>) => boolean): Array<Command | '-'> {
+    const found = this.all
+      .filter((command) => command[where] && filter(command[where] as NonNullable<Command[T]>))
+      .sort((a, b) => a[where]!.group - b[where]!.group || a[where]!.order - b[where]!.order);
+    return found.flatMap((command, index) => (index > 0 && found[index - 1]![where]!.group !== command[where]!.group ? ['-' as const, command] : [command]));
+  }
+}
 
 export const isMac = navigator.userAgent.includes('Mac');
 
@@ -94,7 +109,10 @@ export function matchesKeys(event: KeyboardEvent, keys: string): boolean {
 export class Dispatcher {
   private last?: { id: CommandId; origin: 'menu' | 'key'; time: number };
 
-  constructor(private readonly run: (id: CommandId) => void) {
+  constructor(
+    private readonly registry: CommandRegistry,
+    private readonly run: (id: CommandId) => void,
+  ) {
     window.addEventListener('keydown', (event) => this.onKey(event), true);
   }
 
@@ -108,7 +126,7 @@ export class Dispatcher {
   }
 
   private onKey(event: KeyboardEvent): void {
-    for (const [id, { keys, nativeKeys }] of Object.entries(COMMANDS) as [CommandId, Command][]) {
+    for (const { id, keys, nativeKeys } of this.registry.all) {
       if (!keys || nativeKeys || !matchesKeys(event, keys)) continue;
       event.preventDefault();
       event.stopPropagation();
