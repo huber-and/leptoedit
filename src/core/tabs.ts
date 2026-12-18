@@ -1,5 +1,5 @@
 import { t } from './i18n';
-import { detectLanguage, languageFromFileName, type LanguageId } from '../languages/detect';
+import { detectLanguage, languageOfFile, type LanguageId } from '../languages/detect';
 import type { FileStamp } from '../documents/files';
 import { initialHexState, type HexDocument, type HexViewState } from '../hex/hex-document';
 import { monaco } from './monaco-setup';
@@ -163,7 +163,7 @@ export class Tabs {
     text: string,
     init: Pick<DocumentTab, 'title' | 'untitledNumber' | 'path' | 'stamp' | 'chosenEncoding'> & { encoding?: Encoding },
   ): DocumentTab {
-    const language = (init.path && languageFromFileName(init.title)) || detectLanguage(text);
+    const language = init.path ? languageOfFile(init.path, text) : detectLanguage(text);
     const model = monaco.editor.createModel(text, language);
     const tab: DocumentTab = {
       kind: 'document',

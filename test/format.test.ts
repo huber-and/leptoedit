@@ -79,5 +79,34 @@ it('expands JSON lines in logs and keeps the rest', async () => {
 
 it('leaves blank text alone and refuses unsupported languages', async () => {
   expect(await formatText('json', ' \n', OPTIONS)).toBe(' \n');
-  await expect(formatText('markdown', '# x', OPTIONS)).rejects.toThrow('nicht verfügbar');
+  await expect(formatText('sql', 'select 1', OPTIONS)).rejects.toThrow('nicht verfügbar');
+});
+
+describe('JSONC and JSON5', () => {
+  it('formats JSON with comments and trailing commas', async () => {
+    expect(await formatText('jsonc', '{"a":1, // one\n"b":[2,],}', OPTIONS)).toBe('{\n  "a": 1, // one\n  "b": [\n    2,\n  ],\n}');
+    await expect(formatText('json', '{"a":1 // one\n}', OPTIONS)).rejects.toThrow('Kommentare sind in JSON nicht erlaubt');
+  });
+
+  it('formats JSON5 with bare keys and comments', async () => {
+    expect(await formatText('json5', "{b:'x', // c\n a:0x1F}", OPTIONS)).toBe('{\n  b: "x", // c\n  a: 0x1f,\n}\n');
+  });
+});
+
+describe('Prettier languages', () => {
+  it.each([
+    ['markdown', '# T\n* a\n* b', '# T\n\n- a\n- b\n'],
+    ['css', 'a{color:red}', 'a {\n  color: red;\n}\n'],
+    ['scss', '.a{.b{c:d}}', '.a {\n  .b {\n    c: d;\n  }\n}\n'],
+    ['html', '<div><p>x</p></div>', '<div><p>x</p></div>\n'],
+    ['javascript', 'let a=[1,2]', 'let a = [1, 2];\n'],
+    ['typescript', 'const f=<T,>(a:T):T=>a', 'const f = <T,>(a: T): T => a;\n'],
+    ['graphql', 'query{a{b}}', 'query {\n  a {\n    b\n  }\n}\n'],
+  ] as const)('%s', async (language, text, expected) => {
+    expect(await formatText(language, text, OPTIONS)).toBe(expected);
+  });
+
+  it('reports where the text is broken', async () => {
+    await expect(formatText('javascript', 'let a = (', OPTIONS)).rejects.toMatchObject({ line: 1 });
+  });
 });

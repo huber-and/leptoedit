@@ -8,38 +8,60 @@
 !define NABU_CAPABILITIES "Software\NabuEdit\Capabilities"
 !define NABU_USER_CHOICE "Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts"
 
-; One line per file type: extension, then the position of its check box in percent and dialog units.
+; One line per file type: extension, the position of its check box in percent and dialog units, and whether it
+; is checked at first. Programs, web pages and tables usually open elsewhere, so the user has to ask for those.
+; Batch files and PowerShell scripts are left out: a double click runs them.
 !macro NabuEachType ACTION
-  !insertmacro ${ACTION} "txt" 0 44
-  !insertmacro ${ACTION} "log" 25 44
-  !insertmacro ${ACTION} "json" 50 44
-  !insertmacro ${ACTION} "yaml" 75 44
-  !insertmacro ${ACTION} "yml" 0 57
-  !insertmacro ${ACTION} "xml" 25 57
-  !insertmacro ${ACTION} "md" 50 57
-  !insertmacro ${ACTION} "adoc" 75 57
-  !insertmacro ${ACTION} "sql" 0 70
-  !insertmacro ${ACTION} "sh" 25 70
-  !insertmacro ${ACTION} "ini" 50 70
-  !insertmacro ${ACTION} "toml" 75 70
-  !insertmacro ${ACTION} "properties" 0 83
+  !insertmacro ${ACTION} "txt" 0 36 1
+  !insertmacro ${ACTION} "log" 20 36 1
+  !insertmacro ${ACTION} "json" 40 36 1
+  !insertmacro ${ACTION} "jsonc" 60 36 1
+  !insertmacro ${ACTION} "json5" 80 36 1
+  !insertmacro ${ACTION} "yaml" 0 47 1
+  !insertmacro ${ACTION} "yml" 20 47 1
+  !insertmacro ${ACTION} "xml" 40 47 1
+  !insertmacro ${ACTION} "md" 60 47 1
+  !insertmacro ${ACTION} "adoc" 80 47 1
+  !insertmacro ${ACTION} "sql" 0 58 1
+  !insertmacro ${ACTION} "sh" 20 58 1
+  !insertmacro ${ACTION} "ini" 40 58 1
+  !insertmacro ${ACTION} "toml" 60 58 1
+  !insertmacro ${ACTION} "properties" 80 58 1
+  !insertmacro ${ACTION} "env" 0 69 1
+  !insertmacro ${ACTION} "tf" 20 69 1
+  !insertmacro ${ACTION} "hcl" 40 69 1
+  !insertmacro ${ACTION} "csv" 60 69 0
+  !insertmacro ${ACTION} "tsv" 80 69 0
+  !insertmacro ${ACTION} "py" 0 80 0
+  !insertmacro ${ACTION} "go" 20 80 0
+  !insertmacro ${ACTION} "java" 40 80 0
+  !insertmacro ${ACTION} "kt" 60 80 0
+  !insertmacro ${ACTION} "js" 80 80 0
+  !insertmacro ${ACTION} "ts" 0 91 0
+  !insertmacro ${ACTION} "html" 20 91 0
+  !insertmacro ${ACTION} "css" 40 91 0
+  !insertmacro ${ACTION} "scss" 60 91 0
+  !insertmacro ${ACTION} "graphql" 80 91 0
+  !insertmacro ${ACTION} "proto" 0 102 0
 !macroend
 
-!macro NabuDeclare EXT X Y
+!macro NabuDeclare EXT X Y CHECKED
   Var NabuBox_${EXT}
 !macroend
 
-!macro NabuCreateBox EXT X Y
-  ${NSD_CreateCheckbox} ${X}% ${Y}u 24% 12u ".${EXT}"
+!macro NabuCreateBox EXT X Y CHECKED
+  ${NSD_CreateCheckbox} ${X}% ${Y}u 19% 10u ".${EXT}"
   Pop $NabuBox_${EXT}
-  ${NSD_Check} $NabuBox_${EXT}
+  !if ${CHECKED} == 1
+    ${NSD_Check} $NabuBox_${EXT}
+  !endif
 !macroend
 
-!macro NabuUncheckBox EXT X Y
+!macro NabuUncheckBox EXT X Y CHECKED
   ${NSD_Uncheck} $NabuBox_${EXT}
 !macroend
 
-!macro NabuApplyBox EXT X Y
+!macro NabuApplyBox EXT X Y CHECKED
   ${NSD_GetState} $NabuBox_${EXT} $0
   ${If} $0 = ${BST_CHECKED}
     !insertmacro NabuAssociate "${EXT}"
@@ -48,7 +70,7 @@
   ${EndIf}
 !macroend
 
-!macro NabuReleaseType EXT X Y
+!macro NabuReleaseType EXT X Y CHECKED
   !insertmacro NabuRelease "${EXT}"
 !macroend
 
@@ -123,7 +145,7 @@
     Pop $0
     !insertmacro NabuEachType NabuCreateBox
     !insertmacro NabuText $0 "Alle abw${U+00E4}hlen" "Clear all"
-    ${NSD_CreateButton} 0 104u 80u 15u "$0"
+    ${NSD_CreateButton} 0 115u 80u 14u "$0"
     Pop $0
     ${NSD_OnClick} $0 NabuClearTypes
     nsDialogs::Show

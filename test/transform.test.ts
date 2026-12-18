@@ -96,3 +96,10 @@ it('decodes a JWT', async () => {
   );
   await expect(decodeJwt('a.b', OPTIONS)).rejects.toThrow('kein JWT');
 });
+
+it('sorts JSONC keys and moves each comment with its key', async () => {
+  const text = '{\n  // about b\n  "b": 1, // after b\n  /* about a */ "a": [3, // three\n 1,],\n  // at the end\n}';
+  expect(await sortKeys('jsonc', text, OPTIONS)).toBe(
+    '{\n  /* about a */\n  "a": [\n    3, // three\n    1\n  ],\n  // about b\n  "b": 1 // after b\n  // at the end\n}',
+  );
+});

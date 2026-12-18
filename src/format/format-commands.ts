@@ -5,7 +5,7 @@ import { canFormat } from './format';
 import type { TextActions } from './text-actions';
 import { decodeBase64, decodeUrl, encodeBase64 } from './transform';
 
-const structured = ({ language, editable }: CommandContext) => (language === 'json' || language === 'yaml') && editable;
+const structured = ({ language, editable }: CommandContext) => (language === 'json' || language === 'jsonc' || language === 'yaml') && editable;
 
 /** Formatting, sorting and converting text. */
 export function formatCommands({ textActions, comparing, cursor, newSortFormat }: {
@@ -45,6 +45,11 @@ export function formatCommands({ textActions, comparing, cursor, newSortFormat }
     replacing('base64Decode', t('Base64 dekodieren', 'Decode Base64'), decodeBase64, 20),
     replacing('urlEncode', t('URL kodieren', 'Encode URL'), encodeURIComponent, 30),
     replacing('urlDecode', t('URL dekodieren', 'Decode URL'), decodeUrl, 40),
+    {
+      id: 'alignColumns', label: t('Spalten ausrichten (CSV, TSV)', 'Align Columns (CSV, TSV)'), run: textActions.toggleColumnsActive,
+      enabled: ({ language }) => language === 'csv' || language === 'tsv', pressed: ({ document }) => document?.columns !== undefined,
+      menu: { in: 'view', group: 1, order: 15 },
+    },
     {
       id: 'jwtDecode', label: t('JWT anzeigen', 'Show JWT'), enabled: ({ document }) => document !== undefined,
       run: textActions.showJwt, menu: { in: 'convert', group: 2, order: 10 },

@@ -11,6 +11,7 @@ import type { DocumentTab } from '../core/tabs';
 import { isLocked } from '../kube/kube-state';
 import { decodeText } from '../documents/text-codec';
 import { decodeJwt, jsonToYaml, sortKeys, yamlToJson } from './transform';
+import { toggleColumns } from './columns';
 
 /** Commands that change or convert the text of the active tab. */
 export function createTextActions(app: App, formatOptions: () => FormatOptions, sortOrders: () => readonly SortOrder[]) {
@@ -88,7 +89,7 @@ export function createTextActions(app: App, formatOptions: () => FormatOptions, 
   async function sortBy(): Promise<void> {
     const tab = editableDocument();
     if (!tab) return;
-    if (!['json', 'yaml'].includes(tab.model.getLanguageId())) return statusBar.info(t('Sortieren ist nur für JSON und YAML verfügbar', 'Sorting is only available for JSON and YAML'));
+    if (!['json', 'jsonc', 'yaml'].includes(tab.model.getLanguageId())) return statusBar.info(t('Sortieren ist nur für JSON und YAML verfügbar', 'Sorting is only available for JSON and YAML'));
     const chosen = await pickSortOrder(sortOrders());
     if (chosen) await sortActive({ chosen });
     editor.focus();
@@ -154,7 +155,15 @@ export function createTextActions(app: App, formatOptions: () => FormatOptions, 
     }
   }
 
-  return { editableDocument, reportFormatError, formatActive, minifyActive, sortActive, sortBy, convertActive, openResult, replaceSelection, showJwt };
+  function toggleColumnsActive(): void {
+    const tab = tabs.active;
+    if (tab.kind !== 'document' || !['csv', 'tsv'].includes(tab.model.getLanguageId())) {
+      return statusBar.info(t('Spalten ausrichten geht nur bei CSV und TSV.', 'Aligning columns only works for CSV and TSV.'));
+    }
+    toggleColumns(tab, (text) => statusBar.info(text));
+  }
+
+  return { editableDocument, reportFormatError, formatActive, toggleColumnsActive, minifyActive, sortActive, sortBy, convertActive, openResult, replaceSelection, showJwt };
 }
 
 export type TextActions = ReturnType<typeof createTextActions>;

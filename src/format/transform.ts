@@ -24,12 +24,15 @@ const ALPHABETICAL: Orders = () => [];
 export async function sortKeys(language: LanguageId, text: string, options: FormatOptions, { order = () => ALPHABETICAL, at }: SortOptions = {}): Promise<string> {
   if (text.trim() === '') return text;
   const offset = at && offsetOf(text, at);
-  if (language === 'json') {
-    assertJson(text);
-    const root = parseTree(text)!;
+  if (language === 'json' || language === 'jsonc') {
+    const comments = language === 'jsonc';
+    assertJson(text, comments);
+    const root = parseTree(text, [], { allowTrailingComma: comments })!;
     const only = offset === undefined ? undefined : objectAt(root, offset);
     const orders = root.type === 'object' ? order((root.children ?? []).map(({ children }) => children![0]!.value as string)) : ALPHABETICAL;
-    return formatText('json', sortedJson(text, root, orders, [], only), options);
+    // After a line comment the formatter keeps the indentation of the next line, so it is written right away.
+    const indent = options.useTabs ? '\t' : ' '.repeat(options.tabSize);
+    return formatText(language, sortedJson(text, root, orders, [], only, comments ? indent : undefined), options);
   }
   if (language === 'yaml') {
     // The failsafe schema reads every scalar as text, so values keep their exact spelling.
@@ -128,18 +131,69 @@ function objectAt(root: JsonNode, offset: number): JsonNode {
  * Works on the source text of the values, so numbers and escapes keep their exact spelling.
  * With `only`, all other objects keep their order.
  */
-function sortedJson(text: string, node: JsonNode, orders: Orders, path: readonly string[], only?: JsonNode): string {
-  if (node.type === 'array') return `[${(node.children ?? []).map((child) => sortedJson(text, child, orders, path, only)).join(',')}]`;
+/** With `comments`, the indentation of one level, comments are kept. */
+function sortedJson(text: string, node: JsonNode, orders: Orders, path: readonly string[], only: JsonNode | undefined, comments?: string, depth = 1): string {
+  if (node.type === 'array') {
+    const { members, tail } = membersOf(text, node, comments !== undefined);
+    return `[${joinMembers(members.map((member) => ({ ...member, text: sortedJson(text, member.node, orders, path, only, comments, depth + 1) })), tail, comments?.repeat(depth))}]`;
+  }
   if (node.type !== 'object') return text.slice(node.offset, node.offset + node.length);
-  const properties = (node.children ?? []).map(({ children }) => ({ key: children![0]!, value: children![1]! }));
+  const { members, tail } = membersOf(text, node, comments !== undefined);
+  const properties = members.map((member) => ({ ...member, key: member.node.children![0]!, value: member.node.children![1]! }));
   const levelOrder = orders(path);
   if ((!only || node === only) && levelOrder !== 'keep') {
     const compare = keyOrder(levelOrder);
     properties.sort((a, b) => compare(a.key.value as string, b.key.value as string));
   }
-  return `{${properties
-    .map(({ key, value }) => `${text.slice(key.offset, key.offset + key.length)}:${sortedJson(text, value, orders, [...path, key.value as string], only)}`)
-    .join(',')}}`;
+  const parts = properties.map((property) => ({
+    ...property,
+    text: `${text.slice(property.key.offset, property.key.offset + property.key.length)}:${sortedJson(text, property.value, orders, [...path, property.key.value as string], only, comments, depth + 1)}`,
+  }));
+  return `{${joinMembers(parts, tail, comments?.repeat(depth))}}`;
+}
+
+interface Member {
+  readonly node: JsonNode;
+  /** Comments on the lines before it, and on its own line after it. */
+  readonly lead: string[];
+  readonly trail: string[];
+}
+
+const COMMENT = /\/\/[^\n]*|\/\*[\s\S]*?\*\//g;
+
+/** The members of an object or array with the comments that belong to them, which move with them. */
+function membersOf(text: string, container: JsonNode, comments: boolean): { members: Member[]; tail: string[] } {
+  const children = container.children ?? [];
+  const members = children.map((node) => ({ node, lead: [] as string[], trail: [] as string[] }));
+  const tail: string[] = [];
+  if (!comments) return { members, tail };
+  let from = container.offset + 1;
+  for (let index = 0; index <= children.length; index++) {
+    const next = children[index];
+    const gap = text.slice(from, next ? next.offset : container.offset + container.length - 1);
+    for (const match of gap.matchAll(COMMENT)) {
+      if (index > 0 && !gap.slice(0, match.index).includes('\n')) members[index - 1]!.trail.push(match[0]);
+      else if (next) members[index]!.lead.push(match[0]);
+      else tail.push(match[0]);
+    }
+    if (next) from = next.offset + next.length;
+  }
+  return { members, tail };
+}
+
+/** A line comment ends at the end of its line, so each comment gets one. Comments before a member start a line too. */
+function joinMembers(parts: ReadonlyArray<{ lead: string[]; trail: string[]; text: string }>, tail: readonly string[], indent = ''): string {
+  let result = '';
+  const own = (comments: readonly string[]) => {
+    for (const comment of comments) result += `${result.endsWith('\n') ? '' : '\n'}${indent}${comment}\n`;
+  };
+  parts.forEach(({ lead, trail, text }, index) => {
+    own(lead);
+    result += `${text}${index < parts.length - 1 ? ',' : ''}`;
+    for (const comment of trail) result += ` ${comment}\n`;
+  });
+  own(tail);
+  return result;
 }
 
 function keyText(key: unknown): string {

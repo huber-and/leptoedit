@@ -40,8 +40,8 @@ and the commands for editing, the view and the app (`app-commands.ts`).
 | `documents/` | Open and close files (`documents.ts`), save (`saving.ts`), reload and notice changes (`reloading.ts`),
 switch between text and bytes and change the encoding (`conversions.ts`), read and write files, decode text, follow
 a file, recent files.
-| `languages/` | Tell the language of a text, and the extra languages for Monaco.
-| `format/` | Format, minify, convert and change text.
+| `languages/` | Tell the language of a file from its name and text, and the extra languages for Monaco: TOML, properties, AsciiDoc, logs, JSONC, JSON5, Helm templates and CSV with a colour per column.
+| `format/` | Format, minify, convert and change text, and align the columns of CSV and TSV (`columns.ts`).
 | `sort/` | The sort orders and their places, the formats built into `sort/formats/` and the own ones in the config
 folder (xref:09:013_sort_formats.adoc[ADR-013]), their choice and their part of the settings.
 | `logs/` | The switches for logs (`logs.ts`), the view through a filter and in a readable form (`log-lens.ts`), following
@@ -59,7 +59,7 @@ from the registry. A tab knows only what every tab has; logs and Kubernetes add 
 
 Modules that only work on text or bytes import neither Monaco nor Tauri. These are the ones with unit tests:
 `detect`, `format`, `transform`, `text-codec`, `log-filter`, `log-folding`, `log-format`, `hex-document`, `copy-change`, `kube-text`,
-`sort-orders`, `settings` and `i18n`, and the labels of `recent`. A test also checks the table of backend commands
+`sort-orders`, `csv`, `settings` and `i18n`, and the labels of `recent`. A test also checks the table of backend commands
 against the Rust side.
 
 The tests in `test/app` run the whole page in jsdom, with the same stand-in for the backend that `npm run dev` uses.

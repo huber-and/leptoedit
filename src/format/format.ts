@@ -19,10 +19,24 @@ export class FormatError extends Error {
   }
 }
 
-const FORMATTABLE: ReadonlySet<LanguageId> = new Set(['json', 'yaml', 'xml', 'log']);
+/** Formatted by Prettier, with its parser and the plugins that parser needs. Loaded at the first use. */
+const PRETTIER = {
+  json5: { parser: 'json5', plugins: () => [import('prettier/plugins/babel'), import('prettier/plugins/estree')] },
+  markdown: { parser: 'markdown', plugins: () => [import('prettier/plugins/markdown')] },
+  html: { parser: 'html', plugins: () => [import('prettier/plugins/html'), import('prettier/plugins/postcss'), import('prettier/plugins/babel'), import('prettier/plugins/estree')] },
+  css: { parser: 'css', plugins: () => [import('prettier/plugins/postcss')] },
+  scss: { parser: 'scss', plugins: () => [import('prettier/plugins/postcss')] },
+  less: { parser: 'less', plugins: () => [import('prettier/plugins/postcss')] },
+  javascript: { parser: 'babel', plugins: () => [import('prettier/plugins/babel'), import('prettier/plugins/estree')] },
+  // Prettier's own TypeScript parser would add 165 KB, and Babel's formats the same.
+  typescript: { parser: 'babel-ts', plugins: () => [import('prettier/plugins/babel'), import('prettier/plugins/estree')] },
+  graphql: { parser: 'graphql', plugins: () => [import('prettier/plugins/graphql')] },
+} satisfies Partial<Record<LanguageId, { parser: string; plugins: () => Array<Promise<unknown>> }>>;
+
+export const FORMATTABLE: readonly LanguageId[] = ['json', 'jsonc', 'yaml', 'xml', 'log', ...(Object.keys(PRETTIER) as LanguageId[])];
 
 export function canFormat(language: LanguageId): boolean {
-  return FORMATTABLE.has(language);
+  return FORMATTABLE.includes(language);
 }
 
 export interface FormatOptions {
@@ -39,6 +53,8 @@ export async function formatText(language: LanguageId, text: string, options: Fo
   switch (language) {
     case 'json':
       return formatJson(text, options);
+    case 'jsonc':
+      return formatJson(text, options, true);
     case 'yaml':
       return formatYaml(text, options);
     case 'xml':
@@ -46,6 +62,7 @@ export async function formatText(language: LanguageId, text: string, options: Fo
     case 'log':
       return formatLog(text, options);
     default:
+      if (language in PRETTIER) return formatWithPrettier(PRETTIER[language as keyof typeof PRETTIER], text, options);
       throw new FormatError(t('Formatieren ist für diese Sprache nicht verfügbar', 'Formatting is not available for this language'));
   }
 }
@@ -69,9 +86,10 @@ const JSON_ERRORS: Record<string, string> = {
   InvalidCharacter: t('Ungültiges Zeichen', 'Invalid character'),
 };
 
-export function assertJson(text: string): void {
+/** With `comments`, as JSONC: comments and trailing commas are allowed. */
+export function assertJson(text: string, comments = false): void {
   const errors: ParseError[] = [];
-  parse(text, errors, { disallowComments: true, allowTrailingComma: false });
+  parse(text, errors, { disallowComments: !comments, allowTrailingComma: comments });
   const first = errors[0];
   if (first) {
     const code = printParseErrorCode(first.error);
@@ -79,8 +97,8 @@ export function assertJson(text: string): void {
   }
 }
 
-function formatJson(text: string, options: FormatOptions): string {
-  assertJson(text);
+function formatJson(text: string, options: FormatOptions, comments = false): string {
+  assertJson(text, comments);
   return applyEdits(text, formatJsonEdits(text, undefined, { tabSize: options.tabSize, insertSpaces: !options.useTabs, eol: '\n' }));
 }
 
@@ -112,6 +130,19 @@ function formatLog(text: string, options: FormatOptions): string {
   });
   if (!found) throw new FormatError(t('Das Log enthält keine JSON-Zeilen zum Aufklappen', 'The log has no JSON lines to expand'));
   return lines.join('\n');
+}
+
+async function formatWithPrettier({ parser, plugins }: { parser: string; plugins: () => Array<Promise<unknown>> }, text: string, options: FormatOptions): Promise<string> {
+  const [prettier, ...loaded] = await Promise.all([import('prettier/standalone'), ...plugins()]);
+  return runPrettier(() =>
+    prettier.format(text, {
+      parser,
+      plugins: loaded.map((plugin) => ((plugin as { default?: object }).default ?? plugin) as import('prettier').Plugin),
+      tabWidth: options.tabSize,
+      useTabs: options.useTabs,
+      printWidth: options.width,
+    }),
+  );
 }
 
 async function formatYaml(text: string, options: FormatOptions): Promise<string> {

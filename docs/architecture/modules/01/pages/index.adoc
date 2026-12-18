@@ -10,7 +10,8 @@ comparing two texts, and reading logs. It deliberately leaves out projects, plug
 |===
 | Area | Capabilities
 
-| *Format* | Format JSON, YAML, XML and the JSON lines of a log. Minify JSON.
+| *Format* | Format JSON, JSON with comments, JSON5, YAML, XML, Markdown, HTML, CSS, JavaScript, TypeScript, GraphQL and the JSON lines of a log. Minify JSON.
+| *Read* | Syntax colours for about 35 languages and data formats, Helm templates, CSV and TSV with coloured and aligned columns.
 | *Convert* | Sort keys on all levels or one, with configurable orders for the first that fit the kind of document, JSON to YAML and back, Base64, URL encoding, show a JWT.
 | *Compare* | Two tabs, or a tab and the clipboard, in a dialog. Differences can be copied to either side. Binary
 files are compared as hex dumps.

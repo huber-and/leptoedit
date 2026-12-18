@@ -11,7 +11,7 @@ Formatters are lenient. Some repair a broken document in silence, and a detour o
 
 == Decision
 
-Every document is *validated before* it is formatted, and an invalid one is left alone with line and column. JSON is checked strictly and formatted with `jsonc-parser`. *Minifying and sorting work on the source text*, not on parsed values. YAML and XML are formatted by *Prettier*, and the nesting of XML tags is checked before. The result replaces the text as one undoable step.
+Every document is *validated before* it is formatted, and an invalid one is left alone with line and column. JSON is checked strictly and formatted with `jsonc-parser`. *Minifying and sorting work on the source text*, not on parsed values. JSON with comments too, and sorting it moves each comment with its key. YAML, XML, JSON5, Markdown, HTML, the style sheets, JavaScript, TypeScript and GraphQL are formatted by *Prettier*, which reports errors itself; the nesting of XML tags is checked before. TypeScript goes through Babel's parser, which formats our own sources exactly like Prettier's TypeScript parser and saves 165 KB. The result replaces the text as one undoable step.
 
 == Justification
 

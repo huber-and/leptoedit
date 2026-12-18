@@ -148,6 +148,7 @@ const tabs = new Tabs(byId('tabbar'), byId('tablist') as HTMLSelectElement, {
   onDispose: (tab) => {
     tab.follower?.stop();
     tab.lens?.view.model.dispose();
+    tab.columns?.dispose();
   },
   decorate: (tab) => ({
     classes: { live: tab.kind === 'document' && tab.follower !== undefined, 'cluster-edit': tab.kind === 'document' && tab.editing !== undefined },

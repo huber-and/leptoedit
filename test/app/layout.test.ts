@@ -15,7 +15,7 @@ test('builds the toolbar and the menus in the usual order', () => {
     'Log: filter readableLog foldTraces follow',
     'Compare: compareTabs compareClipboard - nextDiff previousDiff - toggleLayout formatBoth',
     'Kubernetes: openKube - editEntry writeEntry - kubeBackups',
-    'View: hex - toggleWrap zoomIn zoomOut zoomReset - palette',
+    'View: hex - toggleWrap alignColumns zoomIn zoomOut zoomReset - palette',
     'Window: nextTab previousTab',
     'Help: checkUpdates - x',
   ]);

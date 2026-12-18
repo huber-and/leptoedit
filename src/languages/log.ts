@@ -61,17 +61,21 @@ const DARK = {
 };
 
 export function defineThemes(): void {
-  const define = (name: string, base: 'vs' | 'vs-dark', accent: string, ui: Record<string, string>, colors: Record<string, string>) =>
+  const define = (name: string, base: 'vs' | 'vs-dark', accent: string, ui: Record<string, string>, colors: Record<string, string>, columns: readonly string[]) =>
     monaco.editor.defineTheme(name, {
       base,
       inherit: true,
       colors: { 'editorCursor.foreground': accent, focusBorder: accent, 'editorLineNumber.activeForeground': accent, ...ui },
-      rules: Object.entries(colors).map(([token, foreground]) => ({
-        token: `log.${token}`,
-        foreground,
-        fontStyle: token === 'error' || token === 'warn' ? 'bold' : '',
-      })),
+      rules: [
+        ...Object.entries(colors).map(([token, foreground]) => ({
+          token: `log.${token}`,
+          foreground,
+          fontStyle: token === 'error' || token === 'warn' ? 'bold' : '',
+        })),
+        ...columns.map((foreground, index) => ({ token: `column${index}.csv`, foreground })),
+        { token: 'delimiter.csv', foreground: colors.trace! },
+      ],
     });
-  define('nabuedit-light', 'vs', '#B4532C', { 'editor.foreground': '#121418', 'editorLineNumber.foreground': '#5E636C' }, { error: 'C0271D', warn: '9A5B00', info: '1F6F82', trace: '7A7A7A', time: '5E6B78', logger: '6A4C9C' });
-  define('nabuedit-dark', 'vs-dark', '#D2693F', DARK, { error: 'FF8A80', warn: 'F2B84B', info: '5DB5C9', trace: '8A8A8A', time: '9AA7B4', logger: 'B9A7E6' });
+  define('nabuedit-light', 'vs', '#B4532C', { 'editor.foreground': '#121418', 'editorLineNumber.foreground': '#5E636C' }, { error: 'C0271D', warn: '9A5B00', info: '1F6F82', trace: '7A7A7A', time: '5E6B78', logger: '6A4C9C' }, ['0B6E99', 'A3501F', '6A4C9C', '2E7D32', '8A6D00', 'B0306A']);
+  define('nabuedit-dark', 'vs-dark', '#D2693F', DARK, { error: 'FF8A80', warn: 'F2B84B', info: '5DB5C9', trace: '8A8A8A', time: '9AA7B4', logger: 'B9A7E6' }, ['5DB5C9', 'E08A5F', 'B9A7E6', '7BC47F', 'E3C04B', 'E68AB8']);
 }

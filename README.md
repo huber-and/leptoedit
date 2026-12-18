@@ -4,8 +4,9 @@
 
 A slim text editor for macOS and Windows. It does a few things well:
 
-- **Format** JSON, YAML and XML, and minify JSON.
-- **Convert.** Sort the keys of JSON and YAML, all or one level, turn one into the other, encode and decode Base64 and
+- **Format** JSON, JSON with comments, JSON5, YAML, XML, Markdown, HTML, CSS, SCSS, Less, JavaScript, TypeScript and
+  GraphQL, and minify JSON.
+- **Convert.** Sort the keys of JSON, JSON with comments and YAML, all or one level, turn one into the other, encode and decode Base64 and
   URLs, read a JWT.
 - **Compare** two tabs, or a tab with the clipboard, in a dialog of its own. Both sides stay editable, and
   arrows copy a difference to either side. Binary files are compared byte by byte.
@@ -18,7 +19,9 @@ A slim text editor for macOS and Windows. It does a few things well:
   Files are written only when you save, apart from backups of changed cluster objects. The only network access is the update
   check, if you agree, and `kubectl` when you open objects of a cluster.
 
-AsciiDoc, Markdown, log, shell, SQL, INI, TOML and properties files get syntax colours. Formatting a log expands its JSON lines. Drop files onto the window to open them.
+Syntax colours also for AsciiDoc, logs, shell, PowerShell, batch, SQL, INI, TOML, properties, `.env`, Dockerfiles,
+Terraform/HCL, Helm templates, Java, Kotlin, Python, Go, Protocol Buffers and CSV/TSV, whose columns each get a colour of
+their own. Formatting a log expands its JSON lines. Drop files onto the window to open them.
 
 Built with [Tauri 2](https://tauri.app) and the [Monaco Editor](https://github.com/microsoft/monaco-editor).
 The user interface is in German or English. It follows the system unless the settings say otherwise; a change
@@ -134,6 +137,13 @@ logs and folding their stack traces, the paths to `kubectl` and the kubeconfig, 
 - The hex view overwrites by default; the button or the Insert key switches to inserting. Switching
   between text and hex keeps the content but starts a new undo history.
 - Invalid documents are never changed by formatting. The status bar shows line and column.
+- JSON with comments is recognised by name, such as `tsconfig.json` or the settings of VS Code, and by comments in
+  a `.json` file. Sorting it keeps every comment with its key.
+- YAML in the `templates` folder of a chart, or with `{{ … }}` in it, opens as a Helm template. It cannot be formatted
+  or sorted, because the placeholders are not YAML.
+- *View → Align Columns* lines up the columns of a CSV or TSV file with spaces that are only shown. The text stays
+  editable and is copied and saved without them. The first line decides whether commas, semicolons or tabs separate
+  the fields; long texts are aligned for their first 20,000 lines.
 - The XML formatter does not support a DTD inside the document (`<!DOCTYPE a [...]>`).
 - The app stores its settings, the window position and the paths of the last ten opened files. The list can be
   cleared in the menu or switched off in the settings, which deletes it. Temporary files never get onto it. The system WebView keeps its own technical

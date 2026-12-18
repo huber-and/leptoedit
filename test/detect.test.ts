@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectLanguage, languageFromFileName } from '../src/languages/detect';
+import { detectLanguage, languageFromFileName, languageOfFile } from '../src/languages/detect';
 
 describe('detectLanguage', () => {
   it.each([
@@ -46,4 +46,32 @@ it('maps file extensions', () => {
   expect(languageFromFileName('Cargo.toml')).toBe('toml');
   expect(languageFromFileName('application.properties')).toBe('properties');
   expect(languageFromFileName('Makefile')).toBeUndefined();
+});
+
+describe('languageOfFile', () => {
+  it.each([
+    ['/a/Dockerfile', '', 'dockerfile'],
+    ['/a/Dockerfile.dev', '', 'dockerfile'],
+    ['/a/main.tf', '', 'hcl'],
+    ['/a/.env.local', '', 'properties'],
+    ['/a/.gitignore', '', 'ini'],
+    ['/a/tsconfig.json', '{}', 'jsonc'],
+    ['/a/tsconfig.base.json', '{}', 'jsonc'],
+    ['/a/b.json', '{\n  // note\n  "a": 1\n}', 'jsonc'],
+    ['/a/b.json', '{"url": "https://x/y"}', 'json'],
+    ['/a/b.json5', '{a: 1}', 'json5'],
+    ['/chart/templates/deployment.yaml', 'kind: Deployment', 'helm'],
+    ['/a/values.yaml', 'name: {{ .Release.Name }}', 'helm'],
+    ['/a/values.yaml', 'name: x', 'yaml'],
+    ['/chart/templates/_helpers.tpl', '', 'helm'],
+    ['C:\\a\\data.CSV', '', 'csv'],
+    ['/a/b.tsv', '', 'tsv'],
+    ['/a/b.mjs', '', 'javascript'],
+    ['/a/b.tsx', '', 'typescript'],
+    ['/a/b.ps1', '', 'powershell'],
+    ['/a/b.proto', '', 'proto'],
+    ['/a/unknown', 'a: 1\n', 'yaml'],
+  ])('%s', (path, text, language) => {
+    expect(languageOfFile(path, text)).toBe(language);
+  });
 });
