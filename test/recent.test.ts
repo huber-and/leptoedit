@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { recentLabel } from '../src/recent';
+import { recentLabel } from '../src/documents/recent';
 
 it('shows the name before the folder', () => {
   expect(recentLabel('/Users/x/git/a.yaml', '/Users/x')).toBe('a.yaml — ~/git');

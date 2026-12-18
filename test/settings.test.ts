@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, parseSettings, serializeSettings } from '../src/settings';
+import { DEFAULT_SETTINGS, parseSettings, serializeSettings } from '../src/settings/settings';
 
 it('reads what it writes', () => {
   const settings = { ...DEFAULT_SETTINGS, tabSize: 4, wordWrap: 'column', wrapColumn: 100, fontFamily: 'Menlo' } as const;

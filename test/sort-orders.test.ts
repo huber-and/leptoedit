@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { builtInSortOrders, findSortOrder, keyOrder, mergeSortOrders, orderAt, parseSortOrder, sortOrderText, type SortOrder } from '../src/sort-orders';
-import { sortKeys } from '../src/transform';
+import { builtInSortOrders, findSortOrder, keyOrder, mergeSortOrders, orderAt, parseSortOrder, sortOrderText, type SortOrder } from '../src/sort/sort-orders';
+import { sortKeys } from '../src/format/transform';
 
 const OPTIONS = { tabSize: 2, useTabs: false, width: 120 };
 const format = (name: string, rest: Partial<SortOrder> = {}): SortOrder => ({ name, files: [], match: [], rules: [], ...rest });
@@ -74,7 +74,7 @@ it('lets own formats replace built-in ones of the same name', () => {
 });
 
 it('reads every built-in format', async () => {
-  const files = Object.keys(import.meta.glob('../src/sort-orders/*.yaml'));
+  const files = Object.keys(import.meta.glob('../src/sort/formats/*.yaml'));
   const names = (await builtInSortOrders()).map(({ order }) => order.name);
   expect(files.length).toBeGreaterThan(5);
   expect(new Set(names).size).toBe(files.length);

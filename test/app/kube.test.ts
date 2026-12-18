@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, test } from 'vitest';
 import { editor, message, mock, open, read, reset, run, settle, shown, tab, titles, type, write } from './start';
-import { monaco } from '../../src/monaco-setup';
+import { monaco } from '../../src/core/monaco-setup';
 
 const picker = () => document.querySelector<HTMLDialogElement>('.kube-picker')!;
 /** The node at the end of the labels, or undefined. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GroupLogReader, PodLogReader, sinceOf } from '../src/pod-log';
+import { GroupLogReader, PodLogReader, sinceOf } from '../src/logs/pod-log';
 
 it('takes off the times and the colours and leaves other lines alone', () => {
   const reader = new PodLogReader();

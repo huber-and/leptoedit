@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PATTERN, createLogFormatter, type LogFormat } from '../src/log-format';
-import { LogFilterRun } from '../src/log-filter';
-import { detectLanguage } from '../src/detect';
+import { DEFAULT_PATTERN, createLogFormatter, type LogFormat } from '../src/logs/log-format';
+import { LogFilterRun } from '../src/logs/log-filter';
+import { detectLanguage } from '../src/languages/detect';
 
 const formatter = (format: Partial<LogFormat> = {}) => createLogFormatter({ pattern: DEFAULT_PATTERN, hidden: '', names: '', ...format });
 const show = (line: string, format?: Partial<LogFormat>) => formatter(format)(line)?.lines.join('\n');

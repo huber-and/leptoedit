@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { logFoldRanges } from '../src/log-folding';
+import { logFoldRanges } from '../src/logs/log-folding';
 
 function ranges(text: string): string[] {
   const lines = text.split('\n');

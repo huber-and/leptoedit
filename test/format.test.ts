@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertBalancedXml, formatText, minifyJson } from '../src/format';
+import { assertBalancedXml, formatText, minifyJson } from '../src/format/format';
 
 const OPTIONS = { tabSize: 2, useTabs: false, width: 120 };
 

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { copyBlock, type LineBlock } from '../src/copy-change';
+import { copyBlock, type LineBlock } from '../src/compare/copy-change';
 
 const model = (text: string) => {
   const lines = text.split('\n');

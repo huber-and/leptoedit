@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import {
   decodeBase64, decodeJwt, decodeUrl, encodeBase64, jsonToYaml, sortKeys, yamlToJson,
-} from '../src/transform';
+} from '../src/format/transform';
 
 const OPTIONS = { tabSize: 2, useTabs: false, width: 120 };
 const compact = async (json: Promise<string>) => (await json).replace(/\s+/g, '');

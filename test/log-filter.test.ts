@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { LogFilterRun, parseQuery, severityOf, type LogFilter } from '../src/log-filter';
+import { LogFilterRun, parseQuery, severityOf, type LogFilter } from '../src/logs/log-filter';
 
 const LOG = `2026-12-15 10:00:00 INFO start
 2026-12-15 10:00:01 ERROR failed

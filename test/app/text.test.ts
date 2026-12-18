@@ -119,7 +119,7 @@ describe('changing text', () => {
     });
 
     test('moves the orders of older settings into files', async () => {
-      const { moveOldSortOrders } = await import('../../src/sort-library');
+      const { moveOldSortOrders } = await import('../../src/sort/sort-library');
       const library = { own: [{ name: 'Taken', files: [], match: [], rules: [] }], folder: '/config/sort-orders' } as never;
       const old = [
         { name: 'Kubernetes', files: [], order: ['apiVersion', 'kind', 'metadata', '*', 'status'] },

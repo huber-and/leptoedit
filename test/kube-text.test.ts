@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { entryText, manifestText, objectText } from '../src/kube-text';
+import { entryText, manifestText, objectText } from '../src/kube/kube-text';
 
 describe('objectText', () => {
   it('decodes a secret and leaves out the metadata', async () => {

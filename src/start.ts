@@ -1,7 +1,7 @@
 import { isTauri } from '@tauri-apps/api/core';
 import { appConfigDir, join } from '@tauri-apps/api/path';
 import { exists, readFile } from '@tauri-apps/plugin-fs';
-import { chooseLocale, locale, setLocale } from './i18n';
+import { chooseLocale, locale, setLocale } from './core/i18n';
 
 if (import.meta.env.DEV && !isTauri()) await import('../dev/mock-tauri');
 

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { Kube, DeploymentLogRef } from '../src/kube';
-import { LogFollower } from '../src/log-follower';
-import { GroupLogReader } from '../src/pod-log';
+import type { Kube, DeploymentLogRef } from '../src/kube/kube';
+import { LogFollower } from '../src/logs/log-follower';
+import { GroupLogReader } from '../src/logs/pod-log';
 
 const REF: DeploymentLogRef = { context: 'c', namespace: 'n', kind: 'Deployment', name: 'shop', selector: 'app=shop', severalContainers: false };
 beforeEach(() => void vi.useFakeTimers());

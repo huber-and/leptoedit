@@ -42,7 +42,7 @@ document.addEventListener('submit', (event) => {
 document.body.innerHTML = /<body[^>]*>([\s\S]*)<script/.exec(html)![1]!;
 
 await import('../../src/start');
-const { monaco } = await import('../../src/monaco-setup');
+const { monaco } = await import('../../src/core/monaco-setup');
 
 interface Mock {
   files: Map<string, Uint8Array>;

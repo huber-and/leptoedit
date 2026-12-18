@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectLanguage, languageFromFileName } from '../src/detect';
+import { detectLanguage, languageFromFileName } from '../src/languages/detect';
 
 describe('detectLanguage', () => {
   it.each([

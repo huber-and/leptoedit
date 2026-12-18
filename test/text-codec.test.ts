@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { decodeText, encodeText, ENCODINGS, type Encoding } from '../src/text-codec';
+import { decodeText, encodeText, ENCODINGS, type Encoding } from '../src/documents/text-codec';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 

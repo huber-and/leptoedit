@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { HexDocument, hexDump, inspect, parseHex, parseOffset, toHex } from '../src/hex-document';
+import { HexDocument, hexDump, inspect, parseHex, parseOffset, toHex } from '../src/hex/hex-document';
 
 const b = (...values: number[]) => Uint8Array.from(values);
 
