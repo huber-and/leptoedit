@@ -6,54 +6,46 @@ title Page - main dependencies
 
 component "start\ni18n" as start
 component "main" as main
-package "Reach" {
+package "ui" {
   component "commands\nmenu, toolbar" as commands
+  component "modal\ndom" as modal
 }
-package "Documents" {
-  component "tabs" as tabs
-  component "files" as files
-  component "text-codec\ndetect" as codec
+package "core" {
+  component "tabs\ndocument-view" as tabs
+  component "app-commands" as appcommands
 }
-package "Views" {
-  component "diff\ncompare-picker" as diff
-  component "log-view\nfollow" as logview
-  component "kube-picker\ntree" as kubepicker
-  component "hex-view" as hexview
-  component "settings-dialog\nupdates" as dialogs
-}
-package "Pure logic" {
-  component "format\ntransform" as format
-  component "log-filter\nlog-folding" as logs
-  component "hex-document" as hexdoc
-  component "copy-change" as copy
-  component "kube-text" as kubetext
+package "Areas" {
+  component "documents" as documents
+  component "logs" as logs
+  component "kube" as kube
+  component "compare" as compare
+  component "hex" as hex
+  component "format\nsort" as format
   component "settings" as settings
 }
+component "platform\nbackend" as platform
 component "Monaco" as monaco
 component "Tauri API" as tauri
 
 start --> main : loads last
-main --> commands
+main --> commands : registers the commands of the areas
 main --> tabs
-main --> files
-main --> diff
-main --> logview
-main --> hexview
-main --> dialogs
+main --> documents
+main --> logs
+main --> kube
+main --> compare
+main --> hex
+main --> format
+main --> settings
+appcommands --> commands
+documents --> tabs
+logs --> tabs : adds its fields
+kube --> tabs : adds its fields
+compare --> modal
+kube --> modal
+settings --> modal
 tabs --> monaco
-files --> codec
-files --> tauri
-diff --> format
-diff --> copy
-diff --> kubetext
-main --> kubepicker
-kubepicker --> kubetext
-kubepicker --> tauri
-diff --> monaco
-logview --> logs
-logview --> monaco
-logview --> tauri
-hexview --> hexdoc
-dialogs --> settings
-dialogs --> tauri
+documents --> platform
+kube --> platform
+platform --> tauri
 @enduml

@@ -11,7 +11,7 @@ A setting needs a type, a default, a validation, a label and a control. A text n
 
 == Decision
 
-Each setting is described *once* in `settings.ts`. Type, validation and dialog follow from it. Each text is written as *`t('Deutsch', 'English')`* at the place where it is used. The language is chosen in `start.ts` before any other module loads.
+Each setting is described *once* in `settings/settings.ts`. Type, validation and dialog follow from it. Each text is written as *`t('Deutsch', 'English')`* at the place where it is used. The language is chosen in `start.ts` before any other module loads.
 
 == Justification
 

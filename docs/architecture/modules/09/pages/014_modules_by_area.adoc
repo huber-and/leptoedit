@@ -1,0 +1,56 @@
+[[adr-nabuedit-014]]
+= ADR-NABUEDIT-014: Modules by Area
+
+* *Status:* ✅ Accepted
+* *Date:* 2026-12-18
+* *Context:* New features touched `main.ts` and several central lists every time.
+
+== Context and Problem Statement
+
+All 54 sources lay in one folder. `main.ts` had 542 lines and knew every feature: a list of all actions and a list of
+when each command can do something. A command was entered in four places. The tab type carried the fields of logs,
+Kubernetes and the hex view, and 13 files called the backend with untyped command names that the stand-in for the
+browser repeated by hand.
+
+== Decision
+
+* *Folders by area:* `core`, `ui`, `platform`, `documents`, `languages`, `format`, `sort`, `logs`, `kube`, `compare`,
+`hex`, `settings`, as in the building block view.
+* *Command registry:* each area brings its commands with label, shortcut, action, enable rule and place in menu and
+toolbar. Menu, toolbar, shortcuts and palette are built from it.
+* *One door to the backend:* `platform/backend.ts` holds the commands with their arguments and results. The stand-in
+serves the same table, and a test compares it with the commands the Rust side registers.
+* *Tabs without features:* logs and Kubernetes add their fields to a tab through `DocumentParts`.
+* *One building block for modal dialogs*, and the page helpers in a module of their own.
+
+== Justification
+
+A feature now lives in its folder, together with its commands. The compiler finds a backend command that one side
+lacks. The registry is also where a later plugin would add its commands.
+
+== Alternatives
+
+[cols="1,2,2"]
+|===
+| Alternative | For it | Against it
+
+| *Leave the structure*
+| No work
+| Every feature keeps touching the same central places
+
+| *A UI framework*
+| Components and state handling of its own
+| Against xref:002_monaco_without_framework.adoc[ADR-002], a large rewrite for a small page
+|===
+
+== Consequences
+
+=== Positive
+
+* `main.ts` only wires the parts and starts the app
+* Menu, toolbar and palette cannot drift apart; a test pins the order of menu and toolbar
+
+=== Negative / Risks
+
+* The fields a tab keeps are spread over several files
+* Places in menu and toolbar are numbers, which have to be chosen with the neighbours in mind

@@ -15,7 +15,9 @@ kept. Encoding works on pieces of the model, because one string cannot hold very
 
 == Commands
 
-Every command has one entry in `commands.ts` with its label and shortcut. Menu, toolbar and command palette use it. The
+Every area adds its commands to the registry in `ui/commands.ts`, each with its label, shortcut, action, the rule
+for when it can do something and its place in menu and toolbar. Menu, toolbar, shortcuts and command palette are
+built from the registry, and only commands marked for it work while the comparison is open. The
 WebViews differ in whether the page or the native menu sees a shortcut first, and some report it to both. The
 `Dispatcher` drops the second report.
 

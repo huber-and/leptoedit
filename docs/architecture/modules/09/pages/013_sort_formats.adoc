@@ -18,7 +18,7 @@ order per *place*. A place is the path of keys to a map: `/` is the first level,
 place without a leading `/` counts at any depth. `*` stands for one key and `**` for any number; the most specific
 place wins. `keep` leaves a map as it is.
 
-The *built-in formats* are files in `src/sort-orders`, compiled into the app and not changeable. *Own formats* are
+The *built-in formats* are files in `src/sort/formats`, compiled into the app and not changeable. *Own formats* are
 files in the folder `sort-orders` of the app's config; one with the name of a built-in format replaces it. A command
 opens a new format from a template in a tab, and saving it there applies it. The orders of older settings move into
 files once.

@@ -24,41 +24,47 @@ include::example$containers.puml[]
 include::example$page.puml[]
 ....
 
-`main.ts` wires everything together: it creates the editor and the parts of the page, maps every command to an action
-and reacts to events. The other modules do not know it. What the parts share is passed to them as `App`.
+`main.ts` is the composition root: it creates the editor and the parts of the page, adds their commands to the
+registry and starts the app. The parts do not know it. What they share is passed to them as `App`. The sources lie in
+one folder per area (xref:09:014_modules_by_area.adoc[ADR-014]):
 
 [cols="1,3"]
 |===
-| Modules | Responsibility
+| Folder | Responsibility
 
-| `start.ts`, `i18n.ts` | Pick the language before anything else is loaded.
-| `commands.ts`, `menu.ts`, `toolbar.ts` | The list of commands with labels and shortcuts, and two ways to reach them.
-| `documents.ts` | Open, save, reload and close files, and notice changes by other programs.
-| `document-view.ts`, `appearance.ts` | What the editor shows of a tab, and how the settings change its look.
-| `logs.ts`, `text-actions.ts`, `comparing.ts` | The commands for logs, for changing text and for comparing.
-| `tabs.ts` | The open files with their models, their unsaved state and the tab bar.
-| `files.ts`, `text-codec.ts`, `detect.ts` | Read and write files, decode and encode text, tell the language.
-| `monaco-setup.ts`, `asciidoc.ts`, `config-languages.ts`, `log.ts` | Monaco with its workers, themes and extra languages.
-| `format.ts`, `transform.ts`, `sort-orders.ts`, `sort-library.ts`, `sort-picker.ts`, `sort-panel.ts` | Formatting, minifying, sorting and converting; the sort formats, built-in in `sort-orders/` and own ones in the config folder (xref:09:013_sort_formats.adoc[ADR-013]).
-| `diff.ts`, `copy-change.ts`, `compare-picker.ts` | The comparison, its dialog and the choice of its sides.
-| `pod-log.ts`, `log-follower.ts` | Logs of containers and deployments: the times of the lines, merging, and new lines as they come.
-| `kube-edit.ts`, `kube-write.ts`, `kube-backups.ts` | Changing an entry of a cluster: unlock the tab, confirm and write, restore a backup.
-| `kube.ts`, `kube-picker.ts`, `tree.ts`, `kube-tabs.ts`, `kube-text.ts` | Objects of a cluster: ask the backend for them, choose
-them in a tree, open them as tabs, and bring them into a form to compare.
-| `log-filter.ts`, `log-folding.ts`, `log-view.ts`, `follow.ts` | Filter, fold and follow logs.
-| `log-format.ts`, `log-preview.ts` | The readable form of logfmt, JSON and klog, and its preview in the settings.
-| `hex-document.ts`, `hex-view.ts` | Bytes with undo, and their view.
-| `settings.ts`, `settings-dialog.ts`, `fonts.ts` | The settings, their validation and their dialog.
-| `recent.ts`, `updates.ts`, `dialogs.ts`, `statusbar.ts` | Recent files, updates, questions to the user, the status bar.
+| `core/` | `App`, the tabs and the tab bar, what the editor shows of a tab, its look, Monaco, the language of the texts,
+and the commands for editing, the view and the app (`app-commands.ts`).
+| `ui/` | The command registry and the `Dispatcher` (`commands.ts`), menu, toolbar, status bar, the questions of the system
+(`dialogs.ts`), the building block for modal dialogs (`modal.ts`), the page helpers (`dom.ts`) and the tree.
+| `platform/` | Everything that talks to the backend: the typed table of its commands (`backend.ts`), fonts and updates.
+| `documents/` | Open and close files (`documents.ts`), save (`saving.ts`), reload and notice changes (`reloading.ts`),
+switch between text and bytes and change the encoding (`conversions.ts`), read and write files, decode text, follow
+a file, recent files.
+| `languages/` | Tell the language of a text, and the extra languages for Monaco.
+| `format/` | Format, minify, convert and change text.
+| `sort/` | The sort orders and their places, the formats built into `sort/formats/` and the own ones in the config
+folder (xref:09:013_sort_formats.adoc[ADR-013]), their choice and their part of the settings.
+| `logs/` | The switches for logs (`logs.ts`), the view through a filter and in a readable form (`log-lens.ts`), following
+files and pods (`log-following.ts`), what logs keep in a tab (`log-state.ts`), filter, folding and the readable form.
+| `kube/` | Objects of a cluster: ask the backend for them, choose them in a tree, open them as tabs, compare them, and
+change an entry with backup. `kube-state.ts` holds what a tab keeps of its cluster.
+| `compare/` | The comparison, its dialog and the choice of its sides.
+| `hex/` | Bytes with undo, and their view.
+| `settings/` | The settings, their validation, their dialog, and loading and storing them (`settings-flow.ts`).
 |===
+
+Each area brings its own commands in a file of its own, such as `logs/log-commands.ts`: label, shortcut, what it does,
+when it can do something, and its place in menu and toolbar. Menu, toolbar, shortcuts and command palette are built
+from the registry. A tab knows only what every tab has; logs and Kubernetes add their fields to `DocumentParts`.
 
 Modules that only work on text or bytes import neither Monaco nor Tauri. These are the ones with unit tests:
 `detect`, `format`, `transform`, `text-codec`, `log-filter`, `log-folding`, `log-format`, `hex-document`, `copy-change`, `kube-text`,
-`settings` and `i18n`, and the labels of `recent`.
+`sort-orders`, `settings` and `i18n`, and the labels of `recent`. A test also checks the table of backend commands
+against the Rust side.
 
 The tests in `test/app` run the whole page in jsdom, with the same stand-in for the backend that `npm run dev` uses.
 Nothing is drawn there and no worker runs, so scrolling, colours, formatting through Monaco and computed differences
-still have to be checked in a browser.
+still have to be checked in a browser. The stand-in serves the same typed table of commands as `platform/backend.ts`.
 
 == Level 2: The backend
 
