@@ -1,6 +1,7 @@
 import { t } from '../core/i18n';
 import { LEVELS, LogFilterRun, parseQuery, type Level, type LogFilter } from './log-filter';
 import type { LogFormatter } from './log-format';
+import { parseBound, timeRange } from './log-time';
 import { monaco } from '../core/monaco-setup';
 import { element } from '../ui/dom';
 import type { DocumentTab } from '../core/tabs';
@@ -72,11 +73,18 @@ export class FilteredView {
 export interface FilterInput {
   query: string;
   level: Level | '';
+  /** Ends of a time range, as typed. */
+  from: string;
+  to: string;
 }
+
+export const NO_FILTER: FilterInput = { query: '', level: '', from: '', to: '' };
 
 export class FilterBar {
   private readonly query = element('input');
   private readonly level = element('select');
+  private readonly from = element('input', 'filter-time');
+  private readonly to = element('input', 'filter-time');
   private readonly count = element('span', 'filter-count');
   private timer = 0;
 
@@ -92,22 +100,36 @@ export class FilterBar {
     const close = element('button', '', t('Filter ausschalten', 'Turn filter off'));
     close.addEventListener('click', () => handlers.onClose());
     this.level.addEventListener('change', () => this.apply());
-    this.query.addEventListener('input', () => {
-      window.clearTimeout(this.timer);
-      this.timer = window.setTimeout(() => this.apply(), 250);
-    });
+    this.from.placeholder = t('Von (10:15, -15m)', 'From (10:15, -15m)');
+    this.to.placeholder = t('Bis', 'To');
+    this.from.setAttribute('aria-label', t('Von', 'From'));
+    this.to.setAttribute('aria-label', t('Bis', 'To'));
+    const hint = t(
+      'Uhrzeit (10:15), Datum mit Uhrzeit (2026-12-17 10:15 oder 17.12.2026 10:15) oder zurück ab jetzt (-15m, -2h, -1d). „Bis“ schließt die ganze Minute ein.',
+      'Time of day (10:15), date and time (2026-12-17 10:15) or back from now (-15m, -2h, -1d). "To" includes the whole minute.',
+    );
+    this.from.title = hint;
+    this.to.title = hint;
+    for (const input of [this.query, this.from, this.to]) {
+      input.addEventListener('input', () => {
+        window.clearTimeout(this.timer);
+        this.timer = window.setTimeout(() => this.apply(), input === this.query ? 250 : 600);
+      });
+    }
     root.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' && event.target === this.query) this.apply();
+      if (event.key === 'Enter' && event.target instanceof HTMLInputElement) this.apply();
       if (event.key === 'Escape') handlers.onClose();
     });
-    root.append(this.level, this.query, this.count, element('span', 'toolbar-space'), close);
+    root.append(this.level, this.query, this.from, element('span', 'filter-dash', '–'), this.to, this.count, element('span', 'toolbar-space'), close);
   }
 
   show(tab: DocumentTab): void {
     window.clearTimeout(this.timer);
-    const { query, level } = tab.filter!.input;
+    const { query, level, from, to } = tab.filter!.input;
     this.query.value = query;
     this.level.value = level;
+    this.from.value = from;
+    this.to.value = to;
     this.root.hidden = false;
     this.showCount(tab);
   }
@@ -131,12 +153,18 @@ export class FilterBar {
 
   private apply(): void {
     window.clearTimeout(this.timer);
-    this.handlers.onChange({ query: this.query.value, level: this.level.value as Level | '' });
+    this.handlers.onChange({ query: this.query.value, level: this.level.value as Level | '', from: this.from.value, to: this.to.value });
+  }
+
+  /** The input of a tab as the bar shows it, which may not be applied yet. */
+  get input(): FilterInput {
+    return { query: this.query.value, level: this.level.value as Level | '', from: this.from.value, to: this.to.value };
   }
 }
 
-/** Undefined when nothing is filtered. Throws a SyntaxError for a broken regular expression. */
-export function toLogFilter({ query, level }: FilterInput): LogFilter | undefined {
+/** Undefined when nothing is filtered. Throws a SyntaxError for a broken regular expression, an Error for a wrong time. */
+export function toLogFilter({ query, level, from, to }: FilterInput, now = new Date()): LogFilter | undefined {
   const matches = parseQuery(query);
-  return matches || level ? { matches, minLevel: level || undefined } : undefined;
+  const inTime = timeRange(parseBound(from, now), parseBound(to, now), now);
+  return matches || level || inTime ? { matches, minLevel: level || undefined, inTime } : undefined;
 }

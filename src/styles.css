@@ -322,6 +322,8 @@ dialog form label:has(:disabled) { opacity: 0.5; }
 .hex-value { user-select: text; -webkit-user-select: text; font-variant-numeric: tabular-nums; }
 
 #filterbar input { width: 280px; }
+#filterbar input.filter-time { width: 150px; }
+.filter-dash { color: var(--muted); }
 .filter-count { color: var(--muted); font-variant-numeric: tabular-nums; }
 .tab.live .tab-title::before { content: '● '; color: var(--accent); font-size: 9px; vertical-align: 1px; }
 .tab.outdated .tab-title::before { content: '↻ '; color: var(--accent); font-weight: 700; }

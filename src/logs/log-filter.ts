@@ -8,6 +8,8 @@ export interface LogFilter {
   /** Entries below this level are hidden, and so are entries without one. */
   readonly minLevel: Level | undefined;
   readonly matches: ((line: string) => boolean) | undefined;
+  /** Looks at the first line of an entry: whether its time is in the range. */
+  readonly inTime?: ((line: string) => boolean) | undefined;
 }
 
 const SEVERITY: Record<string, number> = {
@@ -89,7 +91,8 @@ export class LogFilterRun {
 
   /** Looks at what is in the file and at what is shown. */
   private keeps(entry: LogFilterRun['entry']): boolean {
-    const { minLevel, matches } = this.filter;
+    const { minLevel, matches, inTime } = this.filter;
+    if (inTime && !inTime(entry[0]!.line)) return false;
     if (minLevel && (severityOf(entry[0]!.formatted?.level ?? entry[0]!.line) ?? -1) < LEVELS.indexOf(minLevel)) return false;
     return !matches || entry.some(({ line, formatted }) => matches(line) || formatted?.lines.some(matches));
   }

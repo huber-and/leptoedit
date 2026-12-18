@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { LogFilterRun, parseQuery, severityOf, type LogFilter } from '../src/logs/log-filter';
+import { parseBound, timeRange } from '../src/logs/log-time';
 
 const LOG = `2026-12-15 10:00:00 INFO start
 2026-12-15 10:00:01 ERROR failed
@@ -21,6 +22,10 @@ it('keeps stack traces with their entry', () => {
   expect(run(LOG, { minLevel: 'WARN' })[1]).toEqual([2, 3, 4, 5, 6]);
   expect(run(LOG, { matches: parseQuery('DISK') })[1]).toEqual([2, 3, 4, 5]);
   expect(run(LOG, {})[0]).toBe(LOG);
+});
+
+it('keeps entries in a time range with their stack traces', () => {
+  expect(run(LOG, { inTime: timeRange(parseBound('10:00:01'), parseBound('10:00:02')) })[1]).toEqual([2, 3, 4, 5, 6]);
 });
 
 it('adds late lines of an entry that was already decided', () => {

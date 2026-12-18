@@ -127,6 +127,40 @@ describe('filter', () => {
     expect(shown()).toContain('half');
   });
 
+  test('filters by time, also from the entry at the cursor', async () => {
+    write('/d/a.log', ERROR + INFO);
+    await open('/d/a.log');
+    await run('filter');
+    const [from, to] = [...document.querySelectorAll<HTMLInputElement>('#filterbar .filter-time')];
+    from!.value = '10:00:01';
+    from!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle();
+    expect(shown()).toBe(INFO.trimEnd());
+    from!.value = '';
+    to!.value = '10:00:00';
+    to!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle();
+    expect(shown()).toBe(ERROR.trimEnd());
+    await run('filter');
+    document.querySelector('#filterbar input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    editor.setPosition({ lineNumber: 3, column: 1 });
+    await run('filterTo');
+    expect(to!.value).toBe('2026-12-16 10:00:00.000');
+    expect(shown()).toBe(ERROR.trimEnd());
+  });
+
+  test('reports a wrong time', async () => {
+    write('/d/a.log', INFO);
+    await open('/d/a.log');
+    await run('filter');
+    const from = document.querySelector<HTMLInputElement>('#filterbar .filter-time')!;
+    from.value = 'gestern';
+    from.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle();
+    expect(message()).toMatch(/keine Zeit|not a time/);
+    expect(shown()).toBe(INFO);
+  });
+
   test('reports a broken expression', async () => {
     write('/d/a.log', INFO);
     await open('/d/a.log');

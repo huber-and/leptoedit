@@ -45,7 +45,7 @@ a file, recent files.
 | `sort/` | The sort orders and their places, the formats built into `sort/formats/` and the own ones in the config
 folder (xref:09:013_sort_formats.adoc[ADR-013]), their choice and their part of the settings.
 | `logs/` | The switches for logs (`logs.ts`), the view through a filter and in a readable form (`log-lens.ts`), following
-files and pods (`log-following.ts`), what logs keep in a tab (`log-state.ts`), filter, folding and the readable form.
+files and pods (`log-following.ts`), what logs keep in a tab (`log-state.ts`), the times of log lines (`log-time.ts`), filter, folding and the readable form.
 | `kube/` | Objects of a cluster: ask the backend for them, choose them in a tree, open them as tabs, compare them, and
 change an entry with backup. `kube-state.ts` holds what a tab keeps of its cluster.
 | `compare/` | The comparison, its dialog and the choice of its sides.
@@ -58,7 +58,7 @@ when it can do something, and its place in menu and toolbar. Menu, toolbar, shor
 from the registry. A tab knows only what every tab has; logs and Kubernetes add their fields to `DocumentParts`.
 
 Modules that only work on text or bytes import neither Monaco nor Tauri. These are the ones with unit tests:
-`detect`, `format`, `transform`, `text-codec`, `log-filter`, `log-folding`, `log-format`, `hex-document`, `copy-change`, `kube-text`,
+`detect`, `format`, `transform`, `text-codec`, `log-filter`, `log-time`, `log-folding`, `log-format`, `hex-document`, `copy-change`, `kube-text`,
 `sort-orders`, `csv`, `settings` and `i18n`, and the labels of `recent`. A test also checks the table of backend commands
 against the Rust side.
 

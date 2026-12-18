@@ -5,7 +5,8 @@ import type { DocumentTab } from '../core/tabs';
 import { monaco } from '../core/monaco-setup';
 import type { LogFilter } from './log-filter';
 import { createLogFormatter, type LogFormat } from './log-format';
-import { FilteredView, toLogFilter, type FilterBar, type FilterInput } from './log-view';
+import { boundText, stampOf } from './log-time';
+import { FilteredView, NO_FILTER, toLogFilter, type FilterBar, type FilterInput } from './log-view';
 import { isLog } from './log-state';
 
 /** The readable view keeps a second text in memory. */
@@ -101,11 +102,27 @@ export function createLogLens(app: App, view: DocumentView, filterBar: FilterBar
     const tab = tabs.active;
     if (tab.kind !== 'document') return;
     if (!tab.filter) {
-      tab.filter = { input: { query: '', level: '' } };
+      tab.filter = { input: NO_FILTER };
       filterBar.show(tab);
       updateStatus();
     }
     filterBar.focus();
+  }
+
+  /** Lets the range start or end at the entry the cursor is in. */
+  function filterAtCursor(edge: 'from' | 'to'): void {
+    const tab = tabs.active;
+    if (tab.kind !== 'document') return;
+    let line = tab.lens?.view.sourceLine(editor.getPosition()?.lineNumber ?? 1) ?? editor.getPosition()?.lineNumber ?? 1;
+    // A stack trace has its time in the line that logged it.
+    const stop = Math.max(1, line - 1000);
+    let stamp = stampOf(tab.model.getLineContent(line));
+    while (!stamp && line > stop) stamp = stampOf(tab.model.getLineContent(--line));
+    if (!stamp) return statusBar.info(t('In dieser Zeile steht keine Zeit.', 'This line has no time.'));
+    const input = { ...(tab.filter ? filterBar.input : NO_FILTER), [edge]: boundText(stamp) };
+    tab.filter = { input };
+    filterBar.show(tab);
+    buildView(tab);
   }
 
   /** Returns to the complete text, at the line the cursor was on. */
@@ -166,7 +183,7 @@ export function createLogLens(app: App, view: DocumentView, filterBar: FilterBar
     if (tab.tracesFolded) void foldNewTraces(shownBefore).then(() => atEnd && tab === tabs.active && scrollToEnd());
   }
 
-  return { applyFilter, buildView, refreshView, toggleFilter, closeFilter, replaceContent, appendLines };
+  return { applyFilter, buildView, refreshView, toggleFilter, filterAtCursor, closeFilter, replaceContent, appendLines };
 }
 
 export type LogLens = ReturnType<typeof createLogLens>;

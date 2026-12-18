@@ -12,7 +12,7 @@ test('builds the toolbar and the menus in the usual order', () => {
     'File: new open x - close closeOthers closeAll - save saveAs reload - settings - quit',
     'Edit: undo redo - find replace - format minify',
     'Convert: sortKeys sortKeysBy sortLevel newSortFormat convert - base64Encode base64Decode urlEncode urlDecode - jwtDecode',
-    'Log: filter readableLog foldTraces follow',
+    'Log: filter filterFrom filterTo readableLog foldTraces follow',
     'Compare: compareTabs compareClipboard - nextDiff previousDiff - toggleLayout formatBoth',
     'Kubernetes: openKube - editEntry writeEntry - kubeBackups',
     'View: hex - toggleWrap alignColumns zoomIn zoomOut zoomReset - palette',

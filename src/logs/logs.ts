@@ -84,8 +84,8 @@ export function createLogs(app: App, view: DocumentView, filterBar: FilterBar, k
     updateStatus();
   }
 
-  const { applyFilter, toggleFilter, closeFilter, replaceContent, appendLines } = lens;
-  return { applyFilter, toggleFilter, closeFilter, refreshView, toggleReadable, toggleTraces, toggleFollow, shouldFollow, applyLogSwitches, startFollowing, stopFollowing, replaceContent, appendLines };
+  const { applyFilter, toggleFilter, filterAtCursor, closeFilter, replaceContent, appendLines } = lens;
+  return { applyFilter, toggleFilter, filterAtCursor, closeFilter, refreshView, toggleReadable, toggleTraces, toggleFollow, shouldFollow, applyLogSwitches, startFollowing, stopFollowing, replaceContent, appendLines };
 }
 
 export { canFollow, isLog };

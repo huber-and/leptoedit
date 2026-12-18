@@ -12,7 +12,8 @@ A slim text editor for macOS and Windows. It does a few things well:
   arrows copy a difference to either side. Binary files are compared byte by byte.
 - **Kubernetes.** Open ConfigMaps and Secrets of your clusters, or single entries of them, as tabs, Secrets decoded, and compare them with each
   other or with a manifest. Change a single entry after a look at the difference. Read and follow the logs of pods and deployments. All of it goes through your installed `kubectl`.
-- **Logs.** Filter by level or text, with stack traces kept whole, fold all stack
+- **Logs.** Filter by level, text or time range (`10:15`, `2026-12-17 10:15`, `-15m`, or from the line at the cursor),
+  with stack traces kept whole, fold all stack
   traces at once, and follow a growing file. German Java level names are understood too.
 - **Hex.** View and edit any file as bytes, and switch a text between both forms.
 - **Forget.** Text lives in memory only. There is no autosave, no session restore, no telemetry.
