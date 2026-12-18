@@ -1,5 +1,4 @@
 import { call } from './platform/backend';
-import { join } from '@tauri-apps/api/path';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -18,11 +17,9 @@ import { askUpdateCheck, confirmDiscard } from './ui/dialogs';
 import { CompareDialog, describeFormatError } from './compare/diff';
 import { createDocumentView } from './core/document-view';
 import { createDocuments, type Documents } from './documents/documents';
-import { readSettingsText, writeSettings } from './documents/files';
-import { monospaceFonts } from './platform/fonts';
 import type { FormatError, FormatOptions } from './format/format';
 import { HexView } from './hex/hex-view';
-import { chooseLocale, locale, t } from './core/i18n';
+import { t } from './core/i18n';
 import { FilterBar } from './logs/log-view';
 import { Kube } from './kube/kube';
 import { createKubeEdit } from './kube/kube-edit';
@@ -31,16 +28,14 @@ import { createLogs, isLog } from './logs/logs';
 import { installMenu, MenuStates, showTabMenu } from './ui/menu';
 import { modelText, monaco, setupMonaco } from './core/monaco-setup';
 import { RecentFiles } from './documents/recent';
-import { DEFAULT_SETTINGS, parseSettings, type Settings } from './settings/settings';
-import { editSettings } from './settings/settings-dialog';
+import { DEFAULT_SETTINGS } from './settings/settings';
+import { createSettingsFlow } from './settings/settings-flow';
+import { createSortFormats } from './sort/sort-formats';
 import { StatusBar } from './ui/statusbar';
 import { Tabs, type FileTab } from './core/tabs';
 import { isLocked } from './kube/kube-state';
 import { describeObject } from './kube/kube-text';
 import { createTextActions } from './format/text-actions';
-import { formatFileName, loadSortLibrary, moveOldSortOrders, openSortFolder, templateText, type SortLibrary } from './sort/sort-library';
-import { createSortPanel } from './sort/sort-panel';
-import { pickTemplate } from './sort/sort-picker';
 import { Toolbar } from './ui/toolbar';
 import { Updates } from './platform/updates';
 
@@ -160,22 +155,24 @@ const tabs = new Tabs(byId('tabbar'), byId('tablist') as HTMLSelectElement, {
   }),
 });
 
-const app: App = { settings: { ...DEFAULT_SETTINGS }, editor, statusBar, tabs, updateStatus, remember };
+const app: App = { settings: { ...DEFAULT_SETTINGS }, editor, statusBar, tabs, updateStatus, remember: (change) => settingsFlow.remember(change) };
 const view = createDocumentView(app);
 const kube = new Kube(() => app.settings);
 const logs = createLogs(app, view, filterBar, kube, (tab) => documents.reloadTab(tab));
-let sortLibrary: SortLibrary | undefined;
-const textActions = createTextActions(app, formatOptions, () => sortLibrary?.orders ?? []);
+const sortFormats = createSortFormats(app);
+const textActions = createTextActions(app, formatOptions, sortFormats.orders);
 const documents: Documents = createDocuments(app, {
   logs, textActions, hexView, view, kube, recentFiles: () => recentFiles, comparing: () => comparing,
-  saved: (path) => {
-    if (sortLibrary?.folder && path.startsWith(sortLibrary.folder)) void readSortFormats(true);
-  },
+  saved: sortFormats.saved,
 });
 const comparing = createComparing(app, { dialog: compareDialog, logs, documents, hexView, formatOptions });
 const kubeEdit = createKubeEdit(app, { kube, documents, view, bar: byId('clusterbar') });
 const kubeTabs = createKubeTabs(app, kube, documents);
 const appearance = createAppearance(app, { compareDialog, hexView, view, logs });
+const settingsFlow = createSettingsFlow(app, {
+  appearance, sortFormats, recentFiles: () => recentFiles,
+  focus: () => (tabs.active.kind === 'hex' ? hexView.focus() : editor.focus()),
+});
 
 function newTab(): void {
   const tab = tabs.addUntitled();
@@ -268,81 +265,6 @@ editor.onDidPaste(({ range }) => {
   }
 });
 
-// --- Settings ----------------------------------------------------------------------------------
-
-async function loadSettings(): Promise<void> {
-  try {
-    const text = await readSettingsText();
-    if (text === undefined) return appearance.applySettings({ ...DEFAULT_SETTINGS });
-    const result = parseSettings(text);
-    appearance.applySettings(result.settings);
-    if (result.problems.length) statusBar.error(`${t('Einstellungen ungültig', 'Invalid settings')}: ${result.problems.join(', ')}`);
-  } catch (error) {
-    statusBar.error(t(`Einstellungen nicht lesbar: ${errorText(error)}`, `Settings cannot be read: ${errorText(error)}`));
-  }
-}
-
-async function changeSettings(): Promise<void> {
-  await readSortFormats(false);
-  const sorting = sortLibrary && createSortPanel(sortLibrary, {
-    openFolder: () => void openSortFolder().catch(reportError),
-    newFormat: () => void newSortFormat().catch(reportError),
-  });
-  const next = await editSettings(app.settings, await monospaceFonts(), { sorting });
-  if (next) {
-    const newLanguage = chooseLocale(next.language, navigator.languages) !== locale();
-    appearance.applySettings(next);
-    await writeSettings(next);
-    if (!next.recentFiles) await recentFiles.clear();
-    statusBar.info(
-      newLanguage
-        ? t('Die Sprache wechselt beim nächsten Start.', 'The language changes at the next start.')
-        : t('Einstellungen gesichert', 'Settings saved'),
-    );
-  }
-  if (tabs.active.kind === 'hex') hexView.focus();
-  else editor.focus();
-}
-
-// --- Sort formats ------------------------------------------------------------------------------
-
-/** Reads the built-in and own formats again. After saving one, says whether it was taken. */
-async function readSortFormats(announce: boolean): Promise<void> {
-  sortLibrary = await loadSortLibrary();
-  if (sortLibrary.problems.length) statusBar.error(`${t('Sortierformate', 'Sort formats')}: ${sortLibrary.problems.join('; ')}`);
-  else if (announce) statusBar.info(t(`Sortierformate gelesen: ${sortLibrary.own.length} eigene`, `Sort formats read: ${sortLibrary.own.length} of your own`));
-}
-
-/** Opens a new format in a tab, from a template. Saving it in the folder makes it apply. */
-async function newSortFormat(): Promise<void> {
-  if (!sortLibrary) await readSortFormats(false);
-  const library = sortLibrary!;
-  const chosen = await pickTemplate(library.orders);
-  if (chosen === null) return;
-  const tab = tabs.addUntitled(templateText(chosen && library.texts.get(chosen)));
-  tabs.setLanguage(tab, 'yaml', true);
-  if (library.folder) tab.suggestedPath = await join(library.folder, formatFileName(chosen?.name ?? t('Mein Format', 'My format')));
-  tabs.activate(tab);
-}
-
-/** Version 0.2 kept the orders in the settings. */
-async function moveSortOrdersOutOfSettings(): Promise<void> {
-  const text = await readSettingsText().catch(() => undefined);
-  const raw = text && ((JSON.parse(text) as { sortOrders?: unknown } | null)?.sortOrders);
-  if (raw === undefined || !sortLibrary?.folder) return;
-  const moved = await moveOldSortOrders(raw, sortLibrary);
-  // Writing the settings again drops the old entry.
-  await writeSettings(app.settings);
-  if (moved.length === 0) return;
-  await readSortFormats(false);
-  statusBar.info(t(`Sortierungen jetzt als Dateien: ${moved.join(', ')}`, `Sort orders are files now: ${moved.join(', ')}`));
-}
-
-function remember(change: Partial<Settings>): void {
-  app.settings = { ...app.settings, ...change };
-  writeSettings(app.settings).catch((error: unknown) => statusBar.error(errorText(error)));
-}
-
 // --- Commands ----------------------------------------------------------------------------------
 
 function run(id: CommandId): void {
@@ -361,11 +283,11 @@ const CHECK_INTERVAL_MS = 2000;
 
 commands.add(
   ...appCommands(app, {
-    comparing: () => comparing, compareDialog, hexView, appearance, settings: changeSettings,
+    comparing: () => comparing, compareDialog, hexView, appearance, settings: settingsFlow.change,
     checkUpdates: () => updates.checkNow(), quit: () => getCurrentWindow().close(),
   }),
   ...documentCommands({ tabs, documents, comparing: () => comparing, newTab }),
-  ...formatCommands({ textActions, comparing: () => comparing, cursor: () => editor.getPosition() ?? undefined, newSortFormat }),
+  ...formatCommands({ textActions, comparing: () => comparing, cursor: () => editor.getPosition() ?? undefined, newSortFormat: sortFormats.newFormat }),
   ...logCommands(app, logs),
   ...compareCommands(comparing, compareDialog),
   ...kubeCommands(kubeTabs, kubeEdit),
@@ -419,10 +341,9 @@ await getCurrentWebview().onDragDropEvent(({ payload }) => {
   // The backend adds dropped paths to the fs scope before this event arrives.
   if (accepts && payload.type === 'drop') void documents.openPaths(payload.paths);
 });
-await loadSettings();
+await settingsFlow.load();
 const reportError = (error: unknown) => statusBar.error(errorText(error));
-await readSortFormats(false).catch(reportError);
-await moveSortOrdersOutOfSettings().catch(reportError);
+await sortFormats.start();
 const recentFiles = new RecentFiles(
   await installMenu(commands, (id) => dispatcher.fromMenu(id), menuStates, {
     onOpen: (path) => void documents.openRecent(path).catch(reportError),
@@ -438,16 +359,10 @@ await appWindow.onFocusChanged(({ payload: focused }) => {
 window.setInterval(() => void documents.checkFiles(), CHECK_INTERVAL_MS);
 await listen('open-requests', () => void documents.openRequests());
 await documents.openRequests();
-if (app.settings.updateCheck === 'ask') remember({ updateCheck: (await askUpdateCheck()) ? 'on' : 'off' });
-// Without a connection there is simply nothing to offer.
-if (app.settings.updateCheck === 'on') void offerUpdate();
+if (app.settings.updateCheck === 'ask') app.remember({ updateCheck: (await askUpdateCheck()) ? 'on' : 'off' });
+if (app.settings.updateCheck === 'on') void updates.offerAtStart(nothingOpen).catch(reportError);
 
-/** Asks right away while nothing but an empty tab is open; otherwise the status bar offers it. */
-async function offerUpdate(): Promise<void> {
-  const found = await updates.check().catch((error: unknown) => console.warn('updates', error));
-  if (found && nothingOpen()) await updates.install().catch((error: unknown) => statusBar.error(errorText(error)));
-}
-
+/** Nothing but an empty tab, so an update may ask right away. */
 function nothingOpen(): boolean {
   return !comparing.current && tabs.all.every((tab) => tab.kind === 'document' && !tab.path && !tab.origin && tab.model.getValueLength() === 0);
 }

@@ -1,3 +1,5 @@
+import type { DocumentTab } from '../core/tabs';
+import { isLogRef } from '../kube/kube-text';
 import type { FilteredView, FilterInput } from './log-view';
 import type { LogPosition } from './pod-log';
 
@@ -28,4 +30,14 @@ declare module '../core/tabs' {
       readonly format: string | undefined;
     };
   }
+}
+
+/** A file, the running container of a pod, or a deployment. */
+export function canFollow(tab: DocumentTab): boolean {
+  if (isLogRef(tab.origin)) return tab.origin.kind === 'Deployment' || !tab.origin.previous;
+  return tab.path !== undefined && tab.stamp !== undefined;
+}
+
+export function isLog(tab: DocumentTab): boolean {
+  return tab.model.getLanguageId() === 'log';
 }

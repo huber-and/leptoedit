@@ -26,6 +26,13 @@ export class Updates {
     return this.update !== undefined;
   }
 
+  /** Asks right away while `nothingOpen` holds; otherwise the status bar offers the new version. */
+  async offerAtStart(nothingOpen: () => boolean): Promise<void> {
+    // Without a connection there is simply nothing to offer.
+    const found = await this.check().catch((error: unknown) => (console.warn('updates', error), false));
+    if (found && nothingOpen()) await this.install();
+  }
+
   async checkNow(): Promise<void> {
     this.statusBar.info(t('Suche nach Updates …', 'Checking for updates …'));
     let found: boolean;
