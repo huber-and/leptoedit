@@ -1,5 +1,5 @@
 import { getVersion } from '@tauri-apps/api/app';
-import { invoke } from '@tauri-apps/api/core';
+import { call } from './backend';
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { confirmUpdate } from '../ui/dialogs';
 import { t } from '../core/i18n';
@@ -51,7 +51,7 @@ export class Updates {
       this.statusBar.showUpdate(t('Installiere …', 'Installing …'), false);
       // On Windows the app ends here, and the installer starts the new version.
       await update.install();
-      await invoke('restart');
+      await call('restart');
     } catch (error) {
       throw new Error(t(`Das Update ist fehlgeschlagen: ${String(error)}`, `The update failed: ${String(error)}`));
     } finally {

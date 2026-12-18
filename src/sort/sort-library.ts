@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { call, type SortFormatFiles } from '../platform/backend';
 import { join } from '@tauri-apps/api/path';
 import { errorText } from '../core/app';
 import { encodeText } from '../documents/text-codec';
@@ -19,17 +19,11 @@ export interface SortLibrary {
   readonly texts: ReadonlyMap<SortOrder, string>;
 }
 
-interface Formats {
-  folder: string;
-  files: Array<{ name: string; path: string; text: string }>;
-  problems: string[];
-}
-
 export async function loadSortLibrary(): Promise<SortLibrary> {
   const builtIn = await builtInSortOrders();
   // The built-in formats work without the folder.
-  const formats = await invoke<Formats>('sort_formats').catch(
-    (error: unknown): Formats => ({ folder: '', files: [], problems: [t(`Eigene Formate nicht lesbar: ${errorText(error)}`, `Own formats cannot be read: ${errorText(error)}`)] }),
+  const formats = await call('sort_formats').catch(
+    (error: unknown): SortFormatFiles => ({ folder: '', files: [], problems: [t(`Eigene Formate nicht lesbar: ${errorText(error)}`, `Own formats cannot be read: ${errorText(error)}`)] }),
   );
   const problems = [...formats.problems];
   const own: SortOrder[] = [];
@@ -47,7 +41,7 @@ export async function loadSortLibrary(): Promise<SortLibrary> {
 }
 
 export function openSortFolder(): Promise<void> {
-  return invoke('open_sort_formats');
+  return call('open_sort_formats');
 }
 
 /** A file name from the name of a format. */

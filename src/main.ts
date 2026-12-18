@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { call } from './platform/backend';
 import { join } from '@tauri-apps/api/path';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
@@ -143,11 +143,11 @@ const tabs = new Tabs(byId('tabbar'), byId('tablist') as HTMLSelectElement, {
     updateStatus();
     if (!tab.path) return;
     // Lets `nabuedit --wait` return, unless the file only moved to the other view.
-    if (!tabs.all.some(({ path }) => path === tab.path)) void invoke('release_waiters', { path: tab.path });
+    if (!tabs.all.some(({ path }) => path === tab.path)) void call('release_waiters', { path: tab.path });
   },
   mustConfirm: (tab) => documents.mustConfirm(tab),
   unsavedElsewhere: () => (comparing.current?.hasUnsavedText() ?? false) || kubeEdit.hasBackups(),
-  onUnsavedChange: (unsaved) => void invoke('set_unsaved', { unsaved }),
+  onUnsavedChange: (unsaved) => void call('set_unsaved', { unsaved }),
 });
 
 const app: App = { settings: { ...DEFAULT_SETTINGS }, editor, statusBar, tabs, updateStatus, remember };

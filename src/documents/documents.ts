@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { call } from '../platform/backend';
 import { errorText, type App } from '../core/app';
 import type { Comparing } from '../compare/comparing';
 import type { LanguageId } from '../languages/detect';
@@ -94,7 +94,7 @@ export function createDocuments(app: App, parts: {
 
   /** Files handed over by the Finder, the Dock or the terminal command. */
   async function openRequests(): Promise<void> {
-    await openPaths(await invoke<string[]>('take_open_requests'));
+    await openPaths(await call('take_open_requests'));
   }
 
   function contentBytes(tab: FileTab): Uint8Array {

@@ -1,4 +1,4 @@
-import { Channel, invoke } from '@tauri-apps/api/core';
+import { call, Channel, type Backend, type BackendArgs, type BackendResult, type KubeLogEvent, type KubeLogRequest, type KubeTools } from '../platform/backend';
 import { t } from '../core/i18n';
 import { entryText, entries, isBinary, objectText, type KubeObject, type DeploymentLogRef, type KubeLogRef, type KubeRef, type KubeSource, type PodLogRef, isLogRef } from './kube-text';
 import { GroupLogReader, PodLogReader, sinceOf, type LogPosition, type LogReader } from '../logs/pod-log';
@@ -51,6 +51,9 @@ export interface KubeEntry {
   readonly locked?: string;
 }
 
+/** The commands that need kubectl. */
+type KubeCommand = { [K in keyof Backend]: BackendArgs<K> extends KubeTools ? K : never }[keyof Backend];
+
 /** A followed log drops its oldest lines beyond this. */
 export const MAX_LOG_LINES = 200_000;
 
@@ -85,7 +88,7 @@ export class Kube {
   async read(source: KubeSource): Promise<KubeContent> {
     if (!isLogRef(source)) return { text: await this.text(source) };
     const reader = this.logReader(source);
-    const text = reader.read(await this.call<string>('kube_log', { request: this.logRequest(source, this.settings().podLogLines) }));
+    const text = reader.read(await this.call('kube_log', { request: this.logRequest(source, this.settings().podLogLines) }));
     return { text, position: reader.position };
   }
 
@@ -96,7 +99,7 @@ export class Kube {
     onFailed: (error: unknown) => void;
   }): () => void {
     const id = nextFollow++;
-    const channel = new Channel<{ text: string } | { end: string | null }>((event) => {
+    const channel = new Channel<KubeLogEvent>((event) => {
       if ('text' in event) handlers.onText(event.text);
       else handlers.onEnd(event.end);
     });
@@ -104,10 +107,10 @@ export class Kube {
     const started = this.call('kube_follow', { request: this.logRequest(ref, tail, position), id, channel });
     started.catch(handlers.onFailed);
     // Stopping has to wait for the start, or it would find nothing to stop.
-    return () => void started.then(() => invoke('kube_unfollow', { id })).catch(() => undefined);
+    return () => void started.then(() => call('kube_unfollow', { id })).catch(() => undefined);
   }
 
-  private logRequest(ref: KubeLogRef, tail: number, position?: LogPosition) {
+  private logRequest(ref: KubeLogRef, tail: number, position?: LogPosition): KubeLogRequest {
     const { context, namespace, name } = ref;
     const target = ref.kind === 'Pod' ? { pod: { name, container: ref.container, previous: ref.previous } } : { selector: ref.selector };
     return { context, namespace, target, tail, since: position ? sinceOf(position) : null };
@@ -143,30 +146,32 @@ export class Kube {
   async write(ref: KubeRef, expected: string | undefined, text: string): Promise<{ text: string | undefined } | undefined> {
     const stored = (value: string) => (ref.kind === 'Secret' ? encodeBase64(value) : value);
     const { context, namespace, kind, name, key } = ref;
-    const change = { context, namespace, kind, name, key, expected: expected === undefined ? null : stored(expected), value: stored(text) };
-    const current = await this.call<KubeObject | null>('kube_write', { change });
+    const change = { context, namespace, kind, name, key: key!, expected: expected === undefined ? null : stored(expected), value: stored(text) };
+    const current = await this.call('kube_write', { change });
     return current ? { text: entryText(current, key!) } : undefined;
   }
 
   backups(): Promise<KubeBackup[]> {
-    return invoke('kube_backups');
+    return call('kube_backups');
   }
 
   /** The changed entry as it was. */
   async backupText({ id, place }: KubeBackup): Promise<string | undefined> {
-    return entryText(await invoke<KubeObject>('kube_backup', { id }), place!.key!);
+    return entryText(await call('kube_backup', { id }), place!.key!);
   }
 
   deleteBackups(): Promise<void> {
-    return invoke('delete_kube_backups');
+    return call('delete_kube_backups');
   }
 
   private async object({ context, namespace, kind, name }: KubeRef): Promise<KubeObject> {
-    return JSON.parse(await this.call<string>('kube_object', { context, namespace, kind, name })) as KubeObject;
+    return JSON.parse(await this.call('kube_object', { context, namespace, kind, name })) as KubeObject;
   }
 
-  private call<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
+  /** Adds the tools from the settings. */
+  private call<K extends KubeCommand>(command: K, ...args: {} extends Omit<BackendArgs<K>, keyof KubeTools> ? [] : [Omit<BackendArgs<K>, keyof KubeTools>]): Promise<BackendResult<K>> {
     const { kubectl, kubeconfig } = this.settings();
-    return invoke<T>(command, { ...args, kubectl, kubeconfig });
+    const tools: KubeTools = { kubectl, kubeconfig };
+    return (call as (command: K, args: unknown) => Promise<BackendResult<K>>)(command, { ...args[0], ...tools });
   }
 }

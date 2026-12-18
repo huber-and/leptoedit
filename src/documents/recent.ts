@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { call } from '../platform/backend';
 import { homeDir } from '@tauri-apps/api/path';
 import type { RecentMenu } from '../ui/menu';
 
@@ -15,22 +15,22 @@ export class RecentFiles {
 
   async load(): Promise<void> {
     this.home = await homeDir();
-    if (this.isEnabled()) await this.show(await invoke<string[]>('recent_files'));
+    if (this.isEnabled()) await this.show(await call('recent_files'));
     else await this.clear();
   }
 
   async remember(path: string): Promise<void> {
-    if (this.isEnabled()) await this.show(await invoke<string[]>('remember_file', { path }));
+    if (this.isEnabled()) await this.show(await call('remember_file', { path }));
   }
 
   async clear(): Promise<void> {
-    await this.show(await invoke<string[]>('clear_recent'));
+    await this.show(await call('clear_recent'));
   }
 
   /** Whether the file still exists. If not, it leaves the list. */
   async allow(path: string): Promise<boolean> {
-    const exists = await invoke<boolean>('allow_recent', { path });
-    if (!exists) await this.show(await invoke<string[]>('recent_files'));
+    const exists = await call('allow_recent', { path });
+    if (!exists) await this.show(await call('recent_files'));
     return exists;
   }
 

@@ -1,11 +1,11 @@
-import { invoke } from '@tauri-apps/api/core';
+import { call } from './backend';
 
 /**
  * Installed fixed-width fonts. The flag for it in the font files is unreliable, it is missing even in
  * Monaco, so the widths are measured. That also leaves out fonts the WebView cannot use.
  */
 export async function monospaceFonts(): Promise<string[]> {
-  const families = await invoke<string[]>('font_families');
+  const families = await call('font_families');
   const context = document.createElement('canvas').getContext('2d')!;
   return families.filter((family) => {
     // The fallback is proportional, so a font without these letters fails the test.

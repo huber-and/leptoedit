@@ -1,6 +1,9 @@
 // Stands in for the Tauri backend when the page runs in a plain browser (`npm run dev`).
 // Loaded in development only; `window.__mock` lets a test script steer dialogs and files.
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
+import type { KubePod, KubeRef } from '../src/kube/kube';
+import type { KubeObject } from '../src/kube/kube-text';
+import type { BackendArgs, BackendCommand, BackendResult, KubeLogEvent } from '../src/platform/backend';
 
 /** The ids of the menu entries by their resource number. */
 const menuIds: string[] = [];
@@ -74,6 +77,75 @@ if (storedSettings) mock.files.set('/config/settings.json', new TextEncoder().en
 
 const handles: Array<{ path: string; offset: number }> = [];
 
+type Stub = { [K in BackendCommand]: (args: BackendArgs<K> extends void ? Record<string, never> : BackendArgs<K>) => BackendResult<K> | Promise<BackendResult<K>> };
+type MockObject = (typeof mock.kube)[string][string][number];
+const object = (value: MockObject) => structuredClone(value) as unknown as KubeObject;
+
+/** The commands of the Rust backend. The type makes sure every one of them is here. */
+const backend: Stub = {
+  set_unsaved: () => undefined,
+  take_open_requests: () => mock.openRequests.splice(0),
+  release_waiters: () => undefined,
+  font_families: () => ['Arial', 'Courier New', 'Menlo', 'Monaco', 'No Such Font', 'Zapfino'],
+  restart: () => undefined,
+  recent_files: () => [...mock.recent],
+  remember_file: ({ path }) => {
+    mock.recent = [path, ...mock.recent.filter((entry) => entry !== path)].slice(0, 10);
+    return [...mock.recent];
+  },
+  clear_recent: () => (mock.recent = []),
+  allow_recent: ({ path }) => {
+    if (mock.files.has(path)) return true;
+    mock.recent = mock.recent.filter((entry) => entry !== path);
+    return false;
+  },
+  sort_formats: () => {
+    const folder = '/config/sort-orders';
+    const files = [...mock.files]
+      .filter(([path]) => path.startsWith(`${folder}/`) && /\.ya?ml$/i.test(path))
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([path, bytes]) => ({ name: path.slice(folder.length + 1), path, text: new TextDecoder().decode(bytes) }));
+    return { folder, files, problems: [] };
+  },
+  open_sort_formats: () => undefined,
+  kube_contexts: ({ kubectl }) => {
+    if (kubectl === '/missing') throw 'kubectl not found: /missing';
+    return { current: 'test', contexts: Object.keys(mock.kube).map((name) => ({ name, namespace: 'default' })) };
+  },
+  kube_namespaces: ({ context }) => {
+    if (context === 'restricted') throw 'Error from server (Forbidden): namespaces is forbidden';
+    return Object.keys(mock.kube[context]!);
+  },
+  kube_names: ({ context, namespace, kind }) => (mock.kube[context]![namespace] ?? []).filter((item) => item.kind === kind).map(({ metadata }) => metadata.name),
+  kube_object: ({ context, namespace, kind, name }) => {
+    const found = (mock.kube[context]![namespace] ?? []).find((item) => item.kind === kind && item.metadata.name === name);
+    if (!found || name === 'gone') throw `Error from server (NotFound): "${name}" not found`;
+    return JSON.stringify(found);
+  },
+  kube_write: ({ change: { context, namespace, kind, name, key, expected, value } }) => {
+    if (context === 'restricted') throw 'Error from server (Forbidden): configmaps "app" is forbidden';
+    const found = mock.kube[context]![namespace]!.find((item) => item.kind === kind && item.metadata.name === name)!;
+    if ((found.data?.[key] ?? null) !== expected) return object(found);
+    mock.backups.unshift({ id: String(mock.backups.length), time: Date.now(), place: { context, namespace, kind, name, key }, object: object(found) });
+    (found.data ??= {})[key] = value;
+    return null;
+  },
+  kube_pods: ({ namespace, selector }) => (mock.pods[namespace] ?? []).filter(({ name }) => !selector || name.startsWith(selector.split('=')[1]!)) as KubePod[],
+  kube_deployments: ({ namespace }) => (namespace === 'default' ? [{ name: 'shop', ready: 2, wanted: 2, selector: 'app=shop', containers: 1 }] : []),
+  kube_log: ({ request: { target } }) => mock.podLogs['selector' in target ? target.selector : target.pod.container + (target.pod.previous ? '-previous' : '')] ?? '',
+  kube_follow: ({ id, channel, request }) => {
+    mock.follows.set(id, { send: (event) => channel.onmessage(event as KubeLogEvent), request: request as unknown as Record<string, unknown> });
+  },
+  kube_unfollow: ({ id }) => {
+    mock.follows.delete(id);
+  },
+  kube_backups: () => mock.backups.map(({ id, time, place }) => ({ id, time, place: place as unknown as KubeRef })),
+  kube_backup: ({ id }) => mock.backups.find((backup) => backup.id === id)!.object as KubeObject,
+  delete_kube_backups: () => {
+    mock.backups = [];
+  },
+};
+
 mockWindows('main');
 mockIPC(
   (cmd, payload) => {
@@ -124,71 +196,6 @@ mockIPC(
         new DataView(result.buffer).setBigUint64(args.len, BigInt(chunk.length));
         return result.buffer;
       }
-      case 'font_families':
-        return ['Arial', 'Courier New', 'Menlo', 'Monaco', 'No Such Font', 'Zapfino'];
-      case 'kube_contexts':
-        if (args.kubectl === '/missing') throw 'kubectl not found: /missing';
-        return { current: 'test', contexts: Object.keys(mock.kube).map((name) => ({ name, namespace: 'default' })) };
-      case 'kube_namespaces':
-        if (args.context === 'restricted') throw 'Error from server (Forbidden): namespaces is forbidden';
-        return Object.keys(mock.kube[args.context]!);
-      case 'kube_names':
-      case 'kube_object': {
-        const objects = (mock.kube[args.context]![args.namespace] ?? []).filter(({ kind }) => kind === args.kind);
-        if (cmd === 'kube_names') return objects.map(({ metadata }) => metadata.name);
-        const object = objects.find(({ metadata }) => metadata.name === args.name);
-        if (!object || args.name === 'gone') throw `Error from server (NotFound): "${args.name}" not found`;
-        return JSON.stringify(object);
-      }
-      case 'kube_pods':
-        return (mock.pods[args.namespace] ?? []).filter(({ name }) => !args.selector || name.startsWith(args.selector.split('=')[1]));
-      case 'kube_deployments':
-        return args.namespace === 'default' ? [{ name: 'shop', ready: 2, wanted: 2, selector: 'app=shop', containers: 1 }] : [];
-      case 'kube_log':
-        return mock.podLogs[args.request.target.selector ?? args.request.target.pod.container + (args.request.target.pod.previous ? '-previous' : '')] ?? '';
-      case 'kube_follow':
-        mock.follows.set(args.id, { send: (event) => args.channel.onmessage(event), request: args.request });
-        return null;
-      case 'kube_unfollow':
-        mock.follows.delete(args.id);
-        return null;
-      case 'kube_write': {
-        const { context, namespace, kind, name, key, expected, value } = args.change;
-        if (context === 'restricted') throw 'Error from server (Forbidden): configmaps "app" is forbidden';
-        const object = mock.kube[context]![namespace]!.find((item) => item.kind === kind && item.metadata.name === name)!;
-        if ((object.data?.[key] ?? null) !== expected) return structuredClone(object);
-        mock.backups.unshift({ id: String(mock.backups.length), time: Date.now(), place: { context, namespace, kind, name, key }, object: structuredClone(object) });
-        (object.data ??= {})[key] = value;
-        return null;
-      }
-      case 'sort_formats': {
-        const folder = '/config/sort-orders';
-        const files = [...mock.files]
-          .filter(([path]) => path.startsWith(`${folder}/`) && /\.ya?ml$/i.test(path))
-          .sort(([a], [b]) => (a < b ? -1 : 1))
-          .map(([path, bytes]) => ({ name: path.slice(folder.length + 1), path, text: new TextDecoder().decode(bytes) }));
-        return { folder, files, problems: [] };
-      }
-      case 'open_sort_formats':
-        return null;
-      case 'kube_backups':
-        return mock.backups.map(({ id, time, place }) => ({ id, time, place }));
-      case 'kube_backup':
-        return mock.backups.find(({ id }) => id === args.id)!.object;
-      case 'delete_kube_backups':
-        mock.backups = [];
-        return null;
-      case 'recent_files':
-        return [...mock.recent];
-      case 'remember_file':
-        mock.recent = [args.path, ...mock.recent.filter((path) => path !== args.path)].slice(0, 10);
-        return [...mock.recent];
-      case 'clear_recent':
-        return (mock.recent = []);
-      case 'allow_recent':
-        if (mock.files.has(args.path)) return true;
-        mock.recent = mock.recent.filter((path) => path !== args.path);
-        return false;
       case 'plugin:menu|items':
         return mock.recentMenu.map((_, index) => [index, String(index), 'MenuItem']);
       case 'plugin:menu|remove':
@@ -197,8 +204,6 @@ mockIPC(
       case 'plugin:menu|append':
         mock.recentMenu.push(...args.items);
         return null;
-      case 'take_open_requests':
-        return mock.openRequests.splice(0);
       case 'plugin:menu|new':
         if (args.kind === 'Menu') mock.lastMenu = args.options?.items ?? [];
         menuIds.push(args.options?.id ?? 'x');
@@ -208,7 +213,7 @@ mockIPC(
         else mock.disabledInMenu.add(menuIds[args.rid]!);
         return null;
       default:
-        return null;
+        return cmd in backend ? backend[cmd as BackendCommand](args as never) : null;
     }
   },
   { shouldMockEvents: true },

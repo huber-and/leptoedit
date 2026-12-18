@@ -1,5 +1,5 @@
 import { t } from '../core/i18n';
-import { invoke } from '@tauri-apps/api/core';
+import { saveBytes } from '../platform/backend';
 import { appConfigDir, basename, join } from '@tauri-apps/api/path';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { exists, mkdir, readFile, stat } from '@tauri-apps/plugin-fs';
@@ -60,9 +60,7 @@ export async function loadFile(path: string): Promise<LoadedFile> {
 }
 
 /** The backend exchanges the file only once the new content is complete. */
-async function writeBytes(path: string, bytes: Uint8Array): Promise<void> {
-  await invoke('save_file', bytes, { headers: { path: encodeURIComponent(path) } });
-}
+const writeBytes = saveBytes;
 
 export async function saveFile(path: string, bytes: Uint8Array): Promise<string> {
   await writeBytes(path, bytes);
