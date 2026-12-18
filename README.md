@@ -1,4 +1,4 @@
-<img src="docs/icon.svg" width="96" alt="NabuEdit logo: an N made of cuneiform wedges">
+<img src="docs/icon.svg" width="96" alt="NabuEdit logo: an N made of cuneiform wedges on a sheet of paper">
 
 # NabuEdit
 
