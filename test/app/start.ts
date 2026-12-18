@@ -55,6 +55,7 @@ interface Mock {
   backups: unknown[];
   disabledInMenu: Set<string>;
   menus: Array<{ text: string; items: string[] }>;
+  newVersion: string | null;
   kube: Record<string, Record<string, Array<{ kind: string; data?: Record<string, string> }>>>;
 }
 export const mock = (window as unknown as { __mock: Mock }).__mock;
