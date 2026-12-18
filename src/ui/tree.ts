@@ -1,6 +1,6 @@
 import { errorText } from '../core/app';
 import { t } from '../core/i18n';
-import { element } from './statusbar';
+import { element } from './dom';
 
 export interface TreeNode<T> {
   readonly label: string;

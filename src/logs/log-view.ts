@@ -2,7 +2,7 @@ import { t } from '../core/i18n';
 import { LEVELS, LogFilterRun, parseQuery, type Level, type LogFilter } from './log-filter';
 import type { LogFormatter } from './log-format';
 import { monaco } from '../core/monaco-setup';
-import { element } from '../ui/statusbar';
+import { element } from '../ui/dom';
 import type { DocumentTab } from '../core/tabs';
 
 /** What a filter lets through, or structured lines in a readable form, or both. The tab's own text stays complete and untouched. */

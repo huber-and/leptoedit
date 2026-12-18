@@ -1,4 +1,5 @@
 import { t } from '../core/i18n';
+import { element } from './dom';
 import { LANGUAGES, type LanguageId } from '../languages/detect';
 import { ENCODINGS, type Encoding } from '../documents/text-codec';
 
@@ -112,21 +113,4 @@ export class StatusBar {
     this.encoding.hidden = mode === 'comparison';
     for (const item of [this.eol, this.language]) item.hidden = mode !== 'document';
   }
-}
-
-export function labelled(text: string, control: HTMLElement): HTMLLabelElement {
-  const label = element('label', '', text);
-  label.append(control);
-  return label;
-}
-
-export function element<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className = '',
-  text = '',
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  node.className = className;
-  node.textContent = text;
-  return node;
 }

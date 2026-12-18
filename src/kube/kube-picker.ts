@@ -2,7 +2,8 @@ import { errorText } from '../core/app';
 import { t } from '../core/i18n';
 import type { Kube, KubeContexts, KubeDeployment, KubePod, KubeRef, KubeSource, PodLogRef } from './kube';
 import { KUBE_KINDS, type KubeKind } from './kube-text';
-import { element } from '../ui/statusbar';
+import { element } from '../ui/dom';
+import { Modal } from '../ui/modal';
 import { Tree, type TreeChildren, type TreeNode } from '../ui/tree';
 
 /** Where the last object came from, for this session only. The names of a cluster are not written down anywhere. */
@@ -13,15 +14,9 @@ let last: KubeSource | undefined;
  * corrected right there. Resolves to undefined when cancelled.
  */
 export function pickKubeObjects<T>(kube: Kube, config: KubeContexts, load: (refs: KubeSource[]) => Promise<T>): Promise<T | undefined> {
-  const dialog = element('dialog', 'kube-picker');
-  const form = element('form');
-  form.method = 'dialog';
-
-  const submit = element('button', 'primary');
-  submit.value = 'ok';
-  const cancel = element('button', '', t('Abbrechen', 'Cancel'));
-  cancel.type = 'button';
-  cancel.addEventListener('click', () => dialog.close());
+  const modal = new Modal('kube-picker');
+  const { dialog, form } = modal;
+  const submit = modal.submit('');
   const status = element('p', 'kube-status');
   status.setAttribute('role', 'status');
 
@@ -38,43 +33,35 @@ export function pickKubeObjects<T>(kube: Kube, config: KubeContexts, load: (refs
   });
   update();
 
-  const actions = element('div', 'actions');
-  actions.append(cancel, submit);
-  form.append(element('h2', '', title), tree.element, status, actions);
-  dialog.append(form);
-  document.body.append(dialog);
-
-  return new Promise((resolve) => {
-    let result: T | undefined;
-    dialog.addEventListener('close', () => {
-      dialog.remove();
-      resolve(result);
-    });
-    form.addEventListener('submit', (event) => {
-      event.preventDefault();
-      const refs = tree.values;
-      if (refs.length === 0) return;
-      tree.element.inert = submit.disabled = true;
-      status.className = 'kube-status';
-      status.textContent = t('Wird geladen …', 'Loading …');
-      load(refs).then(
-        (loaded) => {
-          if (!dialog.open) return;
-          last = refs.at(-1);
-          result = loaded;
-          dialog.close();
-        },
-        (error: unknown) => {
-          tree.element.inert = submit.disabled = false;
-          status.className = 'kube-status error';
-          status.textContent = errorText(error);
-        },
-      );
-    });
-    dialog.showModal();
-    tree.focus();
-    if (last) void tree.open([last.context, last.namespace, groupLabel(last.kind), ...(last.key === undefined ? [] : [last.name])]);
-    else if (config.current) void tree.open([config.current]);
+  let result: T | undefined;
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const refs = tree.values;
+    if (refs.length === 0) return;
+    tree.element.inert = submit.disabled = true;
+    status.className = 'kube-status';
+    status.textContent = t('Wird geladen …', 'Loading …');
+    load(refs).then(
+      (loaded) => {
+        if (!dialog.open) return;
+        last = refs.at(-1);
+        result = loaded;
+        dialog.close();
+      },
+      (error: unknown) => {
+        tree.element.inert = submit.disabled = false;
+        status.className = 'kube-status error';
+        status.textContent = errorText(error);
+      },
+    );
+  });
+  return modal.show(title, [tree.element, status, modal.actions(modal.cancel(), submit)], {
+    focus: () => {
+      tree.focus();
+      if (last) void tree.open([last.context, last.namespace, groupLabel(last.kind), ...(last.key === undefined ? [] : [last.name])]);
+      else if (config.current) void tree.open([config.current]);
+    },
+    result: () => result,
   });
 }
 

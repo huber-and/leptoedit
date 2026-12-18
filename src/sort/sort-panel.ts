@@ -1,6 +1,6 @@
 import { t } from '../core/i18n';
 import type { SortLibrary } from './sort-library';
-import { element } from '../ui/statusbar';
+import { element } from '../ui/dom';
 
 /** What the settings show about the sort formats. They are changed as files, not here. */
 export function createSortPanel(library: SortLibrary, actions: { openFolder(): void; newFormat(): void }): HTMLElement {

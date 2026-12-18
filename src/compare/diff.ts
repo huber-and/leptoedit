@@ -5,7 +5,7 @@ import { hexDump } from '../hex/hex-document';
 import { canFormat, FormatError, formatText, type FormatOptions } from '../format/format';
 import { modelText, monaco, replaceText } from '../core/monaco-setup';
 import { copyBlock, type LineBlock } from './copy-change';
-import { element } from '../ui/statusbar';
+import { element } from '../ui/dom';
 import type { FileTab } from '../core/tabs';
 
 /**

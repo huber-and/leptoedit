@@ -1,6 +1,7 @@
 import { t } from '../core/i18n';
 import { ALPHABETICAL, type SortOrder } from './sort-orders';
-import { element, labelled } from '../ui/statusbar';
+import { element, labelled } from '../ui/dom';
+import { Modal } from '../ui/modal';
 
 /** The dialog starts with the choice that was made last, per purpose. */
 const lastNames = new Map<string, string>();
@@ -19,33 +20,17 @@ export async function pickTemplate(orders: readonly SortOrder[]): Promise<SortOr
 
 function pick(choices: readonly SortOrder[], title: string, action: string, label = t('Sortierung', 'Sort order')): Promise<SortOrder | undefined> {
   const lastName = lastNames.get(title);
-  const dialog = element('dialog', 'sort-picker');
-  const form = element('form');
-  form.method = 'dialog';
+  const modal = new Modal('sort-picker');
   const select = element('select');
   for (const { name } of choices) select.add(new Option(name));
   select.selectedIndex = Math.max(0, choices.findIndex(({ name }) => name === lastName));
-
-  const submit = element('button', 'primary', action);
-  submit.value = 'ok';
-  const cancel = element('button', '', t('Abbrechen', 'Cancel'));
-  cancel.type = 'button';
-  cancel.addEventListener('click', () => dialog.close());
-  const actions = element('div', 'actions');
-  actions.append(cancel, submit);
-  form.append(element('h2', '', title), labelled(label, select), actions);
-  dialog.append(form);
-  document.body.append(dialog);
-
-  return new Promise((resolve) => {
-    dialog.addEventListener('close', () => {
-      dialog.remove();
-      if (dialog.returnValue !== 'ok') return resolve(undefined);
+  return modal.show(title, [labelled(label, select), modal.actions(modal.cancel(), modal.submit(action))], {
+    focus: () => select.focus(),
+    result: (value) => {
+      if (value !== 'ok') return undefined;
       const chosen = choices[select.selectedIndex]!;
       lastNames.set(title, chosen.name);
-      resolve(chosen);
-    });
-    dialog.showModal();
-    select.focus();
+      return chosen;
+    },
   });
 }

@@ -2,7 +2,7 @@ import { t } from '../core/i18n';
 import type { CommandId } from '../ui/commands';
 import { isMac } from '../ui/commands';
 import { hexByte, inspect, parseHex, parseOffset, toHex, type HexDocument, type HexViewState } from './hex-document';
-import { element } from '../ui/statusbar';
+import { element } from '../ui/dom';
 import type { HexTab } from '../core/tabs';
 
 

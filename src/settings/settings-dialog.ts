@@ -2,7 +2,8 @@ import { pickPath } from '../documents/files';
 import { t } from '../core/i18n';
 import { DEFAULT_SETTINGS, GROUP_LABELS, SETTING_GROUPS, type Field, type Settings } from './settings';
 import { createLogPreview } from '../logs/log-preview';
-import { element, labelled } from '../ui/statusbar';
+import { element, labelled } from '../ui/dom';
+import { Modal } from '../ui/modal';
 
 interface Control {
   readonly node: HTMLElement;
@@ -17,9 +18,8 @@ let lastTab = 0;
 
 /** Resolves to the new settings, or to undefined when cancelled. */
 export function editSettings(current: Settings, fonts: readonly string[], panels: { readonly sorting?: HTMLElement } = {}): Promise<Settings | undefined> {
-  const dialog = element('dialog', 'settings-dialog');
-  const form = element('form');
-  form.method = 'dialog';
+  const modal = new Modal('settings-dialog');
+  const { form } = modal;
   const controls = new Map<keyof Settings, Control>();
 
   const tabs = element('div', 'settings-tabs');
@@ -92,39 +92,17 @@ export function editSettings(current: Settings, fonts: readonly string[], panels
   form.addEventListener('change', updateWrapColumn);
   updateWrapColumn();
 
-  const reset = element('button', '', t('Standard', 'Default'));
-  reset.type = 'button';
-  reset.title = t('Alle Einstellungen auf den Standard setzen', 'Set all settings to their defaults');
-  reset.addEventListener('click', () => {
+  const reset = modal.button(t('Standard', 'Default'), () => {
     for (const [key, control] of controls) control.write(DEFAULT_SETTINGS[key]);
     updateWrapColumn();
     form.dispatchEvent(new Event('input'));
   });
-  const cancel = element('button', '', t('Abbrechen', 'Cancel'));
-  cancel.type = 'button';
-  cancel.addEventListener('click', () => dialog.close());
-  const submit = element('button', 'primary', t('Sichern', 'Save'));
-  submit.value = 'ok';
-  const actions = element('div', 'actions');
-  actions.append(reset, element('span', 'toolbar-space'), cancel, submit);
-
+  reset.title = t('Alle Einstellungen auf den Standard setzen', 'Set all settings to their defaults');
   const body = element('div', 'settings-body');
   body.append(tabs, groups);
-  form.append(element('h2', '', t('Einstellungen', 'Settings')), body, actions);
-  dialog.append(form);
-  document.body.append(dialog);
-
-  return new Promise((resolve) => {
-    dialog.addEventListener('close', () => {
-      dialog.remove();
-      resolve(
-        dialog.returnValue === 'ok'
-          ? (Object.fromEntries([...controls].map(([key, control]) => [key, control.read()])) as Settings)
-          : undefined,
-      );
-    });
-    dialog.showModal();
-    tabs.children[lastTab]!.scrollIntoView({ block: 'nearest' });
+  return modal.show(t('Einstellungen', 'Settings'), [body, modal.actions(reset, 'space', modal.cancel(), modal.submit(t('Sichern', 'Save')))], {
+    focus: () => tabs.children[lastTab]!.scrollIntoView({ block: 'nearest' }),
+    result: (value) => (value === 'ok' ? (Object.fromEntries([...controls].map(([key, control]) => [key, control.read()])) as Settings) : undefined),
   });
 }
 

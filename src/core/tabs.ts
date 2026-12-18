@@ -3,7 +3,7 @@ import { detectLanguage, languageFromFileName, type LanguageId } from '../langua
 import type { FileStamp } from '../documents/files';
 import { initialHexState, type HexDocument, type HexViewState } from '../hex/hex-document';
 import { monaco } from './monaco-setup';
-import { element } from '../ui/statusbar';
+import { element } from '../ui/dom';
 import type { Encoding } from '../documents/text-codec';
 
 interface FileTabBase {

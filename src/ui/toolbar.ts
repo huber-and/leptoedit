@@ -1,6 +1,6 @@
 import { t } from '../core/i18n';
 import { isMac, type Command, type CommandId, type CommandRegistry, type CommandStates } from './commands';
-import { element } from './statusbar';
+import { element } from './dom';
 
 export class Toolbar {
   private readonly buttons = new Map<CommandId, HTMLButtonElement>();

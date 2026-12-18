@@ -1,6 +1,6 @@
 import { t } from '../core/i18n';
 import { createLogFormatter, type LogFormat } from './log-format';
-import { element } from '../ui/statusbar';
+import { element } from '../ui/dom';
 
 const SAMPLES = [
   'time="2026-12-17T10:35:39Z" level=warn msg="slow query" duration=2.3s db=shop trace_id=4f2a',

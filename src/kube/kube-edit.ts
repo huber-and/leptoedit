@@ -8,7 +8,7 @@ import { pickBackup } from './kube-backups';
 import { describeObject, sameObject } from './kube-text';
 import { confirmWrite } from './kube-write';
 import { currentVersion, hasUnsavedText, type DocumentTab } from '../core/tabs';
-import { element } from '../ui/statusbar';
+import { element } from '../ui/dom';
 
 /** Changes single entries of objects. A tab is locked until the user asks to edit it, and writing is a step of its own. */
 export function createKubeEdit(app: App, parts: { kube: Kube; documents: Documents; view: DocumentView; bar: HTMLElement }) {
