@@ -8,6 +8,7 @@ mod kube_logs;
 mod macos_quit;
 mod recent;
 mod save;
+mod sort_formats;
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -111,6 +112,8 @@ fn main() {
             font_families,
             restart,
             save::save_file,
+            sort_formats::sort_formats,
+            sort_formats::open_sort_formats,
             kube::kube_contexts,
             kube::kube_namespaces,
             kube::kube_names,

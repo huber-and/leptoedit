@@ -3,7 +3,7 @@ import { t } from './i18n';
 export type CommandId =
   | 'new' | 'open' | 'openKube' | 'close' | 'closeOthers' | 'closeAll' | 'save' | 'saveAs' | 'settings' | 'checkUpdates' | 'quit'
   | 'undo' | 'redo' | 'find' | 'replace'
-  | 'format' | 'minify' | 'sortKeys' | 'sortKeysBy' | 'sortLevel' | 'convert'
+  | 'format' | 'minify' | 'sortKeys' | 'sortKeysBy' | 'sortLevel' | 'newSortFormat' | 'convert'
   | 'base64Encode' | 'base64Decode' | 'urlEncode' | 'urlDecode' | 'jwtDecode'
   | 'filter' | 'readableLog' | 'foldTraces' | 'follow' | 'reload'
   | 'compareTabs' | 'compareClipboard' | 'formatBoth' | 'toggleLayout' | 'nextDiff' | 'previousDiff'
@@ -42,6 +42,7 @@ export const COMMANDS: Record<CommandId, Command> = {
   sortKeys: { label: t('Schlüssel sortieren (JSON, YAML)', 'Sort Keys (JSON, YAML)') },
   sortKeysBy: { label: t('Schlüssel sortieren nach …', 'Sort Keys by …') },
   sortLevel: { label: t('Ebene am Cursor sortieren (JSON, YAML)', 'Sort Level at the Cursor (JSON, YAML)') },
+  newSortFormat: { label: t('Neues Sortierformat …', 'New Sort Format …') },
   convert: { label: t('JSON ↔ YAML umwandeln', 'Convert JSON ↔ YAML') },
   base64Encode: { label: t('Base64 kodieren', 'Encode Base64') },
   base64Decode: { label: t('Base64 dekodieren', 'Decode Base64') },

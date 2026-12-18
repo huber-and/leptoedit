@@ -5,14 +5,14 @@ import { canFormat, FormatError, minifyJson, type FormatOptions } from './format
 import { HexDocument } from './hex-document';
 import { t } from './i18n';
 import { modelText, replaceText } from './monaco-setup';
-import { findSortOrder, type SortOrder } from './sort-orders';
+import { findSortOrder, orderAt, type SortOrder } from './sort-orders';
 import { pickSortOrder } from './sort-picker';
 import { isLocked, type DocumentTab } from './tabs';
 import { decodeText } from './text-codec';
 import { decodeJwt, jsonToYaml, sortKeys, yamlToJson } from './transform';
 
 /** Commands that change or convert the text of the active tab. */
-export function createTextActions(app: App, formatOptions: () => FormatOptions) {
+export function createTextActions(app: App, formatOptions: () => FormatOptions, sortOrders: () => readonly SortOrder[]) {
   const { editor, statusBar, tabs } = app;
 
   /** The tab whose whole text a command may change, or a hint why not. */
@@ -67,9 +67,10 @@ export function createTextActions(app: App, formatOptions: () => FormatOptions) 
       const used = new Set<string>();
       const sorted = await sortKeys(tab.model.getLanguageId() as LanguageId, modelText(tab.model), formatOptions(), {
         order: (keys) => {
-          const order = chosen ?? findSortOrder(app.settings.sortOrders, keys, fileName);
-          if (order) used.add(order.name);
-          return order?.order ?? [];
+          const order = chosen ?? findSortOrder(sortOrders(), keys, fileName);
+          if (!order) return () => [];
+          used.add(order.name);
+          return (path) => orderAt(order, path);
         },
         at: position && { line: position.lineNumber, column: position.column },
       });
@@ -87,7 +88,7 @@ export function createTextActions(app: App, formatOptions: () => FormatOptions) 
     const tab = editableDocument();
     if (!tab) return;
     if (!['json', 'yaml'].includes(tab.model.getLanguageId())) return statusBar.info(t('Sortieren ist nur für JSON und YAML verfügbar', 'Sorting is only available for JSON and YAML'));
-    const chosen = await pickSortOrder(app.settings.sortOrders);
+    const chosen = await pickSortOrder(sortOrders());
     if (chosen) await sortActive({ chosen });
     editor.focus();
   }

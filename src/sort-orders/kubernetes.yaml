@@ -1,0 +1,21 @@
+# Built-in sort format. An own format of the same name replaces it.
+name: Kubernetes
+match: [apiVersion, kind, metadata]
+order:
+  /: [apiVersion, kind, metadata, spec, data, stringData, binaryData, type, immutable, '*', status]
+  metadata: [name, generateName, namespace, labels, annotations, '*']
+  # Labels, annotations and the entries of a ConfigMap or Secret stay alphabetical.
+  labels: []
+  annotations: []
+  /data: []
+  /stringData: []
+  /binaryData: []
+  /spec: [replicas, selector, serviceName, schedule, '*', template, jobTemplate]
+  spec: ['*', initContainers, containers, volumes]
+  initContainers: [name, image, imagePullPolicy, command, args, workingDir, ports, env, envFrom, resources, volumeMounts, '*']
+  containers: [name, image, imagePullPolicy, command, args, workingDir, ports, env, envFrom, resources, volumeMounts, '*']
+  ports: [name, containerPort, port, targetPort, nodePort, protocol, '*']
+  env: [name, value, valueFrom]
+  volumeMounts: [name, mountPath, subPath, readOnly, '*']
+  matchExpressions: [key, operator, values]
+  '**': [name, '*']

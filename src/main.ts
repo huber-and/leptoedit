@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { join } from '@tauri-apps/api/path';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -29,6 +30,9 @@ import { editSettings } from './settings-dialog';
 import { StatusBar } from './statusbar';
 import { hasUnsavedText, isLocked, Tabs, type FileTab } from './tabs';
 import { createTextActions } from './text-actions';
+import { formatFileName, loadSortLibrary, moveOldSortOrders, openSortFolder, templateText, type SortLibrary } from './sort-library';
+import { createSortPanel } from './sort-panel';
+import { pickTemplate } from './sort-picker';
 import { Toolbar } from './toolbar';
 import { decodeBase64, decodeUrl, encodeBase64 } from './transform';
 import { Updates } from './updates';
@@ -150,8 +154,14 @@ const app: App = { settings: { ...DEFAULT_SETTINGS }, editor, statusBar, tabs, u
 const view = createDocumentView(app);
 const kube = new Kube(() => app.settings);
 const logs = createLogs(app, view, filterBar, kube, (tab) => documents.reloadTab(tab));
-const textActions = createTextActions(app, formatOptions);
-const documents: Documents = createDocuments(app, { logs, textActions, hexView, view, kube, recentFiles: () => recentFiles, comparing: () => comparing });
+let sortLibrary: SortLibrary | undefined;
+const textActions = createTextActions(app, formatOptions, () => sortLibrary?.orders ?? []);
+const documents: Documents = createDocuments(app, {
+  logs, textActions, hexView, view, kube, recentFiles: () => recentFiles, comparing: () => comparing,
+  saved: (path) => {
+    if (sortLibrary?.folder && path.startsWith(sortLibrary.folder)) void readSortFormats(true);
+  },
+});
 const comparing = createComparing(app, { dialog: compareDialog, logs, documents, hexView, formatOptions });
 const kubeEdit = createKubeEdit(app, { kube, documents, view, bar: byId('clusterbar') });
 const kubeTabs = createKubeTabs(app, kube, documents);
@@ -300,7 +310,12 @@ async function loadSettings(): Promise<void> {
 }
 
 async function changeSettings(): Promise<void> {
-  const next = await editSettings(app.settings, await monospaceFonts());
+  await readSortFormats(false);
+  const sorting = sortLibrary && createSortPanel(sortLibrary, {
+    openFolder: () => void openSortFolder().catch(reportError),
+    newFormat: () => void newSortFormat().catch(reportError),
+  });
+  const next = await editSettings(app.settings, await monospaceFonts(), { sorting });
   if (next) {
     const newLanguage = chooseLocale(next.language, navigator.languages) !== locale();
     appearance.applySettings(next);
@@ -314,6 +329,40 @@ async function changeSettings(): Promise<void> {
   }
   if (tabs.active.kind === 'hex') hexView.focus();
   else focusedEditor().focus();
+}
+
+// --- Sort formats ------------------------------------------------------------------------------
+
+/** Reads the built-in and own formats again. After saving one, says whether it was taken. */
+async function readSortFormats(announce: boolean): Promise<void> {
+  sortLibrary = await loadSortLibrary();
+  if (sortLibrary.problems.length) statusBar.error(`${t('Sortierformate', 'Sort formats')}: ${sortLibrary.problems.join('; ')}`);
+  else if (announce) statusBar.info(t(`Sortierformate gelesen: ${sortLibrary.own.length} eigene`, `Sort formats read: ${sortLibrary.own.length} of your own`));
+}
+
+/** Opens a new format in a tab, from a template. Saving it in the folder makes it apply. */
+async function newSortFormat(): Promise<void> {
+  if (!sortLibrary) await readSortFormats(false);
+  const library = sortLibrary!;
+  const chosen = await pickTemplate(library.orders);
+  if (chosen === null) return;
+  const tab = tabs.addUntitled(templateText(chosen && library.texts.get(chosen)));
+  tabs.setLanguage(tab, 'yaml', true);
+  if (library.folder) tab.suggestedPath = await join(library.folder, formatFileName(chosen?.name ?? t('Mein Format', 'My format')));
+  tabs.activate(tab);
+}
+
+/** Version 0.2 kept the orders in the settings. */
+async function moveSortOrdersOutOfSettings(): Promise<void> {
+  const text = await readSettingsText().catch(() => undefined);
+  const raw = text && ((JSON.parse(text) as { sortOrders?: unknown } | null)?.sortOrders);
+  if (raw === undefined || !sortLibrary?.folder) return;
+  const moved = await moveOldSortOrders(raw, sortLibrary);
+  // Writing the settings again drops the old entry.
+  await writeSettings(app.settings);
+  if (moved.length === 0) return;
+  await readSortFormats(false);
+  statusBar.info(t(`Sortierungen jetzt als Dateien: ${moved.join(', ')}`, `Sort orders are files now: ${moved.join(', ')}`));
 }
 
 function remember(change: Partial<Settings>): void {
@@ -362,6 +411,7 @@ const ACTIONS: Record<CommandId, () => unknown> = {
   sortKeys: () => textActions.sortActive(),
   sortLevel: () => textActions.sortActive({ position: editor.getPosition() ?? undefined }),
   sortKeysBy: textActions.sortBy,
+  newSortFormat: newSortFormat,
   convert: textActions.convertActive,
   base64Encode: () => textActions.replaceSelection(encodeBase64),
   base64Decode: () => textActions.replaceSelection(decodeBase64),
@@ -460,6 +510,8 @@ await getCurrentWebview().onDragDropEvent(({ payload }) => {
 });
 await loadSettings();
 const reportError = (error: unknown) => statusBar.error(errorText(error));
+await readSortFormats(false).catch(reportError);
+await moveSortOrdersOutOfSettings().catch(reportError);
 const recentFiles = new RecentFiles(
   await installMenu((id) => dispatcher.fromMenu(id), menuStates, {
     onOpen: (path) => void documents.openRecent(path).catch(reportError),

@@ -25,6 +25,8 @@ export function createDocuments(app: App, parts: {
   kube: Kube;
   recentFiles: () => RecentFiles;
   comparing: () => Comparing;
+  /** Learns of every file written. */
+  saved?: (path: string) => void;
 }) {
   const { editor, statusBar, tabs, updateStatus } = app;
   const { logs, textActions, hexView, view, kube } = parts;
@@ -130,7 +132,7 @@ export function createDocuments(app: App, parts: {
       return false;
     }
     const language = tab.kind === 'document' ? (tab.model.getLanguageId() as LanguageId) : undefined;
-    const path = (!askForPath && tab.path) || (await pickSavePath(origin?.key ?? origin?.name ?? tab.title, language, tab.path));
+    const path = (!askForPath && tab.path) || (await pickSavePath(origin?.key ?? origin?.name ?? tab.title, language, tab.path ?? tab.suggestedPath));
     if (!path) return false;
     // The log of a pod goes on in the cluster. The file gets what there is.
     if (tab.kind === 'document' && tab.follower && origin) logs.stopFollowing(tab);
@@ -156,6 +158,7 @@ export function createDocuments(app: App, parts: {
     tab.stamp = await readStamp(path).catch(() => undefined);
     tab.outdated = false;
     tab.untitledNumber = undefined;
+    tab.suggestedPath = undefined;
     if (tab.kind === 'document' && origin) {
       // From now on the tab belongs to the file.
       tab.origin = undefined;
@@ -167,6 +170,7 @@ export function createDocuments(app: App, parts: {
     tabs.markSaved(tab, version);
     updateStatus();
     statusBar.info(t('Gesichert', 'Saved'));
+    parts.saved?.(path);
     return true;
   }
 

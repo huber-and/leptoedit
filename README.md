@@ -80,7 +80,7 @@ exec /Applications/NabuEdit.app/Contents/MacOS/nabuedit --cli "$@"
 ## Settings
 
 The dialog covers the language, appearance, line wrapping (at the window edge or at a column of your choice),
-indentation, the line width for formatting, sort orders for keys, clean-ups on save, comparing, following
+indentation, the line width for formatting, the sort formats, clean-ups on save, comparing, following
 logs and folding their stack traces, the paths to `kubectl` and the kubeconfig, and the hex view. The values are stored in `settings.json` in the app's config folder.
 
 ## Good to know
@@ -104,11 +104,16 @@ logs and folding their stack traces, the paths to `kubectl` and the kubeconfig, 
 - YAML to JSON drops comments, so the result opens in a new tab. YAML with anchors cannot be sorted.
 - *Sort Keys* sorts every level, *Sort Level at the Cursor* (also in the context menu) only the keys next to the one
   at the cursor. Both format the whole document.
-- The settings hold any number of sort orders for the first level, one key per line, like the import order of a
-  Java IDE: `apiVersion`, `kind`, `metadata`, `*`. `*` stands for any characters, as in `x-*`, and alone for all
-  other keys, which otherwise come last. Within an entry the keys are sorted by name.
-- Sorting takes the order that shares the most keys with the document, at least two, for each YAML document on its
-  own, and names it in the status bar. An order can also be limited to file names, and comes first for these. *Sort Keys by …* asks for one instead. Kubernetes manifests are built in.
+- Sort formats decide the order of the keys, like the import order of a Java IDE. NabuEdit brings formats for
+  Kubernetes, Docker Compose, GitHub Actions, OpenAPI, Helm `Chart.yaml` and `package.json`. They cover deeper
+  levels too, for example `name` and `image` first in a container, and keep the order where it matters, such as the
+  services of a Compose file.
+- Sorting takes the format whose file names fit, otherwise the one that shares the most keys with the document, at
+  least two. Each YAML document of a file counts on its own; the status bar names the format. *Sort Keys by …* asks
+  for one instead. Places without an order are sorted by name.
+- Own formats are YAML files in the folder `sort-orders` of the app's config. *Format → New Sort Format …* starts one
+  from a template or from an existing format and explains how it is built; once saved there, it applies. An own format
+  with the name of a built-in one replaces it. The settings list all formats and open the folder.
 - The arrow beside a ConfigMap or Secret shows its entries. An entry opens as it is, for example an
   `application.yaml` with its colours, and compares with the same entry elsewhere or with a local file.
 - The log of a pod opens with its last 5000 lines; the settings change the number. *Follow* shows new lines as they come

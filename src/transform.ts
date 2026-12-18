@@ -3,34 +3,39 @@ import { parseTree, type Node as JsonNode } from 'jsonc-parser';
 import type { Document, Node, ParsedNode, YAMLMap } from 'yaml';
 import type { LanguageId } from './detect';
 import { assertJson, FormatError, formatText, type FormatOptions } from './format';
-import { compareKeys, keyOrder } from './sort-orders';
+import { keyOrder, type LevelOrder } from './sort-orders';
 
 export interface SortOptions {
-  /** Gets the keys of the first level and returns the wanted order, see `keyOrder`. Asked once per document. */
-  readonly order?: (keys: readonly string[]) => readonly string[];
+  /**
+   * Gets the keys of the first level and returns where to find the order of each map, by the keys that lead to it.
+   * Asked once per document.
+   */
+  readonly order?: (keys: readonly string[]) => (path: readonly string[]) => LevelOrder;
   /** Sorts only the level that this place belongs to, counted from 1. */
   readonly at?: { readonly line: number; readonly column: number };
 }
 
 type Compare = (a: string, b: string) => number;
+type Orders = (path: readonly string[]) => LevelOrder;
+
+const ALPHABETICAL: Orders = () => [];
 
 /** Sorts the keys of every object, so that two documents compare regardless of their order. */
-export async function sortKeys(language: LanguageId, text: string, options: FormatOptions, { order = () => [], at }: SortOptions = {}): Promise<string> {
+export async function sortKeys(language: LanguageId, text: string, options: FormatOptions, { order = () => ALPHABETICAL, at }: SortOptions = {}): Promise<string> {
   if (text.trim() === '') return text;
   const offset = at && offsetOf(text, at);
   if (language === 'json') {
     assertJson(text);
     const root = parseTree(text)!;
     const only = offset === undefined ? undefined : objectAt(root, offset);
-    const sortsFirst = root.type === 'object' && (!only || only === root);
-    const compareFirst = sortsFirst ? keyOrder(order((root.children ?? []).map(({ children }) => children![0]!.value as string))) : compareKeys;
-    return formatText('json', sortedJson(text, root, compareFirst, only), options);
+    const orders = root.type === 'object' ? order((root.children ?? []).map(({ children }) => children![0]!.value as string)) : ALPHABETICAL;
+    return formatText('json', sortedJson(text, root, orders, [], only), options);
   }
   if (language === 'yaml') {
     // The failsafe schema reads every scalar as text, so values keep their exact spelling.
     const documents = await parseYaml(text, 'failsafe');
     const { isPair, visit } = await import('yaml');
-    const found: Array<{ map: YAMLMap; root: boolean; document: Document; value: boolean }> = [];
+    const found: Array<{ map: YAMLMap; root: boolean; document: Document; value: boolean; path: string[] }> = [];
     for (const document of documents) {
       visit(document, {
         Alias: () => {
@@ -38,15 +43,23 @@ export async function sortKeys(language: LanguageId, text: string, options: Form
           throw new FormatError(t('Sortieren geht nicht bei YAML mit Ankern und Verweisen (& und *)', 'YAML with anchors and aliases (& and *) cannot be sorted'));
         },
         Map: (_key, map, path) => {
-          found.push({ map, root: map === document.contents, document, value: isPair(path.at(-1)) });
+          const keys = path.filter(isPair).map(({ key }) => keyText(key));
+          found.push({ map, root: map === document.contents, document, value: isPair(path.at(-1)), path: keys });
         },
       });
     }
     const only = offset === undefined ? undefined : mapAt(found.map(({ map }) => map), offset);
     if (offset !== undefined && !only) return text;
-    for (const { map, root, document, value } of found) {
+    const orders = new Map<Document, Orders>();
+    for (const document of documents) {
+      const contents = document.contents as YAMLMap | null;
+      const keys = found.some(({ map }) => map === contents) ? contents!.items.map(({ key }) => keyText(key)) : [];
+      orders.set(document, order(keys));
+    }
+    for (const { map, root, document, value, path } of found) {
       if (only && map !== only) continue;
-      sortMap(map, root ? keyOrder(order(map.items.map(({ key }) => keyText(key)))) : compareKeys, root ? document : undefined, value);
+      const levelOrder = orders.get(document)!(path);
+      if (levelOrder !== 'keep') sortMap(map, keyOrder(levelOrder), root ? document : undefined, value);
     }
     return formatText('yaml', documents.map(String).join(''), options);
   }
@@ -115,13 +128,17 @@ function objectAt(root: JsonNode, offset: number): JsonNode {
  * Works on the source text of the values, so numbers and escapes keep their exact spelling.
  * With `only`, all other objects keep their order.
  */
-function sortedJson(text: string, node: JsonNode, compare: Compare, only?: JsonNode): string {
-  if (node.type === 'array') return `[${(node.children ?? []).map((child) => sortedJson(text, child, compareKeys, only)).join(',')}]`;
+function sortedJson(text: string, node: JsonNode, orders: Orders, path: readonly string[], only?: JsonNode): string {
+  if (node.type === 'array') return `[${(node.children ?? []).map((child) => sortedJson(text, child, orders, path, only)).join(',')}]`;
   if (node.type !== 'object') return text.slice(node.offset, node.offset + node.length);
   const properties = (node.children ?? []).map(({ children }) => ({ key: children![0]!, value: children![1]! }));
-  if (!only || node === only) properties.sort((a, b) => compare(a.key.value as string, b.key.value as string));
+  const levelOrder = orders(path);
+  if ((!only || node === only) && levelOrder !== 'keep') {
+    const compare = keyOrder(levelOrder);
+    properties.sort((a, b) => compare(a.key.value as string, b.key.value as string));
+  }
   return `{${properties
-    .map(({ key, value }) => `${text.slice(key.offset, key.offset + key.length)}:${sortedJson(text, value, compareKeys, only)}`)
+    .map(({ key, value }) => `${text.slice(key.offset, key.offset + key.length)}:${sortedJson(text, value, orders, [...path, key.value as string], only)}`)
     .join(',')}}`;
 }
 

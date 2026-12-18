@@ -1,0 +1,9 @@
+# Built-in sort format. An own format of the same name replaces it.
+name: GitHub Actions
+match: [on, jobs]
+order:
+  /: [name, run-name, on, permissions, env, defaults, concurrency, jobs, '*']
+  /on: keep
+  /jobs: keep
+  /jobs/*: [name, if, needs, runs-on, environment, permissions, concurrency, timeout-minutes, continue-on-error, strategy, container, services, outputs, env, defaults, steps, '*']
+  steps: [name, id, if, uses, with, run, shell, working-directory, env, continue-on-error, timeout-minutes, '*']

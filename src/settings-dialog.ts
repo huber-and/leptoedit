@@ -2,8 +2,6 @@ import { pickPath } from './files';
 import { t } from './i18n';
 import { DEFAULT_SETTINGS, GROUP_LABELS, SETTING_GROUPS, type Field, type Settings } from './settings';
 import { createLogPreview } from './log-preview';
-import { createSortOrderEditor } from './sort-order-editor';
-import type { SortOrder } from './sort-orders';
 import { element, labelled } from './statusbar';
 
 interface Control {
@@ -18,7 +16,7 @@ interface Control {
 let lastTab = 0;
 
 /** Resolves to the new settings, or to undefined when cancelled. */
-export function editSettings(current: Settings, fonts: readonly string[]): Promise<Settings | undefined> {
+export function editSettings(current: Settings, fonts: readonly string[], panels: { readonly sorting?: HTMLElement } = {}): Promise<Settings | undefined> {
   const dialog = element('dialog', 'settings-dialog');
   const form = element('form');
   form.method = 'dialog';
@@ -55,15 +53,11 @@ export function editSettings(current: Settings, fonts: readonly string[]): Promi
       const control = createControl(field, fonts);
       control.write(current[key]);
       controls.set(key, control);
-      if (field.type === 'sortOrders') {
-        // Fills its tab and brings its own labels.
-        group.append(control.node);
-        continue;
-      }
       const label = labelled(field.label, control.node);
       if (control.button) label.append(control.button);
       group.append(label);
     }
+    if (id === 'sorting' && panels.sorting) group.append(panels.sorting);
     if (id === 'log') group.append(createLogPreview(form, () => ({
       pattern: String(controls.get('logPattern')!.read()),
       hidden: String(controls.get('logHidden')!.read()),
@@ -139,10 +133,6 @@ function createControl(field: Field, fonts: readonly string[]): Control {
     const node = element('select');
     for (const [value, label] of Object.entries(field.choices)) node.add(new Option(label, value));
     return { node, read: () => node.value, write: (value) => (node.value = String(value)) };
-  }
-  if (field.type === 'sortOrders') {
-    const orders = createSortOrderEditor();
-    return { node: orders.node, read: orders.read, write: (value) => orders.write(value as readonly SortOrder[]) };
   }
   if (field.type === 'font') {
     const node = element('select');

@@ -1,0 +1,7 @@
+# Built-in sort format. An own format of the same name replaces it.
+name: Helm Chart
+files: [Chart.yaml]
+order:
+  /: [apiVersion, name, version, kubeVersion, description, type, keywords, home, sources, dependencies, maintainers, icon, appVersion, deprecated, annotations, '*']
+  dependencies: [name, version, repository, condition, tags, import-values, alias, '*']
+  maintainers: [name, email, url]

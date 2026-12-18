@@ -36,14 +36,14 @@ it('keeps comments and blank lines at their keys while sorting', async () => {
   );
 });
 
-it('uses the order for the first level only, in every document', async () => {
+it('asks for the orders once per document and sorts each map by its place', async () => {
   const asked: string[][] = [];
-  const order = (keys: readonly string[]) => (asked.push([...keys]), ['kind', '*', 'a']);
-  expect(await sortKeys('yaml', 'a: 1\nb:\n  kind: 1\n  a: 2\nkind: x\n---\na: 1\nkind: y\n', OPTIONS, { order })).toBe(
-    'kind: x\nb:\n  a: 2\n  kind: 1\na: 1\n---\nkind: y\na: 1\n',
+  const order = (keys: readonly string[]) => (asked.push([...keys]), (path: readonly string[]) => (path.length === 0 ? ['kind', '*', 'a'] : path.at(-1) === 'k' ? 'keep' as const : []));
+  expect(await sortKeys('yaml', 'a: 1\nb:\n  kind: 1\n  a: 2\nk:\n  z: 1\n  y: 2\nkind: x\n---\na: 1\nkind: y\n', OPTIONS, { order })).toBe(
+    'kind: x\nb:\n  a: 2\n  kind: 1\nk:\n  z: 1\n  y: 2\na: 1\n---\nkind: y\na: 1\n',
   );
-  expect(await compact(sortKeys('json', '{"a":1,"b":{"kind":1,"a":2},"kind":3}', OPTIONS, { order }))).toBe('{"kind":3,"b":{"a":2,"kind":1},"a":1}');
-  expect(asked).toEqual([['a', 'b', 'kind'], ['a', 'kind'], ['a', 'b', 'kind']]);
+  expect(await compact(sortKeys('json', '{"a":1,"b":{"kind":1,"a":2},"k":[{"z":1,"y":2}],"kind":3}', OPTIONS, { order }))).toBe('{"kind":3,"b":{"a":2,"kind":1},"k":[{"z":1,"y":2}],"a":1}');
+  expect(asked).toEqual([['a', 'b', 'k', 'kind'], ['a', 'kind'], ['a', 'b', 'k', 'kind']]);
 });
 
 it('sorts only the level at a place', async () => {

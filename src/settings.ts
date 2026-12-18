@@ -1,6 +1,5 @@
 import { t } from './i18n';
 import { DEFAULT_PATTERN } from './log-format';
-import { DEFAULT_SORT_ORDERS, isSortOrder, type SortOrder } from './sort-orders';
 
 interface Base<T> {
   readonly label: string;
@@ -31,10 +30,7 @@ interface TextField extends Base<string> {
   readonly placeholder: string;
   readonly rows?: number;
 }
-interface SortOrdersField extends Base<readonly SortOrder[]> {
-  readonly type: 'sortOrders';
-}
-export type Field = NumberField | BooleanField | FontField | PathField | TextField | SortOrdersField | ChoiceField;
+export type Field = NumberField | BooleanField | FontField | PathField | TextField | ChoiceField;
 
 const number = (label: string, value: number, min: number, max: number): NumberField => ({
   type: 'number', label, default: value, min, max,
@@ -78,9 +74,8 @@ export const SETTING_GROUPS = {
     newFileEol: choice(t('Zeilenende neuer Texte', 'Line ending of new texts'), 'lf', { lf: 'LF (macOS, Linux)', crlf: 'CRLF (Windows)' }),
     formatWidth: number(t('Formatieren: Zeilen umbrechen ab Spalte (YAML, XML)', 'Formatting: break lines from column (YAML, XML)'), 120, 40, 500),
   },
-  sorting: {
-    sortOrders: { type: 'sortOrders', label: t('Sortierungen', 'Sort orders'), default: DEFAULT_SORT_ORDERS } as SortOrdersField,
-  },
+  /** The formats live in files, see `sort-library.ts`. */
+  sorting: {},
   files: {
     trimOnSave: boolean(t('Leerraum am Zeilenende beim Sichern entfernen', 'Remove trailing whitespace on save'), false),
     finalNewline: boolean(t('Beim Sichern mit Zeilenumbruch enden', 'End with a line break on save'), false),
@@ -181,8 +176,6 @@ function isValid(field: Field, value: unknown): boolean {
     case 'path':
     case 'text':
       return typeof value === 'string';
-    case 'sortOrders':
-      return Array.isArray(value) && value.every(isSortOrder);
     case 'choice':
       return typeof value === 'string' && Object.hasOwn(field.choices, value);
   }

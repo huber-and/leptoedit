@@ -11,3 +11,4 @@
 ** xref:010_updates.adoc[ADR-NABUEDIT-010]
 ** xref:011_safe_saving.adoc[ADR-NABUEDIT-011]
 ** xref:012_kubernetes.adoc[ADR-NABUEDIT-012]
+** xref:013_sort_formats.adoc[ADR-NABUEDIT-013]

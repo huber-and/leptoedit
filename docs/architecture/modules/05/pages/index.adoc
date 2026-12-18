@@ -39,7 +39,7 @@ and reacts to events. The other modules do not know it. What the parts share is 
 | `tabs.ts` | The open files with their models, their unsaved state and the tab bar.
 | `files.ts`, `text-codec.ts`, `detect.ts` | Read and write files, decode and encode text, tell the language.
 | `monaco-setup.ts`, `asciidoc.ts`, `config-languages.ts`, `log.ts` | Monaco with its workers, themes and extra languages.
-| `format.ts`, `transform.ts`, `sort-orders.ts` | Formatting, minifying, sorting and converting.
+| `format.ts`, `transform.ts`, `sort-orders.ts`, `sort-library.ts`, `sort-picker.ts`, `sort-panel.ts` | Formatting, minifying, sorting and converting; the sort formats, built-in in `sort-orders/` and own ones in the config folder (xref:09:013_sort_formats.adoc[ADR-013]).
 | `diff.ts`, `copy-change.ts`, `compare-picker.ts` | The comparison, its dialog and the choice of its sides.
 | `pod-log.ts`, `log-follower.ts` | Logs of containers and deployments: the times of the lines, merging, and new lines as they come.
 | `kube-edit.ts`, `kube-write.ts`, `kube-backups.ts` | Changing an entry of a cluster: unlock the tab, confirm and write, restore a backup.
@@ -72,6 +72,7 @@ still have to be checked in a browser.
 | `kube.rs` | Runs `kubectl` to read contexts, ConfigMaps and Secrets, and to change single entries.
 | `kube_logs.rs` | Lists pods, reads their logs and follows them. Stops `kubectl` when the app ends.
 | `kube_backups.rs` | Keeps the objects from before a change until the user has them deleted.
+| `sort_formats.rs` | Lists the own sort formats and opens their folder.
 | `cli.rs` | The terminal command, and the lock and marker files it uses to wait.
 | `macos_quit.rs` | Asks about unsaved text when macOS ends the app from the Dock or at logout, which Tauri does not
 report (https://github.com/tauri-apps/tauri/issues/9198[tauri#9198]).

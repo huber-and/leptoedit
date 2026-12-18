@@ -1,0 +1,9 @@
+# Built-in sort format. An own format of the same name replaces it.
+name: package.json
+files: [package.json]
+order:
+  /: [$schema, name, displayName, version, private, description, keywords, homepage, bugs, repository, funding, license, author, contributors, type, exports, main, module, types, bin, files, workspaces, scripts, '*', dependencies, devDependencies, peerDependencies, optionalDependencies, overrides, packageManager, engines, os, cpu, publishConfig]
+  # Scripts keep the order they were written in.
+  /scripts: keep
+  /repository: [type, url, directory]
+  /author: [name, email, url]

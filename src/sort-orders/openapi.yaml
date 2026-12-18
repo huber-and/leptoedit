@@ -1,0 +1,13 @@
+# Built-in sort format. An own format of the same name replaces it.
+name: OpenAPI
+match: [openapi, info, paths]
+order:
+  /: [openapi, swagger, info, jsonSchemaDialect, servers, security, tags, externalDocs, paths, webhooks, components, '*']
+  /info: [title, summary, description, termsOfService, contact, license, version, '*']
+  # Paths keep the order they were written in.
+  /paths: keep
+  /paths/*: [summary, description, servers, parameters, get, put, post, delete, options, head, patch, trace, '*']
+  /paths/*/*: [tags, summary, description, externalDocs, operationId, parameters, requestBody, responses, callbacks, deprecated, security, servers, '*']
+  parameters: [name, in, description, required, deprecated, schema, '*']
+  properties: keep
+  '**': [type, format, title, description, '*']

@@ -22,4 +22,5 @@ gets a new record. File names never change.
 | xref:010_updates.adoc[ADR-NABUEDIT-010] | Signed Updates from GitHub Releases | ✅ Accepted | 2026-12-16
 | xref:011_safe_saving.adoc[ADR-NABUEDIT-011] | Saving Exchanges the File | ✅ Accepted | 2026-12-16
 | xref:012_kubernetes.adoc[ADR-NABUEDIT-012] | Clusters Are Reached through kubectl | ✅ Accepted | 2026-12-16
+| xref:013_sort_formats.adoc[ADR-NABUEDIT-013] | Sort Formats Are Files | ✅ Accepted | 2026-12-18
 |===

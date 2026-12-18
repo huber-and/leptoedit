@@ -1,0 +1,56 @@
+[[adr-nabuedit-013]]
+= ADR-NABUEDIT-013: Sort Formats Are Files
+
+* *Status:* ✅ Accepted
+* *Date:* 2026-12-18
+* *Context:* Sorting keys should follow the conventions of a format, also below the first level.
+
+== Context and Problem Statement
+
+Version 0.2 kept sort orders in the settings, one list for the first level each. Below it, keys were sorted by name,
+so a Kubernetes container began with `args` instead of `name` and `image`. Formats like Kubernetes need many lists, and
+the settings dialog is the wrong place to edit them.
+
+== Decision
+
+A *sort format* is a YAML file with a name, optional file names, optional keys that tell a fitting document, and one
+order per *place*. A place is the path of keys to a map: `/` is the first level, `/metadata` the map below it, and a
+place without a leading `/` counts at any depth. `*` stands for one key and `**` for any number; the most specific
+place wins. `keep` leaves a map as it is.
+
+The *built-in formats* are files in `src/sort-orders`, compiled into the app and not changeable. *Own formats* are
+files in the folder `sort-orders` of the app's config; one with the name of a built-in format replaces it. A command
+opens a new format from a template in a tab, and saving it there applies it. The orders of older settings move into
+files once.
+
+== Justification
+
+Files can be versioned, shared and changed in the editor itself, with the help at their top. A new built-in format is
+a new file and needs no code.
+
+== Alternatives
+
+[cols="1,2,2"]
+|===
+| Alternative | For it | Against it
+
+| *Lists in the settings*
+| One place for everything
+| Unwieldy for nested places, cannot be shared
+
+| *JSON Schema of the formats*
+| Exact and widely known
+| Few schemas say anything about order
+|===
+
+== Consequences
+
+=== Positive
+
+* Kubernetes manifests, Compose files, workflows and OpenAPI documents come out the way people write them
+* Own formats need no new version of the app
+
+=== Negative / Risks
+
+* A broken file is only reported when the formats are read, at the start, when saving one and in the settings
+* The page may read and write the folder, so it is added to the file access at runtime

@@ -14,6 +14,8 @@ import type { Encoding } from './text-codec';
 interface FileTabBase {
   title: string;
   untitledNumber?: number;
+  /** Where Save As starts for a tab that has no file yet. */
+  suggestedPath?: string;
   path?: string;
   /** Version that matches the file on disk. Undefined while there is no file. */
   savedVersion?: number;

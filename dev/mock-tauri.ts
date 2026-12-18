@@ -161,6 +161,16 @@ mockIPC(
         (object.data ??= {})[key] = value;
         return null;
       }
+      case 'sort_formats': {
+        const folder = '/config/sort-orders';
+        const files = [...mock.files]
+          .filter(([path]) => path.startsWith(`${folder}/`) && /\.ya?ml$/i.test(path))
+          .sort(([a], [b]) => (a < b ? -1 : 1))
+          .map(([path, bytes]) => ({ name: path.slice(folder.length + 1), path, text: new TextDecoder().decode(bytes) }));
+        return { folder, files, problems: [] };
+      }
+      case 'open_sort_formats':
+        return null;
       case 'kube_backups':
         return mock.backups.map(({ id, time, place }) => ({ id, time, place }));
       case 'kube_backup':

@@ -1,0 +1,12 @@
+# Built-in sort format. An own format of the same name replaces it.
+name: Docker Compose
+files: [compose.yaml, compose.yml, compose.*.yaml, compose.*.yml, docker-compose*.yaml, docker-compose*.yml]
+order:
+  /: [version, name, include, services, networks, volumes, configs, secrets, '*']
+  # Services, networks and volumes keep the order they were written in.
+  /services: keep
+  /networks: keep
+  /volumes: keep
+  /services/*: [image, build, container_name, hostname, command, entrypoint, working_dir, user, environment, env_file, ports, expose, volumes, networks, depends_on, healthcheck, restart, deploy, '*']
+  /services/*/environment: keep
+  /services/*/build: [context, dockerfile, target, args, '*']

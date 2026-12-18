@@ -272,12 +272,11 @@ dialog form input[type='text'] { padding: 3px 8px; border: 1px solid var(--borde
 .settings-groups label .wide { flex: 0 1 480px; min-width: 0; max-width: none; font-family: 'SF Mono', Menlo, Consolas, monospace; font-size: 12px; }
 .log-preview .hint { margin: 4px 0 8px; color: var(--muted); }
 .log-preview pre { margin: 0; padding: 8px 10px; overflow-x: auto; border: 1px solid var(--border); border-radius: 5px; background: var(--bg); font: 12px/1.5 'SF Mono', Menlo, Consolas, monospace; }
-.sort-orders { display: grid; grid-template-columns: 180px 1fr; gap: 12px 18px; }
-.settings-groups .sort-orders select { width: 100%; height: auto; padding: 3px; }
-.sort-orders-buttons { display: flex; gap: 4px; margin-top: 6px; }
-.sort-orders-buttons button { min-width: 30px; padding: 3px 0; }
-.sort-orders-fields label { justify-content: space-between; }
-.sort-orders .hint { grid-column: 1 / -1; margin: 0; color: var(--muted); }
+.sort-formats { margin: 0 0 12px; padding: 0; list-style: none; }
+.sort-formats li { padding: 4px 0; border-bottom: 1px solid var(--border); }
+.sort-panel .hint { color: var(--muted); }
+.sort-panel .error { color: var(--error, #c42b1c); margin: 4px 0; }
+.sort-panel-buttons { display: flex; gap: 8px; }
 .settings-groups textarea { flex: none; margin-left: auto; width: 240px; box-sizing: border-box; padding: 3px 8px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg); color: inherit; font: inherit; resize: vertical; }
 .settings-groups ::placeholder { color: var(--muted); opacity: 0.7; }
 .settings-groups label:has(textarea) { align-items: flex-start; }
