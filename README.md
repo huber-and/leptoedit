@@ -144,7 +144,8 @@ The Windows setup (`…-setup.exe`) asks which file types NabuEdit should open. 
 program before, Windows only allows the change in its settings; the setup offers to open them.
 
 NabuEdit can look for a new version at the start. It asks once whether it should; the menu has the check as well.
-Updates come from the releases on GitHub, are verified with a signature and installed only when you agree.
+Updates come from the releases on GitHub, are verified with a signature and installed only when you agree. A new version
+is offered in the status bar, or asked about at once when nothing but an empty tab is open.
 
 The builds are not notarised or signed with a certificate, so the system warns on first start:
 

@@ -11,7 +11,7 @@ The app had no network access at all, and that was a promise. Without updates, t
 
 == Decision
 
-We use Tauri's *updater plugin* with a static `latest.json` in the *GitHub release*. The app *asks once* whether it may look for updates at the start. It offers a new version in the status bar, and *downloads and installs only on request*. Every update is verified with our *own signature*.
+We use Tauri's *updater plugin* with a static `latest.json` in the *GitHub release*. The app *asks once* whether it may look for updates at the start. It offers a new version in the status bar, or asks at once when only an empty tab is open, and *downloads and installs only on request*. Every update is verified with our *own signature*.
 
 == Justification
 

@@ -477,4 +477,14 @@ await listen('open-requests', () => void documents.openRequests());
 await documents.openRequests();
 if (app.settings.updateCheck === 'ask') remember({ updateCheck: (await askUpdateCheck()) ? 'on' : 'off' });
 // Without a connection there is simply nothing to offer.
-if (app.settings.updateCheck === 'on') updates.check().catch((error: unknown) => console.warn('updates', error));
+if (app.settings.updateCheck === 'on') void offerUpdate();
+
+/** Asks right away while nothing but an empty tab is open; otherwise the status bar offers it. */
+async function offerUpdate(): Promise<void> {
+  const found = await updates.check().catch((error: unknown) => console.warn('updates', error));
+  if (found && nothingOpen()) await updates.install().catch((error: unknown) => statusBar.error(errorText(error)));
+}
+
+function nothingOpen(): boolean {
+  return !comparing.current && tabs.all.every((tab) => tab.kind === 'document' && !tab.path && !tab.origin && tab.model.getValueLength() === 0);
+}
