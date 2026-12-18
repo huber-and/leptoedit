@@ -1,21 +1,10 @@
 import { t } from '../core/i18n';
 import type { CommandId } from '../ui/commands';
 import { isMac } from '../ui/commands';
-import { hexByte, inspect, parseHex, parseOffset, toHex, type HexDocument } from './hex-document';
+import { hexByte, inspect, parseHex, parseOffset, toHex, type HexDocument, type HexViewState } from './hex-document';
 import { element } from '../ui/statusbar';
 import type { HexTab } from '../core/tabs';
 
-export interface HexViewState {
-  cursor: number;
-  /** 1 while the second digit of the byte under the cursor is expected. */
-  nibble: 0 | 1;
-  /** Other end of the selection. Both ends belong to it. */
-  anchor: number | null;
-  pane: 'hex' | 'text';
-  top: number;
-}
-
-export const initialHexState = (): HexViewState => ({ cursor: 0, nibble: 0, anchor: null, pane: 'hex', top: 0 });
 
 /** Browsers limit element heights, so long documents scroll on a compressed scale. */
 const MAX_SCROLL_HEIGHT = 8_000_000;

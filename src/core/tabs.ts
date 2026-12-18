@@ -1,12 +1,7 @@
 import { t } from './i18n';
 import { detectLanguage, languageFromFileName, type LanguageId } from '../languages/detect';
 import type { FileStamp } from '../documents/files';
-import type { HexDocument } from '../hex/hex-document';
-import { initialHexState, type HexViewState } from '../hex/hex-view';
-import type { FilteredView, FilterInput } from '../logs/log-view';
-import type { KubeContent } from '../kube/kube';
-import { describeObject, isLogRef, titleOf, type KubeSource } from '../kube/kube-text';
-import type { LogPosition } from '../logs/pod-log';
+import { initialHexState, type HexDocument, type HexViewState } from '../hex/hex-document';
 import { monaco } from './monaco-setup';
 import { element } from '../ui/statusbar';
 import type { Encoding } from '../documents/text-codec';
@@ -27,40 +22,20 @@ interface FileTabBase {
   chosenEncoding?: Encoding;
 }
 
-export interface DocumentTab extends FileTabBase {
+/**
+ * Fields that other parts of the app keep in a text tab. They add them by augmenting this interface, so the tabs need
+ * not know them; see `logs/log-state.ts` and `kube/kube-state.ts`.
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export interface DocumentParts {}
+
+export interface DocumentTab extends FileTabBase, DocumentParts {
   readonly kind: 'document';
   readonly model: monaco.editor.ITextModel;
   encoding: Encoding;
   /** Encoding of the file on disk. Another one counts as an unsaved change. */
   savedEncoding: Encoding;
   languageIsManual: boolean;
-  /** Read from a cluster. Locked until the user asks to edit a single entry, and saved only as a file of its own. */
-  origin?: KubeSource;
-  /** How far the log of a pod has been read. */
-  position?: LogPosition;
-  /** Old lines of a long log were dropped. */
-  trimmed?: boolean;
-  /** Set while an entry is edited: the text in the cluster that the changes are based on. */
-  editing?: { readonly text: string };
-  /** Runs only while the tab is active. */
-  follower?: { stop(): void };
-  /** Switched on for a file that is not a log. For logs the setting decides. */
-  followed?: boolean;
-  /** Whether the traces were folded when the tab was last shown. The setting may have changed since. */
-  tracesFolded?: boolean;
-  /** A log that was left at its end shows the newest lines when it comes back. */
-  leftAtEnd?: boolean;
-  filter?: { input: FilterInput };
-  /** Shown instead of the text. */
-  lens?: {
-    readonly view: FilteredView;
-    /** A filter hides lines. Otherwise it only shows them in a readable form. */
-    readonly filtered: boolean;
-    /** The last line may still be incomplete. */
-    readonly growing: boolean;
-    /** How structured lines are shown, if they are. */
-    readonly format: string | undefined;
-  };
   viewState: monaco.editor.ICodeEditorViewState | null;
 }
 
@@ -88,9 +63,6 @@ export function hasUnsavedText(tab: FileTab): boolean {
   if (tab.kind === 'document' && tab.encoding !== tab.savedEncoding) return true;
   return currentVersion(tab) !== tab.savedVersion;
 }
-
-/** Whether the tab shows something from a cluster that cannot be changed now. */
-export const isLocked = (tab: DocumentTab) => tab.origin !== undefined && !tab.editing;
 
 const TYPE_COLORS: Record<string, string> = {
   yaml: '#E07A4E',
@@ -129,6 +101,10 @@ export class Tabs {
       mustConfirm: (tab: FileTab) => boolean;
       /** Unsaved text outside the tabs. */
       unsavedElsewhere: () => boolean;
+      /** Releases what other parts keep in a text tab that is closed. */
+      onDispose: (tab: DocumentTab) => void;
+      /** Marks a tab for the stylesheet and gives its tooltip, when it has no file. */
+      decorate: (tab: FileTab) => { readonly classes: Readonly<Record<string, boolean>>; readonly description?: string };
       onUnsavedChange: (unsaved: boolean) => void;
     },
   ) {
@@ -175,12 +151,9 @@ export class Tabs {
     return this.addDocument(text, { title, path, encoding, stamp });
   }
 
-  addObject(origin: KubeSource, { text, position }: KubeContent): DocumentTab {
-    const { key } = origin;
-    const tab = this.addDocument(text, { title: titleOf(origin) });
-    tab.origin = origin;
-    tab.position = position;
-    const language = isLogRef(origin) ? 'log' : key === undefined ? 'yaml' : (languageFromFileName(key) ?? detectLanguage(text));
+  /** A text that counts as saved, for example one read from somewhere else than a file. */
+  addSaved(text: string, title: string, language: LanguageId): DocumentTab {
+    const tab = this.addDocument(text, { title });
     this.setLanguage(tab, language, true);
     this.markSaved(tab, currentVersion(tab));
     return tab;
@@ -282,8 +255,7 @@ export class Tabs {
       this.activate(this.all[index] ?? this.all[index - 1] ?? this.addUntitled());
     }
     if (tab.kind === 'document') {
-      tab.follower?.stop();
-      tab.lens?.view.model.dispose();
+      this.handlers.onDispose(tab);
       tab.model.dispose();
     }
     this.render();
@@ -310,11 +282,11 @@ export class Tabs {
       item.classList.toggle('active', isActive);
       item.classList.toggle('dirty', hasUnsavedText(tab));
       item.classList.toggle('outdated', tab.outdated === true);
-      item.classList.toggle('live', tab.kind === 'document' && tab.follower !== undefined);
-      item.classList.toggle('cluster-edit', tab.kind === 'document' && tab.editing !== undefined);
+      const { classes, description } = this.handlers.decorate(tab);
+      for (const [name, on] of Object.entries(classes)) item.classList.toggle(name, on);
       item.setAttribute('role', 'tab');
       item.setAttribute('aria-selected', String(isActive));
-      const path = tab.path || (tab.kind === 'document' && tab.origin ? describeObject(tab.origin) : tab.title);
+      const path = tab.path || description || tab.title;
       item.title = tab.outdated ? `${path}\n${t('Von einem anderen Programm geändert', 'Changed by another program')}` : path;
       const close = element('button', 'tab-close');
       close.setAttribute('aria-label', t(`${tab.title} schließen`, `Close ${tab.title}`));

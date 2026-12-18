@@ -7,7 +7,8 @@ import { t } from '../core/i18n';
 import { modelText, replaceText } from '../core/monaco-setup';
 import { findSortOrder, orderAt, type SortOrder } from '../sort/sort-orders';
 import { pickSortOrder } from '../sort/sort-picker';
-import { isLocked, type DocumentTab } from '../core/tabs';
+import type { DocumentTab } from '../core/tabs';
+import { isLocked } from '../kube/kube-state';
 import { decodeText } from '../documents/text-codec';
 import { decodeJwt, jsonToYaml, sortKeys, yamlToJson } from './transform';
 

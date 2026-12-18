@@ -34,7 +34,9 @@ import { RecentFiles } from './documents/recent';
 import { DEFAULT_SETTINGS, parseSettings, type Settings } from './settings/settings';
 import { editSettings } from './settings/settings-dialog';
 import { StatusBar } from './ui/statusbar';
-import { isLocked, Tabs, type FileTab } from './core/tabs';
+import { Tabs, type FileTab } from './core/tabs';
+import { isLocked } from './kube/kube-state';
+import { describeObject } from './kube/kube-text';
 import { createTextActions } from './format/text-actions';
 import { formatFileName, loadSortLibrary, moveOldSortOrders, openSortFolder, templateText, type SortLibrary } from './sort/sort-library';
 import { createSortPanel } from './sort/sort-panel';
@@ -148,6 +150,14 @@ const tabs = new Tabs(byId('tabbar'), byId('tablist') as HTMLSelectElement, {
   mustConfirm: (tab) => documents.mustConfirm(tab),
   unsavedElsewhere: () => (comparing.current?.hasUnsavedText() ?? false) || kubeEdit.hasBackups(),
   onUnsavedChange: (unsaved) => void call('set_unsaved', { unsaved }),
+  onDispose: (tab) => {
+    tab.follower?.stop();
+    tab.lens?.view.model.dispose();
+  },
+  decorate: (tab) => ({
+    classes: { live: tab.kind === 'document' && tab.follower !== undefined, 'cluster-edit': tab.kind === 'document' && tab.editing !== undefined },
+    description: tab.kind === 'document' && tab.origin ? describeObject(tab.origin) : undefined,
+  }),
 });
 
 const app: App = { settings: { ...DEFAULT_SETTINGS }, editor, statusBar, tabs, updateStatus, remember };

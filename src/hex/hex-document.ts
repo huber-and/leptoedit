@@ -142,3 +142,16 @@ export function inspect(bytes: Uint8Array, offset: number, littleEndian: boolean
   add(8, 'Float64', () => view.getFloat64(offset, littleEndian));
   return result;
 }
+
+/** Where the hex view of a tab stands, kept while the tab is not shown. */
+export interface HexViewState {
+  cursor: number;
+  /** 1 while the second digit of the byte under the cursor is expected. */
+  nibble: 0 | 1;
+  /** Other end of the selection. Both ends belong to it. */
+  anchor: number | null;
+  pane: 'hex' | 'text';
+  top: number;
+}
+
+export const initialHexState = (): HexViewState => ({ cursor: 0, nibble: 0, anchor: null, pane: 'hex', top: 0 });

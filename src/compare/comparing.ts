@@ -9,7 +9,8 @@ import { t } from '../core/i18n';
 import { isLogRef, manifestText } from '../kube/kube-text';
 import type { Logs } from '../logs/logs';
 import { modelText } from '../core/monaco-setup';
-import { hasUnsavedText, isLocked, type DocumentTab } from '../core/tabs';
+import { hasUnsavedText, type DocumentTab } from '../core/tabs';
+import { isLocked } from '../kube/kube-state';
 
 /** Monaco computes no differences beyond this size. */
 const MAX_COMPARE_LENGTH = 50 * 1024 * 1024;

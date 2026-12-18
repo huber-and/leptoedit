@@ -1,7 +1,8 @@
 import type { App } from './app';
 import { t } from './i18n';
 import { logFoldRanges } from '../logs/log-folding';
-import { isLocked, type DocumentTab } from './tabs';
+import type { DocumentTab } from './tabs';
+import { isLocked } from '../kube/kube-state';
 
 /** How the editor shows a tab: its text, its position and its folded stack traces. */
 export function createDocumentView(app: Pick<App, 'settings' | 'editor'>) {
